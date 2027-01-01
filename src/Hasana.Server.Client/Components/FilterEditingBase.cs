@@ -39,6 +39,9 @@ public abstract class FilterEditingBase : ActingComponentBase
     /// <summary>What the filter narrows.</summary>
     protected FilterOf Of => Filter?.Of ?? FilterOf.Tasks;
 
+    /// <summary>The filter as it was last read from the address or written into it; null for none.</summary>
+    protected string? Written => _readText;
+
     /// <summary>What the editors of the filter offer; null until the choices are read.</summary>
     protected FilterEditorSetup? Setup => Choices is null ? null : new FilterEditorSetup(Choices, ProjectId is not null, Of);
 

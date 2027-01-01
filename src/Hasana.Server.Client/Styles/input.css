@@ -9962,6 +9962,20 @@
         white-space: nowrap;
     }
 
+    .filter-option-count {
+        flex: none;
+        min-inline-size: 3rem;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+
+    .filter-option.is-empty {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
     .picker-box.is-round {
         border-radius: 50%;
     }

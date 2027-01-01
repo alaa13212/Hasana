@@ -5,11 +5,14 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@implements IDisposable
 @inject IBrowserElements Elements
+@inject ITaskFilterService Filters
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <EmptiedOnEscape Class="filter-values" BoxId="@BoxId" Words="@Words" OnEmpty="() => _typed = string.Empty">
-    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(option => option.ToMenuOption(IsPicked(option))).ToList(); }
+    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(ToLine).ToList(); }
     @if (IsSearched)
     {
         <FilterBox Id="@BoxId" Label="@Localizer["FilterFindValue"]" Words="@_typed" WordsChanged="typed => _typed = typed" ListId="@Id" Found="@(Words.Length == 0 ? [] : shown)" OnEnter="PickFirstAsync" OnDown="FocusListAsync"/>
@@ -41,6 +44,7 @@
     private readonly List<FilterDate> _written = new();
     private FilterOptionList? _list;
     private string _typed = string.Empty;
+    private ValueCounting? _counting;
 
     [Parameter, EditorRequired]
     public FilterEditorSetup Setup { get; set; } = null!;
@@ -64,6 +68,10 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    /// <summary>The page whose tasks of each value are counted; null to count none.</summary>
+    [CascadingParameter]
+    private CountedPage? Counted { get; set; }
+
     private string BoxId => $"{Id}-search";
 
     private string Words => _typed.Trim();
@@ -73,6 +81,14 @@
     private bool IsDate => FilterFields.KindOf(Condition) == FilterFieldKind.Date;
 
     private bool IsSearched => HasBox && !IsDate && Options() is { } options && (options.Count > MAX_UNSEARCHED || options.Any(option => Setup.IsFromElsewhere(Condition, option.Key)));
+
+    /// <summary>Whether the field is one whose values have counts.</summary>
+    private bool HasCounts => Counted is not null && FilterValueCounts.IsCounted(Condition);
+
+    /// <summary>Whether a value picked is asked for, and not for others than it.</summary>
+    private bool IsAskedFor => Condition.Operator == FilterOperator.Is || (IsDate && Condition.Operator == FilterOperator.IsEmpty);
+
+    public void Dispose() => _counting?.Dispose();
 
     /// <summary>Moves focus to the box, or to the values on a phone and where there is no box.</summary>
     public async Task FocusAsync()
@@ -85,6 +101,23 @@
     {
         if (IsDate && !FilterFields.IsUnary(Condition.Operator) && Condition.Date is { Kind: RelativeDay.On or RelativeDay.DaysAgo or RelativeDay.DaysAhead, IsUnwritten: false } date && !_written.Exists(date.IsSameAs))
             _written.Add(date);
+
+        _counting ??= new ValueCounting(Filters, Clock, () => InvokeAsync(StateHasChanged));
+        _counting.Ask(HasCounts && IsAskedFor ? new ValueAsk(Counted!, Condition, IsDate ? Options().Select(option => AskedBy(option).Date).OfType<FilterDate>().ToList() : []) : null);
+    }
+
+    private FilterMenuOption ToLine(FilterValueOption option) =>
+        option.ToMenuOption(IsPicked(option)) with { HasCountRoom = HasCounts, Count = _counting?.Counts?.Of(AskedBy(option)) };
+
+    /// <summary>A condition that asks for <paramref name="option" /> alone, of a counted day or span as many days as are asked for.</summary>
+    private FilterCondition AskedBy(FilterValueOption option)
+    {
+        FilterCondition asked = new() { Field = Condition.Field, CustomName = Condition.CustomName, CustomKind = Condition.CustomKind, Operator = FilterOperator.Is };
+        option.PutIn(asked);
+        if (asked.Date is not null && IsPicked(option))
+            asked.Date = Condition.Date;
+
+        return asked;
     }
 
     /// <summary>Every value offered, with the days the condition asked for that no period names.</summary>

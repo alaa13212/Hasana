@@ -19,4 +19,10 @@ public interface ITaskFilterService
     ///     <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     How many tasks the page of <paramref name="form" /> would show with each value of the field alone in that field, under the rest of the filter; <see cref="FilterValueCounts.Unknown" /> when counting takes too long.
+    ///     Refuses with <see cref="Refusal.UnknownProject" />, or with <see cref="Refusal.InvalidFilter" /> for a field whose values are not counted.
+    /// </summary>
+    Task<FilterValueCounts> CountValuesAsync(ValueCountForm form, CancellationToken cancellationToken);
 }

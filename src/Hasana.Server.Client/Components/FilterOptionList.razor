@@ -1,6 +1,9 @@
 @inherits KeyHandlingBase
+@using System.Globalization
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
 
 <ul @ref="KeyTarget" id="@OptionsIdOf(Id)" role="@(Options.Count > 0 && Options.All(option => option.Mark == FilterOptionMark.Radio) ? "radiogroup" : "group")" aria-label="@Label" class="filter-options">
     @{ string? above = null; }
@@ -21,7 +24,7 @@
         above = option.Group;
         <li @key="option.Key" role="presentation" class="@($"filter-option-line {(isApart ? "is-apart" : null)}".TrimEnd())">
             <button id="@IdOf(Id, option)" type="button" role="@RoleOf(option.Mark)" aria-checked="@(option.Mark == FilterOptionMark.None ? null : option.IsOn ? "true" : "false")" aria-current="@(option is { IsField: true, IsOn: true } ? "true" : null)"
-                    aria-label="@option.Label" tabindex="@(option.Key == StopKey ? 0 : -1)" class="@($"picker-option filter-option {(option is { IsField: true, IsOn: true } ? "is-open" : null)} {(IsFirstTaken && place == 0 ? "is-highlighted" : null)}".TrimEnd())"
+                    aria-label="@option.Label" tabindex="@(option.Key == StopKey ? 0 : -1)" class="@($"picker-option filter-option {(option is { IsField: true, IsOn: true } ? "is-open" : null)} {(IsFirstTaken && place == 0 ? "is-highlighted" : null)} {(option.Count == 0 ? "is-empty" : null)}".TrimEnd())"
                     @onclick="() => OnPick.InvokeAsync(option)" @onfocus="() => _stopKey = option.Key" @onkeydown="args => PressAsync(args, at)">
                 @if (option.Mark != FilterOptionMark.None)
                 {
@@ -44,6 +47,14 @@
                 else if (option.IsField)
                 {
                     <span class="picker-option-end opacity-50"><Icon Name="IconName.ChevronRight" Class="size-4 shrink-0 rtl:-scale-x-100"/></span>
+                }
+                @if (option.HasCountRoom)
+                {
+                    <span class="filter-option-count" aria-hidden="true">@option.Count?.ToString("N0", CultureInfo.CurrentCulture)</span>
+                }
+                @if (option.Count is { } count)
+                {
+                    <span class="sr-only">@Localizer["FilterTasksPicked".PluralKey(count), count.ToString("N0", CultureInfo.CurrentCulture)]</span>
                 }
             </button>
             @Beside?.Invoke(option)

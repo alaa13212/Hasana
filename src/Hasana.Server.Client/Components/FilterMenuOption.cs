@@ -28,4 +28,10 @@ public sealed record FilterMenuOption(string Key, string Text)
 
     /// <summary>What a screen reader calls the line; null for <see cref="Text" />.</summary>
     public string? Label { get; init; }
+
+    /// <summary>Whether the line keeps room at its end for a number of tasks.</summary>
+    public bool HasCountRoom { get; init; }
+
+    /// <summary>How many tasks the page would show with the value; null while that is not known.</summary>
+    public int? Count { get; init; }
 }
