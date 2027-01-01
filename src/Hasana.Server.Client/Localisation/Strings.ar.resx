@@ -15819,9 +15819,6 @@
   <data name="FilterClearNamedField" xml:space="preserve">
     <value>مسح {0}</value>
   </data>
-  <data name="FilterClearEvery" xml:space="preserve">
-    <value>مسح الكل</value>
-  </data>
   <data name="FilterOthersTyped" xml:space="preserve">
     <value>اكتب اسمًا للعثور على أي شخص آخر.</value>
   </data>

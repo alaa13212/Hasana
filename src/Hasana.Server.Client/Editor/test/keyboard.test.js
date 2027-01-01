@@ -57,10 +57,13 @@ test("the key back leaves an empty box or an option, and nothing with a further 
     assert.deepEqual(press(watch, elementLike("nothing")), { isStopped: false, told: [] });
 });
 
-test("a list keeps its keys from the browser but not those pressed in a box inside it", () => {
+test("a list keeps its keys from the browser but not those that step the number of a box inside it", () => {
     const prevent = element => preventKeyDefaults(element, ["ArrowLeft"]);
+    const textBox = { matches: selector => selector.split(", ").includes("input") };
+    const numberBox = { matches: selector => selector.split(", ").some(part => ["input", "input[type=number]"].includes(part)) };
 
     assert.equal(press(prevent, null).isStopped, true);
     assert.equal(press(prevent, elementLike("button")).isStopped, true);
-    assert.equal(press(prevent, elementLike("input,")).isStopped, false);
+    assert.equal(press(prevent, textBox).isStopped, true);
+    assert.equal(press(prevent, numberBox).isStopped, false);
 });

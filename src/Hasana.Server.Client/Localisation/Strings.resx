@@ -15819,9 +15819,6 @@
   <data name="FilterClearNamedField" xml:space="preserve">
     <value>Clear {0}</value>
   </data>
-  <data name="FilterClearEvery" xml:space="preserve">
-    <value>Clear all</value>
-  </data>
   <data name="FilterOthersTyped" xml:space="preserve">
     <value>Type a name to find anyone else.</value>
   </data>

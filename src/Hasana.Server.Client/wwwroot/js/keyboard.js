@@ -1,4 +1,4 @@
-const TYPED_IN = "input, select, textarea";
+const NUMBER_BOX = "input[type=number]";
 const TEXT_BOX = "input:is([type=text], [type=search], [type=number])";
 const OPTION = "[role=option]";
 const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
@@ -6,13 +6,13 @@ const LEFT_TO_RIGHT = /[\p{Script=Latin}\p{N}]/u;
 
 /**
  * Stops the browser's own action, such as scrolling the page, for each of keys pressed on element or inside it, but for
- * boxes to type in inside it, until the returned handle's remove is called.
+ * those in a number box inside it, which step the number, until the returned handle's remove is called.
  */
 export function preventKeyDefaults(element, keys) {
     const prevented = new Set(keys);
 
     return listen(element, event => {
-        if (prevented.has(event.key) && (event.target === element || !event.target.matches(TYPED_IN)))
+        if (prevented.has(event.key) && (event.target === element || !event.target.matches(NUMBER_BOX)))
             event.preventDefault();
     });
 }

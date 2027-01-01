@@ -54,7 +54,7 @@
             <p id="@($"{Id}-count")" class="filter-count text-muted" role="status">@(Count is { } count ? Words("Matching", count) : null)</p>
             @if (Filter is { IsEmpty: false })
             {
-                <ActionButton Id="@($"{Id}-clear-all")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClearEvery"]" OnClick="ClearAllAsync"/>
+                <ActionButton Id="@($"{Id}-clear-all")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClearAll"]" OnClick="ClearAllAsync"/>
             }
             <ActionButton Id="@($"{Id}-show")" Class="btn-primary btn-sm filter-phone-only" Text="@(Count is { } shown ? Words("Show", shown) : Localizer[$"Filter{Of}Show"])" OnClick="CloseAsync"/>
         </div>
