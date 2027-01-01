@@ -446,5 +446,6 @@
     }
 
     /// <summary>What the numbers of a <see cref="FilterOffer" /> are counted from.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
     private readonly record struct OfferBasis(PortfolioDetail Detail, bool IsCompletedShown, long? PersonId, WorkingCalendar? Calendar, DateOnly? Today);
 }

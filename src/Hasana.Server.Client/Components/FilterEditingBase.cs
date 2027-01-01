@@ -136,5 +136,6 @@ public abstract class FilterEditingBase : ActingComponentBase
     private FilterGroup? Read(string? text) => Offer is { } offer ? offer.Read(text) : FilterAddress.Read(text);
 
     /// <summary>What <see cref="Setup" /> is made from, with the filter as the address writes it.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
     private readonly record struct SetupBasis(FilterChoices? Choices, FilterOffer? Offer, bool IsInProject, FilterOf Of, string? Text);
 }
