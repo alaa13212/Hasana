@@ -31,9 +31,9 @@ public sealed record TaskRow(
     bool IsInIntake = false,
     string? AssigneeTeamName = null)
 {
-    /// <summary>Whether a task is open with a Work review that gave it its status and was not withdrawn.</summary>
+    /// <summary>Whether a task is open on the review path with an active Work review.</summary>
     private static readonly Expression<Func<TaskItem, bool>> HAS_ACTIVE_REVIEW =
-        task => task.ClosedAt == null && task.Review != null && task.Review.State != ReviewState.Withdrawn
+        task => task.ClosedAt == null && task.Review != null && task.Review.State != ReviewState.Withdrawn && task.Review.State != ReviewState.Approved
                 && (task.Status == WorkStatus.InReview || task.Status == WorkStatus.ChangesRequested || task.Status == WorkStatus.AwaitingDecision || task.Status == WorkStatus.ReviewRejected);
 
     /// <summary>Whether the task is still being added.</summary>
@@ -117,8 +117,8 @@ public sealed record TaskRow(
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 
-    /// <summary>The row marked as the reader's move when it is among <paramref name="movedIds" />, the ids of the tasks on which they owe something.</summary>
-    public TaskRow MarkedAmong(IReadOnlySet<long> movedIds) => movedIds.Contains(Id) ? this with { IsYourMove = true } : this;
+    /// <summary>The row marked as the reader's move when it is among <paramref name="owedIds" />, the ids of the tasks on which they owe something.</summary>
+    public TaskRow MarkedAmong(IReadOnlySet<long> owedIds) => owedIds.Contains(Id) ? this with { IsYourMove = true } : this;
 
     /// <summary>The row with <paramref name="facets" />, which are read beside it.</summary>
     public TaskRow Showing(TaskRowFacets facets) => this with { Facets = facets };

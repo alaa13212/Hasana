@@ -13755,7 +13755,7 @@
 
     .card-facts {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 0.25rem 0.5rem;
         min-inline-size: 0;
@@ -13764,12 +13764,8 @@
         white-space: nowrap;
     }
 
-    .card-facts > :not(.card-who, .status-badge, .owed-marks) {
+    .card-facts > :not(.card-who, .status-badge, .owed-marks, .card-move) {
         flex: none;
-    }
-
-    .card-facts.is-your-move {
-        flex-wrap: nowrap;
     }
 
     .card-facts > .card-move {
@@ -13781,11 +13777,13 @@
         text-overflow: ellipsis;
     }
 
-    /* What is owed is read whole, so a team beside it gives up its name. */
+    /* What is owed stays on the card's single line and yields its tail before pushing anything down. */
     .card-facts > .owed-marks {
-        flex: none;
-        flex-wrap: wrap;
-        max-inline-size: calc(100% - 2.225rem);
+        flex: 0 1 auto;
+        flex-wrap: nowrap;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .card-facts .text-sm {
@@ -13793,12 +13791,14 @@
     }
 
     .card-facts > .status-badge {
-        flex: none;
+        flex: 0 1 auto;
         justify-content: flex-start;
-        max-inline-size: 100%;
+        min-inline-size: 0;
+        overflow: hidden;
         block-size: auto;
         font-size: 0.8125rem;
         font-weight: 400;
+        text-overflow: ellipsis;
     }
 
     /* A team's name that does not fit whole wraps out of sight, which leaves its mark. */

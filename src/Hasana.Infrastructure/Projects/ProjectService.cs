@@ -449,8 +449,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             groupField = query.GroupFieldId is { } groupFieldId ? await ReadGroupFieldAsync(project.Id, groupFieldId, cancellationToken) : null;
             IEnumerable<long> shownFieldIds = groupField is null ? query.FieldIds : query.FieldIds.Append(groupField.Id);
             views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(shownFieldIds).ToList(), cancellationToken);
-            IReadOnlySet<long> movedIds = await moves.FindAsync(views.SelectMany(section => section.Tasks), cancellationToken);
-            views = views.Select(section => section.Holding(section.Tasks.Select(task => task.MarkedAmong(movedIds)).ToList())).ToList();
+            if (query.Layout == ViewLayout.Board)
+            {
+                IReadOnlySet<long> owedIds = await moves.FindAsync(views.SelectMany(section => section.Tasks), cancellationToken);
+                views = views.Select(section => section.Holding(section.Tasks.Select(task => task.MarkedAmong(owedIds)).ToList())).ToList();
+            }
         }
 
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);

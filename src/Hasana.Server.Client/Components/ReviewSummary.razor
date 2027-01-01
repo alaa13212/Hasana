@@ -79,7 +79,7 @@
 
             return Review.Deliverables is [var single]
                 ? (single.Approvals, single.ApprovalsNeeded)
-                : (Spoken.Count(deliverable => deliverable.Outcome == ReviewOutcome.Approved), Spoken.Count());
+                : (Review.Progress.Approved, Review.Progress.Needed);
         }
     }
 

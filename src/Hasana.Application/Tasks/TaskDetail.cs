@@ -112,7 +112,9 @@ public sealed record TaskDetail(
 
     /// <summary>How far the Work review of the open task is, also while only the row of the task is known.</summary>
     [JsonIgnore]
-    public ReviewProgress ReviewProgress => Status.IsClosed() || !Status.IsOnReviewPath() ? default : (IsReviewUnread ? ToldReviewProgress : Review?.Progress) ?? default;
+    public ReviewProgress ReviewProgress => Status.IsClosed() || !Status.IsOnReviewPath() || Review is { Outcome: ReviewOutcome.Approved }
+        ? default
+        : (IsReviewUnread ? ToldReviewProgress : Review?.Progress) ?? default;
 
     /// <summary>Whether the open task waits for the reader to give or route a verdict or a decision, or to triage it.</summary>
     [JsonIgnore]
