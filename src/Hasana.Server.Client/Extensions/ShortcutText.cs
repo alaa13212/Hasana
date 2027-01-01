@@ -23,6 +23,9 @@ public static class ShortcutText
     /// <summary>The keycap of Ctrl, or of Cmd on a Mac.</summary>
     public static string ControlCap(this IShortcuts shortcuts) => shortcuts.IsMac ? COMMAND_KEY : CONTROL_KEY;
 
+    /// <summary>The keycaps that open all the results from the search box.</summary>
+    public static IReadOnlyList<string> ResultCaps(this IShortcuts shortcuts) => [shortcuts.ControlCap(), KeyNames.ENTER];
+
     /// <summary>What is printed on the key the browser calls <paramref name="key" />.</summary>
     public static string CapOf(string key) => key switch
     {

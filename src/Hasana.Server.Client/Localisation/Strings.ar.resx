@@ -5142,24 +5142,6 @@
   <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
     <value>لا يوجد تاريخ مطلوب</value>
   </data>
-  <data name="ReadyFilters" xml:space="preserve">
-    <value>عوامل تصفية جاهزة</value>
-  </data>
-  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
-    <value>بانتظاري</value>
-  </data>
-  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
-    <value>طلبتُها</value>
-  </data>
-  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
-    <value>في طلبات فريقي</value>
-  </data>
-  <data name="ReadyFilterLate" xml:space="preserve">
-    <value>متأخرة (دون انتظار المراجعة)</value>
-  </data>
-  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
-    <value>موافقات قديمة</value>
-  </data>
   <data name="NoFilterResults" xml:space="preserve">
     <value>لا توجد مهام تطابق عامل التصفية.</value>
   </data>
@@ -9718,16 +9700,13 @@
     <value>{0} ({1})</value>
   </data>
   <data name="ShortcutOpenPalette" xml:space="preserve">
-    <value>تنفيذ إجراء أو إنشاء أو الانتقال إلى أي شيء باسمه</value>
-  </data>
-  <data name="CommandPalette" xml:space="preserve">
-    <value>لوحة الأوامر</value>
+    <value>البحث أو تنفيذ إجراء أو الإنشاء أو الانتقال إلى أي شيء</value>
   </data>
   <data name="PaletteGoalClosed" xml:space="preserve">
     <value>مغلق</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
-    <value>نفّذ أو أنشئ أو انتقل إلى أي شيء</value>
+    <value>ابحث أو انتقل إلى أي شيء</value>
   </data>
   <data name="PalettePages" xml:space="preserve">
     <value>الصفحات</value>
@@ -9741,14 +9720,44 @@
   <data name="PaletteRecent" xml:space="preserve">
     <value>المفتوحة مؤخرًا</value>
   </data>
-  <data name="PaletteSearchFor" xml:space="preserve">
-    <value>البحث عن {0}</value>
-  </data>
   <data name="PaletteNothing" xml:space="preserve">
     <value>لا يوجد هنا ما يحمل {0} في اسمه.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
     <value>تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.</value>
+  </data>
+  <data name="PaletteKinds" xml:space="preserve">
+    <value>الأنواع</value>
+  </data>
+  <data name="PaletteActions" xml:space="preserve">
+    <value>الإجراءات</value>
+  </data>
+  <data name="PaletteKindResults" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PaletteResultsInProject" xml:space="preserve">
+    <value>النتائج في المشروع: {0}</value>
+  </data>
+  <data name="PaletteResultsInTeam" xml:space="preserve">
+    <value>النتائج في الفريق: {0}</value>
+  </data>
+  <data name="PaletteResultsInIntake" xml:space="preserve">
+    <value>النتائج في طلبات الفريق: {0}</value>
+  </data>
+  <data name="PaletteHintMove" xml:space="preserve">
+    <value>تنقّل</value>
+  </data>
+  <data name="PaletteHintOpen" xml:space="preserve">
+    <value>فتح</value>
+  </data>
+  <data name="PaletteHintKind" xml:space="preserve">
+    <value>النوع التالي</value>
+  </data>
+  <data name="PaletteHintResults" xml:space="preserve">
+    <value>كل النتائج</value>
+  </data>
+  <data name="PaletteHintClose" xml:space="preserve">
+    <value>إغلاق</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>في أي مكان</value>
@@ -16379,9 +16388,6 @@
   </data>
   <data name="SearchNearSimilar" xml:space="preserve">
     <value>لا شيء يطابق «{0}». هذه أقرب النتائج:</value>
-  </data>
-  <data name="SearchFindsNothing" xml:space="preserve">
-    <value>لم يُعثر على شيء. جرّب كلمات أقل.</value>
   </data>
   <data name="SearchEverywhere" xml:space="preserve">
     <value>ابحث في مساحة العمل كلها</value>

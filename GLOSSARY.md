@@ -622,7 +622,7 @@ The Saved view a page opens on unless its link names another filter, view or sor
 _Avoid_: Saved filter, home view
 
 **Ready-made filter**:
-A filter that Hasana offers on the search page: Waiting on me, Requested by me, In my team's intake, Late (excluding review wait) or Stale approvals.
+A filter for a common question that Hasana keeps, such as Requested by me, Late (excluding review wait) or Stale approvals. Lists of tasks offer it among their quick filters, where Waiting on me is called Your move.
 _Avoid_: Preset, smart filter
 
 **Saved search**:

@@ -17,6 +17,8 @@ internal sealed class ShortcutState : IShortcuts
 
     public IShortcutTask? OpenTask { get; private set; }
 
+    public IShortcutBox? Box { get; private set; }
+
     public void TurnLetters(bool isOn)
     {
         HasLetters = isOn;
@@ -43,6 +45,14 @@ internal sealed class ShortcutState : IShortcuts
     {
         if (OpenTask == task)
             OpenTask = null;
+    }
+
+    public void Follow(IShortcutBox box) => Box = box;
+
+    public void Leave(IShortcutBox box)
+    {
+        if (Box == box)
+            Box = null;
     }
 
     public void Await(long taskId, TaskAction action) => _awaited = (taskId, action);

@@ -21,6 +21,9 @@ public interface IShortcuts
     /// <summary>The task in the pane that Shortcuts act on; null while no pane is open.</summary>
     IShortcutTask? OpenTask { get; }
 
+    /// <summary>The search box on the screen; null while there is none.</summary>
+    IShortcutBox? Box { get; }
+
     /// <summary>Turns the letters on or off on this page.</summary>
     void TurnLetters(bool isOn);
 
@@ -38,6 +41,12 @@ public interface IShortcuts
 
     /// <summary>Stops acting on <paramref name="task" />, unless another took its place.</summary>
     void Leave(IShortcutTask task);
+
+    /// <summary>Has Shortcuts open <paramref name="box" />.</summary>
+    void Follow(IShortcutBox box);
+
+    /// <summary>Stops opening <paramref name="box" />, unless another took its place.</summary>
+    void Leave(IShortcutBox box);
 
     /// <summary>Leaves <paramref name="action" /> for the pane of the task <paramref name="taskId" />, which is about to open.</summary>
     void Await(long taskId, TaskAction action);

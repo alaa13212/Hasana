@@ -102,4 +102,19 @@ public sealed class SearchFoldingTests
     {
         Assert.Null(SearchFolding.Find(text, SearchFolding.Terms(typed).Single()));
     }
+
+    [Theory]
+    [InlineData("Store revamp", "re", "re")]
+    [InlineData("Economy rebalance", "re", "re")]
+    [InlineData("Design the cover", "cover des", "Des", "cover")]
+    [InlineData("Redesign", "design redes", "Redesign")]
+    [InlineData("Café menu", "cafe", "Café")]
+    [InlineData("Cafe\u0301 menu", "cafe", "Cafe\u0301")]
+    [InlineData("تصميم المشروع", "تصم", "تصميم")]
+    [InlineData("تصميم المشروع", "مشروع", "المشروع")]
+    [InlineData("Design", "zzz")]
+    public void The_letters_of_what_was_typed_are_found_in_a_name_and_an_Arabic_word_stays_whole(string name, string typed, params string[] letters)
+    {
+        Assert.Equal(letters, SearchFolding.FindLetters(name, SearchFolding.SearchTerms(typed)).Select(range => name[range]));
+    }
 }

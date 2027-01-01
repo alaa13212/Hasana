@@ -38,14 +38,15 @@ public sealed class ShortcutTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Slash_goes_to_the_search_box_and_the_list_opens_by_its_keys()
+    public async Task Slash_opens_the_list_of_the_search_box_and_the_list_opens_by_its_keys()
     {
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 
         await _keyboard.PressAsync(Shortcut.GoToSearch);
         await _keyboard.PressAsync(Shortcut.ShowList);
 
-        Assert.Equal(["search-box"], _elements.Focused);
+        Assert.Equal(1, Box.Entered);
+        Assert.NotEmpty(shell.FindAll("#command-palette [role=option]"));
         Assert.Equal(["shortcut-list"], _elements.OpenedDialogs);
         Assert.NotNull(shell.Find("dialog#shortcut-list"));
     }
@@ -83,8 +84,9 @@ public sealed class ShortcutTests : LocalisedContextBase
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         Assert.True(_keyboard.HasLetters);
         Assert.Equal("Shortcut: G then M", Plain(shell.Find("a[href=my-tasks]").GetAttribute("title")));
-        Assert.Equal("Shortcut: /", Plain(shell.Find("#search-box").GetAttribute("title")));
-        Assert.Equal("/", shell.Find("#search-box").GetAttribute("aria-keyshortcuts"));
+        Assert.Equal("Shortcut: Ctrl+K", Plain(shell.Find("#search-box").GetAttribute("title")));
+        Assert.Equal("CtrlK", shell.Find(".search-key").TextContent.Trim());
+        Assert.Equal("Control+k /", shell.Find("#search-box").GetAttribute("aria-keyshortcuts"));
 
         shell.Find("#account-menu").Click();
         Assert.Equal("Control+/ ?", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
@@ -94,7 +96,7 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.Equal([false], Server.Sent<ILetterShortcutService, bool>(service => service.SaveAsync(default, default)));
         Assert.False(_keyboard.HasLetters);
         Assert.False(shell.Find("a[href=my-tasks]").HasAttribute("title"));
-        Assert.False(shell.Find("#search-box").HasAttribute("aria-keyshortcuts"));
+        Assert.Equal("Control+k", shell.Find("#search-box").GetAttribute("aria-keyshortcuts"));
         Assert.Equal(["Shift then Shift", "Q", "/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K", "A", "M", "D", "I", "W", "B", "X", "C", "S", "N", "R", "T", "P", "L", "F", "H", "E", "Z", "U", "ShiftJ", "ShiftK"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
         Assert.Equal("Shortcut: Ctrl+/", Plain(shell.Find("#account-shortcuts").GetAttribute("title")));
         Assert.Equal("Control+/", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));

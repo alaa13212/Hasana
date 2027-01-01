@@ -24,4 +24,6 @@ public static class KeyNames
     public const string ENTER = "Enter";
 
     public const string SHIFT = "Shift";
+
+    public const string TAB = "Tab";
 }

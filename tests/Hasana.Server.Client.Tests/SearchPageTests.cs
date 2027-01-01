@@ -360,8 +360,8 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Search")]
-    [InlineData("ar", "ابحث")]
+    [InlineData("en", "Search or go to anything")]
+    [InlineData("ar", "ابحث أو انتقل إلى أي شيء")]
     public void The_search_box_is_labelled_in_the_language_of_the_screen(string code, string placeholder)
     {
         UseLanguage(code);
@@ -401,47 +401,6 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "All results for “rig”", "Projects", "Tasks", "Goals", "Teams", "Forms")]
-    [InlineData("ar", "كل النتائج عن «rig»", "المشاريع", "المهام", "الأهداف", "الفرق", "النماذج")]
-    public void Words_typed_on_another_page_list_what_they_find_to_open_at_once(string code, string all, params string[] kinds)
-    {
-        UseLanguage(code);
-        FakeTimeProvider clock = new();
-        Services.AddSingleton<TimeProvider>(clock);
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        TypeRig(box, clock);
-
-        box.WaitForAssertion(() => Assert.Equal(all, box.Find("#search-see-all").TextContent.Trim().Replace("\u2068", string.Empty).Replace("\u2069", string.Empty)));
-        Assert.Equal(kinds, box.FindAll("#search-finds .search-find-kind").Select(kind => kind.TextContent));
-        Assert.Equal(["/projects/1", "/projects/1?task=21", "/search?q=rig&task=22", "/goals/51", "/goals/52", "/teams/3", $"/forms/{FORM_KEY}"],
-            box.FindAll("#search-finds a").Select(link => link.GetAttribute("href")));
-        AssertFitsAPhone(box);
-    }
-
-    [Fact]
-    public async Task The_arrow_keys_pick_what_enter_opens_and_with_nothing_picked_it_shows_all_the_results()
-    {
-        UseLanguage("en");
-        FakeTimeProvider clock = new();
-        Services.AddSingleton<TimeProvider>(clock);
-        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        TypeRig(box, clock);
-        box.WaitForElement("#search-find-1");
-
-        box.Find("div.relative").KeyDown("ArrowDown");
-        box.Find("div.relative").KeyDown("ArrowDown");
-        Assert.Equal("true", box.Find("#search-find-1").GetAttribute("aria-current"));
-        box.Find("form").Submit();
-        Assert.EndsWith("/projects/1?task=21", navigation.Uri);
-        Assert.Empty(box.FindAll("#search-finds"));
-
-        TypeRig(box, clock);
-        await box.WaitForElement("#search-see-all").ClickAsync();
-        Assert.EndsWith("/search?q=rig&scope=project%3A1", navigation.Uri);
-    }
-
-    [Theory]
     [InlineData("en", "Comment", "Nothing here matches “rig”. Found elsewhere:")]
     [InlineData("ar", "تعليق", "لا شيء هنا يطابق «rig». وُجد في أماكن أخرى:")]
     public void A_task_found_by_another_text_than_its_name_says_which_and_near_ones_are_called_so(string code, string place, string near)
@@ -451,13 +410,6 @@ public sealed class SearchPageTests : LocalisedContextBase
         Services.AddSingleton<TimeProvider>(clock);
         TaskResult commented = new(21, "Returns", WorkStatus.ToDo, 1, "Spring release") { Excerpt = new SearchExcerpt(SearchPlace.Comment, "The ", "rig", " is late") };
         Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.NearestOf(NearMatch.Elsewhere, new SearchGroup<TaskResult>([commented], 1)));
-
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        TypeRig(box, clock);
-        box.WaitForAssertion(() => Assert.Equal(near, WithoutIsolation(box.Find("#search-finds-near").TextContent)));
-        Assert.Equal($"{place}The rig is late", box.Find("#search-find-0 .found-excerpt").TextContent);
-        Assert.Equal("rig", box.Find("#search-find-0 mark").TextContent);
-        Assert.True(Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default)).Last().ShouldGuide);
 
         IRenderedComponent<SearchPage> page = Show($"{SearchPage.ROUTE}?q=rig&scope=project%3A2");
         page.WaitForAssertion(() => Assert.StartsWith(near, WithoutIsolation(page.Find("#search-near").TextContent)));
@@ -477,37 +429,6 @@ public sealed class SearchPageTests : LocalisedContextBase
         IRenderedComponent<SearchPage> page = Show(SearchPage.ROUTE + address);
 
         page.WaitForAssertion(() => Assert.Equal(expected, WithoutIsolation(page.Find("#search-empty").TextContent)));
-    }
-
-    [Fact]
-    public void Words_that_find_nothing_at_all_say_so_under_the_box()
-    {
-        UseLanguage("en");
-        FakeTimeProvider clock = new();
-        Services.AddSingleton<TimeProvider>(clock);
-        Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), SearchResults.Empty);
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        TypeRig(box, clock);
-
-        box.WaitForAssertion(() => Assert.Equal("Nothing found. Try fewer words.", box.Find("#search-finds-none").TextContent));
-    }
-
-    [Fact]
-    public void Escape_and_emptying_the_box_close_what_was_found()
-    {
-        UseLanguage("en");
-        FakeTimeProvider clock = new();
-        Services.AddSingleton<TimeProvider>(clock);
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-        TypeRig(box, clock);
-        box.WaitForElement("#search-finds");
-        box.Find("div.relative").KeyDown("Escape");
-        Assert.Empty(box.FindAll("#search-finds"));
-
-        TypeRig(box, clock);
-        box.WaitForElement("#search-finds");
-        box.Find("#search-box").Input(string.Empty);
-        Assert.Empty(box.FindAll("#search-finds"));
     }
 
     [Fact]
@@ -559,10 +480,4 @@ public sealed class SearchPageTests : LocalisedContextBase
     }
 
     private static string WithoutIsolation(string text) => text.Trim().Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
-
-    private static void TypeRig(IRenderedComponent<SearchBox> box, FakeTimeProvider clock)
-    {
-        box.Find("#search-box").Input("rig");
-        clock.Advance(TimeSpan.FromSeconds(1));
-    }
 }

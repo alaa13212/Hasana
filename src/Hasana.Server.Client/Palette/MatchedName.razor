@@ -1,0 +1,33 @@
+@using Hasana.Domain.Search
+
+<bdi dir="auto">@foreach ((string text, bool isMatched) in Parts) {if (isMatched) {<b>@text</b>} else {@text}}</bdi>
+
+@code {
+    /// <summary>The name of what was found.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The typed words whose letters stand out.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SearchTerm> Terms { get; set; } = [];
+
+    /// <summary>The name cut where what was typed starts and ends.</summary>
+    private IEnumerable<(string Text, bool IsMatched)> Parts
+    {
+        get
+        {
+            int end = 0;
+            foreach (Range letters in SearchFolding.FindLetters(Name, Terms))
+            {
+                if (letters.Start.Value > end)
+                    yield return (Name[end..letters.Start.Value], false);
+
+                yield return (Name[letters], true);
+                end = letters.End.Value;
+            }
+
+            if (end < Name.Length)
+                yield return (Name[end..], false);
+        }
+    }
+}
