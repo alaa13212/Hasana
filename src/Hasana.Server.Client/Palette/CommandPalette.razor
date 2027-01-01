@@ -2,10 +2,10 @@
 @using System.Globalization
 @using Hasana.Application.Inbox
 @using Hasana.Application.Palette
-@using Hasana.Application.Search
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Search
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
@@ -16,26 +16,35 @@
 @inject IShortcuts Shortcuts
 @inject IBrowserElements Elements
 @inject IBrowserAppearance Look
-@inject IBrowserKeyboard Keyboard
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 @inject ILogger<CommandPalette> Logger
 
 @{
-    IReadOnlyList<PaletteGroup> groups = _isOpen ? Groups : [];
+    IReadOnlyList<PaletteGroup> matching = _isOpen && IsTyped ? MatchingGroups() : [];
+    IReadOnlyList<PaletteGroup> groups = _isOpen ? GroupsOf(matching) : [];
     List<PaletteEntry> entries = EntriesOf(groups);
+    List<PaletteEntry> results = ResultEntries;
     PaletteEntry? highlighted = HighlightedOf(entries);
+    string? kind = ShownKindOf(matching);
+    IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(_text);
+    HighlightedId = highlighted is null ? null : PaletteOption.IdOf(highlighted);
 }
-<dialog id="@ID" class="modal palette" aria-label="@Localizer["CommandPalette"]" data-interlude @onclose="Closed">
-    <div class="modal-box dialog-box palette-box">
-        <label class="palette-field">
-            <Icon Name="IconName.Search" Class="size-4 shrink-0 opacity-60"/>
-            <input id="@TEXT_ID" @ref="_field" type="text" dir="@(_text.Length == 0 ? null : "auto")" autocomplete="off" spellcheck="false" autofocus maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["PalettePlaceholder"]"
-                   aria-label="@Localizer["CommandPalette"]" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="@LIST_ID"
-                   aria-activedescendant="@(highlighted is null ? null : PaletteOption.IdOf(highlighted))" value="@_text" @oninput="TypeAsync" @onkeydown="PressAsync"/>
-        </label>
-        <div id="@LIST_ID" class="palette-list" role="listbox" aria-label="@Localizer["CommandPalette"]" aria-busy="@(IsAwaited ? "true" : "false")" @onmousedown:preventDefault>
+@if (_isOpen && IsShown)
+{
+    <div id="@ID" class="search-panel palette-panel z-20" @onmousedown:preventDefault>
+        @if (IsTyped)
+        {
+            <div class="palette-kinds" role="tablist" aria-label="@Localizer["PaletteKinds"]">
+                @Kind(null, kind is null, true)
+                @foreach (string tab in KIND_TABS)
+                {
+                    @Kind(tab, tab == kind, IsMatched(matching, tab))
+                }
+            </div>
+        }
+        <div id="@LIST_ID" class="palette-list" role="listbox" aria-label="@Localizer["SearchSuggestions"]" aria-busy="@(IsAwaited ? "true" : "false")">
             <div class="palette-groups" role="presentation">
                 @foreach (PaletteGroup group in groups)
                 {
@@ -46,11 +55,11 @@
                         continue;
                     }
 
-                    <div @key="group.HeadingKey" role="group" aria-labelledby="@($"palette-group-{group.HeadingKey}")">
+                    <div @key="group.HeadingKey" role="group" aria-labelledby="@($"palette-group-{group.HeadingKey}")" class="@(group.HeadingKey == PaletteMatch.BEST_KEY ? "palette-best" : null)">
                         <p id="@($"palette-group-{group.HeadingKey}")" class="palette-heading" role="presentation">@HeadingOf(group)</p>
                         @foreach (PaletteEntry entry in group.Entries)
                         {
-                            <PaletteOption @key="entry.Key" Entry="entry" IsHighlighted="entry.Key == highlighted?.Key" OnPick="() => PickAsync(entry)"/>
+                            <PaletteOption @key="entry.Key" Entry="entry" Terms="terms" IsHighlighted="entry.Key == highlighted?.Key" Caps="@(IsTyped && entry.Key == highlighted?.Key ? ENTER_CAPS : [])" OnPick="() => PickAsync(entry)"/>
                         }
                     </div>
                     @if (group.AwaitedCount > 0)
@@ -58,11 +67,11 @@
                         @Lines(group.AwaitedCount)
                     }
                 }
-                @if (IsTyped && (_isFinding || _creates is null))
+                @if (IsTyped && (_isFinding || _isOwnAwaited || _creates is null))
                 {
                     @Lines(WAITING_LINES)
                 }
-                else if (!IsAwaited && (_didFail || (IsTyped && entries.Count == 1)))
+                else if (!IsAwaited && (_didFail || (IsTyped && entries.Count == results.Count)))
                 {
                     <p class="palette-none text-muted" aria-hidden="true">
                         @if (_didFail)
@@ -76,67 +85,100 @@
                     </p>
                 }
             </div>
-            @if (IsTyped && _isOpen)
+            @if (results.Count > 0)
             {
-                PaletteEntry search = entries[^1];
                 <div class="palette-search" role="presentation">
-                    <PaletteOption Entry="search" IsHighlighted="search.Key == highlighted?.Key" OnPick="() => PickAsync(search)"/>
+                    @foreach (PaletteEntry result in results)
+                    {
+                        <PaletteOption @key="result.Key" Entry="result" IsHighlighted="result.Key == highlighted?.Key" Caps="CapsOf(result, highlighted)" OnPick="() => PickAsync(result)"/>
+                    }
                 </div>
             }
         </div>
-        <p id="palette-status" class="sr-only" role="status">@StatusOf(entries)</p>
-        <DialogClose DialogId="@ID"/>
+        <div class="palette-hints" aria-hidden="true">
+            <span>@KeyCaps.Caps([ShortcutText.CapOf(KeyNames.ARROW_UP), ShortcutText.CapOf(KeyNames.ARROW_DOWN)]) @Localizer["PaletteHintMove"]</span>
+            <span>@KeyCaps.Caps(ENTER_CAPS) @Localizer["PaletteHintOpen"]</span>
+            @if (IsTyped)
+            {
+                <span>@KeyCaps.Caps([KeyNames.TAB]) @Localizer["PaletteHintKind"]</span>
+                <span>@KeyCaps.Caps(Shortcuts.ResultCaps()) @Localizer["PaletteHintResults"]</span>
+            }
+            <span>@KeyCaps.Caps([ShortcutText.CapOf(KeyNames.ESCAPE)]) @Localizer["PaletteHintClose"]</span>
+        </div>
     </div>
-    <form method="dialog" class="modal-backdrop">
-        <button tabindex="-1">@Localizer["Close"]</button>
-    </form>
-</dialog>
+}
+<p id="palette-status" class="sr-only" role="status">@StatusOf(entries.Count - results.Count, kind)</p>
 
 @code {
-    /// <summary>The element id of the box.</summary>
-    public const string ID = "command-palette";
+    /// <summary>The element id of the list whose entries the arrows move through.</summary>
+    public const string LIST_ID = "palette-list";
 
-    private const string TEXT_ID = "palette-text";
-    private const string LIST_ID = "palette-list";
+    private const string ID = "command-palette";
+    private const string PAGES_KEY = "PalettePages";
+    private const string CREATE_KEY = "PaletteCreate";
+    private const string ACTIONS_KEY = "PaletteActions";
+    private const int AWAITED_CREATES = 3;
     private const int WAITING_LINES = 3;
 
     /// <summary>How long names may take to be found before the palette goes on without them.</summary>
-    private static readonly TimeSpan FIND_LIMIT = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan FIND_LIMIT = TimeSpan.FromSeconds(10);
 
-    private static readonly string[] MOVE_KEYS = [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP];
+    private static readonly IReadOnlyList<string> ENTER_CAPS = [KeyNames.ENTER];
 
     private static readonly IReadOnlyList<InboxView> INBOX_VIEWS =
         [InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity, InboxView.Snoozed, InboxView.Archived];
 
-    /// <summary>The kinds found by name, in the order their groups stand, each with its heading.</summary>
+    /// <summary>The kinds found by name, each with its heading.</summary>
     private static readonly IReadOnlyList<(PaletteKind Kind, string HeadingKey)> KINDS =
     [
-        (PaletteKind.Intake, "Intake"), (PaletteKind.Project, "Projects"), (PaletteKind.Team, "Teams"), (PaletteKind.Person, "People"), (PaletteKind.Task, "SearchKindTask"),
-        (PaletteKind.Portfolio, "Portfolios"), (PaletteKind.Goal, "Goals"), (PaletteKind.Form, "Forms"), (PaletteKind.SavedSearch, "SavedSearches"),
+        (PaletteKind.Project, "Projects"), (PaletteKind.Task, "SearchKindTask"), (PaletteKind.Person, "People"), (PaletteKind.Team, "Teams"), (PaletteKind.Portfolio, "Portfolios"),
+        (PaletteKind.Goal, "Goals"), (PaletteKind.Form, "Forms"), (PaletteKind.Intake, "Intake"), (PaletteKind.SavedSearch, "SavedSearches"),
     ];
 
-    private readonly TypingPause _pause = new();
+    /// <summary>The headings of the kinds that typed words are narrowed to, everything that acts being one of them.</summary>
+    private static readonly IReadOnlyList<string> KIND_TABS = [.. KINDS.Select(listed => listed.HeadingKey), PAGES_KEY, ACTIONS_KEY];
+
     private CancellationTokenSource _finding = new();
-    private Task _opening = Task.CompletedTask;
-    private IAsyncDisposable? _prevented;
-    private ElementReference _field;
+    private IReadOnlyList<MentionLink> _opened = [];
     private IReadOnlyList<PaletteItem> _own = [];
     private IReadOnlyList<PaletteItem> _found = [];
     private IReadOnlyList<PaletteGroup> _acts = [];
     private IReadOnlyList<PaletteEntry>? _creates = [];
     private string _text = string.Empty;
     private string? _highlightedKey;
+    private string? _kind;
+    private string? _toldId;
     private int _awaitedCount;
     private long _openings;
     private bool _isOpen;
     private bool _isFinding;
+    private bool _isOwnAwaited;
     private bool _didFail;
     private bool _didOwnFail;
     private bool _shouldPick;
 
+    /// <summary>The element id of the entry Enter picks, as last drawn; null for none.</summary>
+    public string? HighlightedId { get; private set; }
+
     /// <summary>The person signed in, whose rights and opened items the palette lists by.</summary>
     [Parameter, EditorRequired]
     public SignedInPerson Me { get; set; } = null!;
+
+    /// <summary>The place whose results are listed on their own after all of them; null for none.</summary>
+    [Parameter]
+    public PalettePlace? Place { get; set; }
+
+    /// <summary>Whether the open list shows; not while the search box suggests values of an operator.</summary>
+    [Parameter]
+    public bool IsShown { get; set; } = true;
+
+    /// <summary>Runs before a picked entry opens or acts, and closes the search box.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnPicking { get; set; }
+
+    /// <summary>Runs once another entry is highlighted.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnHighlighted { get; set; }
 
     /// <summary>How people sign in, which decides whether changing a password is listed; null where unknown.</summary>
     [CascadingParameter]
@@ -145,18 +187,38 @@
     private bool IsTyped => !string.IsNullOrWhiteSpace(_text);
 
     /// <summary>Whether something the list shows is still being read.</summary>
-    private bool IsAwaited => _isFinding || AreActsAwaited || (IsTyped && _creates is null);
+    private bool IsAwaited => _isFinding || _isOwnAwaited || AreActsAwaited || (IsTyped && _creates is null);
 
     /// <summary>Whether the actions of a task or a Selection are still being read.</summary>
     private bool AreActsAwaited => _acts.Any(group => group.AwaitedCount > 0);
 
-    private IReadOnlyList<PaletteGroup> Groups => (IsTyped ? MatchingGroups() : OpeningGroups()).Where(group => group.Entries.Count > 0 || group.AwaitedCount > 0).ToList();
+    /// <summary>Whether what may come first is still being read.</summary>
+    private bool IsFirstAwaited => IsTyped ? IsAwaited : !HasActs && (_isOwnAwaited || Groups is [{ Entries.Count: 0 }, ..]);
+
+    /// <summary>Whether the first actions on what is open are known.</summary>
+    private bool HasActs => _acts.FirstOrDefault(group => group.Entries.Count > 0 || group.AwaitedCount > 0) is { Entries.Count: > 0 };
+
+    private IReadOnlyList<PaletteGroup> Groups => GroupsOf(IsTyped ? MatchingGroups() : []);
+
+    /// <summary>What the list ends with once something is typed: all the results, then those of the place alone.</summary>
+    private List<PaletteEntry> ResultEntries
+    {
+        get
+        {
+            if (!IsTyped)
+                return [];
+
+            string text = _text.Trim();
+            PaletteEntry all = PaletteEntry.OfResults(Localizer, text);
+            return Place is { } place ? [all, PaletteEntry.OfResults(Localizer, new PaletteResults(text, place))] : [all];
+        }
+    }
 
     private IEnumerable<PaletteEntry> Pages =>
     [
         .. MenuPlace.EVERYONE.Select(place => PaletteEntry.OfPage(Localizer, place)),
         .. INBOX_VIEWS.Select(view => PaletteEntry.OfInboxView(Localizer, view)),
-        PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE },
+        PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE, IsPage = true },
         .. SettingsGroup.For(Me, State).SelectMany(group => group.Places).Select(place => PaletteEntry.OfPage(Localizer, place)),
     ];
 
@@ -172,40 +234,114 @@
     {
         _openings++;
         Shortcuts.Changed -= Refresh;
-        _pause.Dispose();
         await _finding.CancelAsync();
         _finding.Dispose();
-        if (_prevented is not null)
-            await _prevented.DisposeAsync();
     }
 
-    /// <summary>Opens the palette with nothing typed, unless it is open.</summary>
+    /// <summary>Opens the list with nothing typed and reads what it holds.</summary>
     public async Task OpenAsync()
     {
-        if (_isOpen)
-            return;
-
         Forget();
+        _opened = [];
         _own = [];
         _acts = Actions.ListActs();
         _creates = null;
         _didOwnFail = false;
         _isOpen = true;
-        _isFinding = true;
+        _isOwnAwaited = true;
         StateHasChanged();
         long opening = ++_openings;
         Task reading = AreActsAwaited ? ReadActsAsync(opening) : Task.CompletedTask;
-        await Elements.ShowDialogAsync(ID);
-        _opening = Task.WhenAll(ReadOwnAsync(opening), ReadCreatesAsync(opening));
-        await Task.WhenAll(reading, _opening);
+        await Task.WhenAll(reading, ReadOwnAsync(opening), ReadCreatesAsync(opening));
+    }
+
+    /// <summary>Closes the list and drops every answer still on its way.</summary>
+    public void Close()
+    {
+        _isOpen = false;
+        _openings++;
+        Forget();
+        StateHasChanged();
+    }
+
+    /// <summary>Lists what is known to match <paramref name="text" />; <see cref="FindTypedAsync" /> reads the rest.</summary>
+    public void Type(string text)
+    {
+        _finding.Cancel();
+        _finding.Dispose();
+        _finding = new CancellationTokenSource();
+        _text = text;
+        _highlightedKey = null;
+        _shouldPick = false;
+        _didFail = !IsTyped && _didOwnFail;
+        _found = [];
+        _isFinding = IsTyped;
+        if (!IsTyped)
+            _kind = null;
+
+        StateHasChanged();
+    }
+
+    /// <summary>Reads what has the typed words in its name, unless other words are typed meanwhile.</summary>
+    public async Task FindTypedAsync()
+    {
+        CancellationToken cancellation = _finding.Token;
+        IReadOnlyList<PaletteItem>? found = await FindAsync(new PaletteForm { Text = _text.Trim(), Recent = _opened }, cancellation);
+        if (cancellation.IsCancellationRequested)
+            return;
+
+        _didFail = found is null || _didOwnFail;
+        _shouldPick &= found is not null;
+        _found = found ?? [];
+        _isFinding = false;
+        await ShowAndPickAsync();
+    }
+
+    /// <summary>Highlights the next entry, or the one before when <paramref name="isUp" />, going round at the ends.</summary>
+    public async Task MoveAsync(bool isUp)
+    {
+        List<PaletteEntry> entries = EntriesOf(Groups);
+        if (entries.Count == 0)
+            return;
+
+        string? key = HighlightedOf(entries)?.Key;
+        int index = entries.FindIndex(entry => entry.Key == key);
+        index = isUp ? (index <= 0 ? entries.Count : index) - 1 : (index + 1) % entries.Count;
+        _highlightedKey = entries[index].Key;
+        _shouldPick = false;
+        StateHasChanged();
+        await Elements.RevealAsync(PaletteOption.IdOf(entries[index]));
+    }
+
+    /// <summary>Narrows what typed words find to the next kind that has a match, or the one before when <paramref name="isBack" />, going round through every kind together.</summary>
+    public Task StepKindAsync(bool isBack)
+    {
+        if (!IsTyped)
+            return Task.CompletedTask;
+
+        IReadOnlyList<PaletteGroup> matching = MatchingGroups();
+        List<string?> kinds = [null, .. KIND_TABS.Where(tab => IsMatched(matching, tab))];
+        int index = kinds.IndexOf(ShownKindOf(matching)) + (isBack ? -1 : 1);
+        return ShowKindAsync(kinds[(index + kinds.Count) % kinds.Count]);
+    }
+
+    /// <summary>Picks the highlighted entry, or the first once it is known.</summary>
+    public Task EnterAsync()
+    {
+        PaletteEntry? highlighted = HighlightedOf(EntriesOf(Groups));
+        _shouldPick = highlighted is null;
+        return highlighted is null ? Task.CompletedTask : PickAsync(highlighted);
     }
 
     protected override void OnInitialized() => Shortcuts.Changed += Refresh;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-            _prevented = await Keyboard.PreventDefaultsAsync(_field, MOVE_KEYS);
+        if (HighlightedId == _toldId)
+            return Task.CompletedTask;
+
+        _toldId = HighlightedId;
+        return OnHighlighted.InvokeAsync();
     }
 
     private static RenderFragment Lines(int count) =>
@@ -218,20 +354,44 @@
 
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
-    private void Closed()
+    /// <summary>The kind under whose tab entries with <paramref name="headingKey" /> stand.</summary>
+    private static string KindOf(string headingKey) => KIND_TABS.Contains(headingKey) ? headingKey : ACTIONS_KEY;
+
+    private static bool IsMatched(IReadOnlyList<PaletteGroup> matching, string kind) => matching.Any(group => group.Entries.Count > 0 && KindOf(group.HeadingKey) == kind);
+
+    private static string IdOfKind(string? kind) => $"palette-kind-{kind ?? "all"}";
+
+    /// <summary>The kind the list is narrowed to: the one picked, unless everything is read and nothing of it matches; null for every kind.</summary>
+    private string? ShownKindOf(IReadOnlyList<PaletteGroup> matching) => _kind is { } kind && (IsAwaited || IsMatched(matching, kind)) ? kind : null;
+
+    private RenderFragment Kind(string? kind, bool isShown, bool isMatched) =>
+        @<button id="@IdOfKind(kind)" type="button" role="tab" tabindex="-1" class="palette-kind" aria-selected="@(isShown ? "true" : "false")" aria-controls="@LIST_ID" disabled="@(!isMatched)"
+                 @onclick="() => ShowKindAsync(kind)">@Localizer[kind ?? "EveryGroup"]</button>;
+
+    private Task ShowKindAsync(string? kind)
     {
-        _isOpen = false;
-        _openings++;
-        Forget();
+        _kind = kind;
+        _highlightedKey = null;
+        _shouldPick = false;
+        StateHasChanged();
+        return Elements.RevealAsync(IdOfKind(kind));
+    }
+
+    private IReadOnlyList<string> CapsOf(PaletteEntry result, PaletteEntry? highlighted)
+    {
+        if (result.Key == PaletteEntry.RESULTS_KEY)
+            return Shortcuts.ResultCaps();
+
+        return result.Key == highlighted?.Key ? ENTER_CAPS : [];
     }
 
     private void Forget()
     {
-        _pause.Cancel();
         _finding.Cancel();
         _text = string.Empty;
         _found = [];
         _highlightedKey = null;
+        _kind = null;
         _awaitedCount = 0;
         _isFinding = false;
         _didFail = false;
@@ -245,63 +405,62 @@
         _ => @<text>@Localizer[group.HeadingKey]</text>,
     };
 
-    /// <summary>The actions on what is open, the items opened last, then the pages with Shortcuts.</summary>
+    /// <summary>What is listed: of <paramref name="matching" /> those of the kind picked, or all with the best on top once everything is read; before anything is typed, where to start.</summary>
+    private IReadOnlyList<PaletteGroup> GroupsOf(IReadOnlyList<PaletteGroup> matching)
+    {
+        IEnumerable<PaletteGroup> groups = OpeningGroups();
+        if (IsTyped)
+            groups = ShownKindOf(matching) is { } kind ? matching.Where(group => KindOf(group.HeadingKey) == kind) : IsAwaited ? matching : PaletteMatch.WithBestOnTop(matching);
+
+        return groups.Where(group => group.Entries.Count > 0 || group.AwaitedCount > 0).ToList();
+    }
+
+    /// <summary>The actions on what is open, the items opened last, what can be created, then the pages with Shortcuts.</summary>
     private IEnumerable<PaletteGroup> OpeningGroups() =>
     [
         .. _acts,
         new("PaletteRecent", _own.Where(item => item.Kind is PaletteKind.Task or PaletteKind.Project).Select(item => PaletteEntry.OfItem(Localizer, item)).ToList()) { AwaitedCount = _awaitedCount },
-        new("PalettePages", Pages.Where(page => page.Shortcut is not null).ToList()),
+        new(CREATE_KEY, _creates ?? []) { AwaitedCount = _creates is null ? AWAITED_CREATES : 0 },
+        new(PAGES_KEY, Pages.Where(page => page.Shortcut is not null).ToList()),
     ];
 
-    /// <summary>The actions on what is open and the pages, then what the server found once it has answered, the tasks first when one's number is typed, with what is created and done to the account last.</summary>
-    private IEnumerable<PaletteGroup> MatchingGroups()
+    /// <summary>What matches the typed words of the actions, pages and items known so far, with the actions still awaited last.</summary>
+    private IReadOnlyList<PaletteGroup> MatchingGroups()
     {
-        foreach (PaletteGroup acts in _acts)
-            yield return acts with { Entries = PaletteMatch.Matching(acts.Entries, _text) };
-
-        yield return new PaletteGroup("PalettePages", PaletteMatch.Matching(Pages, _text));
-        if (_isFinding)
-            yield break;
-
-        bool isNumberTyped = _found.Any(item => item.IsNumbered);
-        foreach ((PaletteKind kind, string headingKey) in KINDS.OrderBy(listed => isNumberTyped && listed.Kind != PaletteKind.Task))
-        {
-            yield return new PaletteGroup(headingKey, kind is PaletteKind.Intake or PaletteKind.SavedSearch
-                ? PaletteMatch.Matching(EntriesOf(_own, kind), _text)
-                : EntriesOf(_found, kind).ToList());
-        }
-
-        if (_creates is null)
-            yield break;
-
-        yield return new PaletteGroup("PaletteCreate", PaletteMatch.Matching(_creates, _text));
-        yield return new PaletteGroup("PaletteAccount", PaletteMatch.Matching(AccountEntries, _text));
+        IReadOnlyList<PaletteGroup> matching = PaletteMatch.Matching(
+        [
+            .. _acts,
+            .. KINDS.Select(listed => new PaletteGroup(listed.HeadingKey, EntriesOf(listed.Kind is PaletteKind.Intake or PaletteKind.SavedSearch ? _own : _found, listed.Kind).ToList())),
+            new(PAGES_KEY, Pages.ToList()),
+            new(CREATE_KEY, _creates ?? []),
+            new("PaletteAccount", AccountEntries.ToList()),
+        ], new PaletteQuery(_text, _opened));
+        return [.. matching, .. _acts.Where(acts => acts.AwaitedCount > 0 && matching.All(group => group.HeadingKey != acts.HeadingKey)).Select(acts => acts with { Entries = [] })];
     }
 
     private IEnumerable<PaletteEntry> EntriesOf(IEnumerable<PaletteItem> items, PaletteKind kind) => items.Where(item => item.Kind == kind).Select(item => PaletteEntry.OfItem(Localizer, item));
 
-    /// <summary>Every entry the arrows move through: those of <paramref name="groups" /> and, once something is typed, the search for it last.</summary>
-    private List<PaletteEntry> EntriesOf(IEnumerable<PaletteGroup> groups)
-    {
-        IEnumerable<PaletteEntry> listed = groups.SelectMany(group => group.Entries);
-        return (IsTyped ? listed.Append(PaletteEntry.OfSearch(Localizer, _text.Trim())) : listed).ToList();
-    }
+    /// <summary>Every entry the arrows move through: those of <paramref name="groups" /> and, once something is typed, the results for it last.</summary>
+    private List<PaletteEntry> EntriesOf(IEnumerable<PaletteGroup> groups) => groups.SelectMany(group => group.Entries).Concat(ResultEntries).ToList();
 
-    /// <summary>The entry Enter picks: the one the arrows moved to, or the first; null while what may come first is still awaited.</summary>
+    /// <summary>The entry Enter picks: the one the arrows moved to, or the first, which is the best match once something is typed; null while what may come first is still awaited.</summary>
     private PaletteEntry? HighlightedOf(IReadOnlyList<PaletteEntry> entries) =>
-        entries.FirstOrDefault(entry => entry.Key == _highlightedKey) ?? (IsFirstAwaited(entries) ? null : entries.FirstOrDefault());
+        entries.FirstOrDefault(entry => entry.Key == _highlightedKey) ?? (IsFirstAwaited ? null : entries.FirstOrDefault());
 
-    private bool IsFirstAwaited(IReadOnlyList<PaletteEntry> entries) => (IsTyped && IsAwaited && entries.Count == 1) || Groups is [{ Entries.Count: 0 }, ..];
-
-    private string StatusOf(IReadOnlyList<PaletteEntry> entries)
+    /// <summary>What a screen reader hears of the list: how many entries match, and of which <paramref name="kind" /> when it is narrowed to one.</summary>
+    private string StatusOf(int count, string? kind)
     {
-        if (!_isOpen || IsAwaited || (!IsTyped && !_didFail))
+        if (!_isOpen || !IsShown || IsAwaited || (!IsTyped && !_didFail))
             return string.Empty;
 
-        int count = entries.Count - 1;
-        return _didFail ? Localizer["PaletteFailed"]
-            : count == 0 ? Localizer["PaletteNothing", _text.Trim().Isolated()]
-            : Localizer["MenuResults".PluralKey(count), count.ToString(CultureInfo.CurrentCulture)];
+        if (_didFail)
+            return Localizer["PaletteFailed"];
+
+        if (count == 0)
+            return Localizer["PaletteNothing", _text.Trim().Isolated()];
+
+        string results = Localizer["MenuResults".PluralKey(count), count.ToString(CultureInfo.CurrentCulture)];
+        return kind is null ? results : Localizer["PaletteKindResults", Localizer[kind], results.Isolated()];
     }
 
     private async Task ReadActsAsync(long opening)
@@ -341,62 +500,24 @@
 
         _awaitedCount = opened.Count;
         StateHasChanged();
+        _opened = opened;
         IReadOnlyList<PaletteItem>? own = await FindAsync(new PaletteForm { Recent = opened }, CancellationToken.None);
         if (opening != _openings)
             return;
 
         _own = own ?? [];
-        _didOwnFail |= own is null;
+        _isOwnAwaited = false;
         _awaitedCount = 0;
-        if (IsTyped)
-        {
-            _didFail |= _didOwnFail;
-            StateHasChanged();
-            return;
-        }
-
-        _didFail = _didOwnFail;
-        await SettleAsync();
+        await ShowReadAsync(own is null);
     }
 
-    private async Task TypeAsync(ChangeEventArgs args)
-    {
-        _pause.Cancel();
-        await _finding.CancelAsync();
-        _finding.Dispose();
-        _finding = new CancellationTokenSource();
-        CancellationToken cancellation = _finding.Token;
-        _text = args.Value?.ToString() ?? string.Empty;
-        _highlightedKey = null;
-        _shouldPick = false;
-        _didFail = !IsTyped && _didOwnFail;
-        _found = [];
-        _isFinding = IsTyped || !_opening.IsCompleted;
-        if (!IsTyped || !await _pause.WaitAsync(Clock))
-            return;
-
-        IReadOnlyList<PaletteItem>? found = await FindAsync(new PaletteForm { Text = _text.Trim() }, cancellation);
-        if (found is { Count: 0 })
-            await _opening;
-        if (cancellation.IsCancellationRequested)
-            return;
-
-        _didFail = found is null || _didOwnFail;
-        _found = found ?? [];
-        await SettleAsync();
-    }
-
-    /// <summary>Shows what was found, and opens the first when the person already pressed Enter.</summary>
-    private Task SettleAsync()
-    {
-        _isFinding = false;
-        return ShowAndPickAsync();
-    }
-
-    /// <summary>Shows what is known, and once the first entry is, opens it when the person already pressed Enter and it is somewhere to go.</summary>
+    /// <summary>Shows what is known with the entry the arrows moved to in view, and once the first entry is known, opens it when the person already pressed Enter and it is somewhere to go.</summary>
     private async Task ShowAndPickAsync()
     {
         StateHasChanged();
+        if (_highlightedKey is not null && HighlightedOf(EntriesOf(Groups)) is { } kept && kept.Key == _highlightedKey)
+            await Elements.RevealAsync(PaletteOption.IdOf(kept));
+
         if (!_shouldPick || HighlightedOf(EntriesOf(Groups)) is not { } first)
             return;
 
@@ -428,36 +549,9 @@
         }
     }
 
-    private async Task PressAsync(KeyboardEventArgs args)
-    {
-        if (args.IsComposing)
-            return;
-
-        List<PaletteEntry> entries = EntriesOf(Groups);
-        PaletteEntry? highlighted = HighlightedOf(entries);
-        if (args.Key == KeyNames.ENTER && !args.Repeat)
-        {
-            _shouldPick = highlighted is null;
-            if (highlighted is not null)
-                await PickAsync(highlighted);
-
-            return;
-        }
-
-        if (!MOVE_KEYS.Contains(args.Key) || entries.Count == 0)
-            return;
-
-        int index = highlighted is null ? -1 : entries.IndexOf(entries.First(entry => entry.Key == highlighted.Key));
-        index = args.Key == KeyNames.ARROW_DOWN ? (index + 1) % entries.Count : (index <= 0 ? entries.Count : index) - 1;
-        _highlightedKey = entries[index].Key;
-        _shouldPick = false;
-        await Elements.RevealAsync(PaletteOption.IdOf(entries[index]));
-    }
-
     private async Task PickAsync(PaletteEntry entry)
     {
-        Closed();
-        StateHasChanged();
+        await OnPicking.InvokeAsync();
         await Elements.LeaveDialogsAsync();
         if (entry.Href is { } href)
             Navigation.NavigateTo(href);

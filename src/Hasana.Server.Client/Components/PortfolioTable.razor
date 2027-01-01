@@ -9,13 +9,22 @@
     <table id="portfolio-table" class="portfolio-table table">
         <thead>
             <tr>
-                <th scope="col" class="portfolio-name">@Localizer["Name"]</th>
-                <th scope="col" class="portfolio-status">@Localizer["Status"]</th>
-                <th scope="col">@Localizer["Progress"]</th>
-                <th scope="col">@Localizer["ProjectDatesColumn"]</th>
+                @Heading(PortfolioSort.Name, Localizer["Name"], "portfolio-name")
+                @Heading(PortfolioSort.Status, Localizer["Status"], "portfolio-status")
+                @Heading(PortfolioSort.Progress, Localizer["Progress"], null)
+                @Heading(PortfolioSort.TargetFinish, Localizer["ProjectDatesColumn"], null)
                 @foreach (PortfolioColumn column in Shape.Columns)
                 {
-                    <th @key="column" scope="col" data-column="@column">@Localizer.Name(column)</th>
+                    <th @key="column" scope="col" data-column="@column" aria-sort="@(SortOf(column) is { } by ? AriaSortOf(by) : null)">
+                        @if (SortOf(column) is { } sort)
+                        {
+                            @SortButton(sort, Localizer.Name(column))
+                        }
+                        else
+                        {
+                            @Localizer.Name(column)
+                        }
+                    </th>
                 }
                 @foreach (PortfolioFieldSummary field in Shape.Fields)
                 {
@@ -55,6 +64,10 @@
     [Parameter]
     public IReadOnlyList<PortfolioItemGroup>? Groups { get; set; }
 
+    /// <summary>Runs with the order the person presses a heading for.</summary>
+    [Parameter]
+    public EventCallback<PortfolioOrdering> OnOrder { get; set; }
+
     /// <summary>Runs with where a row was dropped.</summary>
     [Parameter]
     public EventCallback<ItemDrop> OnDropped { get; set; }
@@ -62,6 +75,23 @@
     /// <summary>The rows of a group, or every row for null.</summary>
     [Parameter, EditorRequired]
     public RenderFragment<PortfolioItemGroup?> ChildContent { get; set; } = null!;
+
+    /// <summary>What the heading of <paramref name="column" /> sorts by; null for a column of words alone.</summary>
+    private static PortfolioSort? SortOf(PortfolioColumn column) => column switch
+    {
+        PortfolioColumn.OwningTeam => PortfolioSort.OwningTeam,
+        PortfolioColumn.ProjectOwner => PortfolioSort.ProjectOwner,
+        PortfolioColumn.LateTasks => PortfolioSort.LateTasks,
+        _ => null,
+    };
+
+    private string? AriaSortOf(PortfolioSort sort) => sort != Shape.Ordering.By ? null : Shape.Ordering.IsRising ? "ascending" : "descending";
+
+    private RenderFragment Heading(PortfolioSort sort, string text, string? columnClass) =>
+        @<th scope="col" class="@columnClass" aria-sort="@AriaSortOf(sort)">@SortButton(sort, text)</th>;
+
+    private RenderFragment SortButton(PortfolioSort sort, string text) =>
+        @<SortHeading Id="@($"sort-by-{sort}")" Text="@text" Name="@Localizer.Name(sort)" IsRising="@(sort == Shape.Ordering.By ? Shape.Ordering.IsRising : null)" OnPress="() => OnOrder.InvokeAsync(Shape.Ordering.AfterPressing(sort))"/>;
 
     private string DropLists => Groups is null ? DragByHandle.ONE_LIST : string.Join(',', Groups.Select(group => group.Key));
 }

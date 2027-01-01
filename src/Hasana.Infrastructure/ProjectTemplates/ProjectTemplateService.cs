@@ -430,6 +430,9 @@ internal sealed class ProjectTemplateService(
             if (answer.Settings.GroupFieldId is { } groupedBy && (!fields.TryGetValue(groupedBy, out CustomFieldKind kind) || !CustomFieldKindExtensions.GROUPED_KINDS.Contains(kind)))
                 answer.Settings.Grouping = TaskGrouping.NONE;
 
+            if (answer.Settings.SortFieldId is { } sortedBy && !fields.ContainsKey(sortedBy))
+                answer.Settings.Ordering = TaskOrdering.NONE;
+
             SavedView view = new() { Name = answer.Name.Trim(), IsDefault = answer.IsDefault, Page = SavedViewPage.Project, ProjectTemplateId = form.TemplateId, SavedAt = clock.GetUtcNow() };
             answer.Settings.WriteTo(view, sectionIds);
             db.SavedViews.Add(view);

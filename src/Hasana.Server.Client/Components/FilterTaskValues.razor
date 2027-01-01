@@ -1,12 +1,13 @@
 @inherits FilterTasksBase
 @using Hasana.Domain.Extensions
 
-<div id="@Id" class="flex min-w-48 flex-wrap items-center gap-1">
+<div id="@Id" class="flex min-w-48 flex-wrap items-center gap-1" role="group" aria-label="@Label">
     @foreach (string value in Condition.Values)
     {
         string name = NameOf(value);
         <SearchChip @key="value" RemoveLabel="@Localizer["FilterRemoveTask", name.Isolated()]" OnRemove="() => RemoveAsync(value)"><UserText Text="@name"/></SearchChip>
     }
+    <ActionButton Id="@($"{Id}-none")" Class="@($"btn-sm {(Condition.HasNone ? "btn-active" : "btn-ghost")}")" Text="@NoneItem.Text" aria-pressed="@(Condition.HasNone ? "true" : "false")" OnClick="ToggleNoneAsync"/>
     <div class="w-56">
         <TaskPicker Id="@($"{Id}-picker")" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Find="FindAsync" OnPick="task => AddAsync(task.Id, task.Name)"/>
     </div>

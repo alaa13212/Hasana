@@ -10,7 +10,7 @@
     public ShortcutKey Key { get; set; } = null!;
 
     /// <summary>Keycaps held together, left to right in every language.</summary>
-    private static RenderFragment Caps(IReadOnlyList<string> caps) =>
+    public static RenderFragment Caps(IReadOnlyList<string> caps) =>
         @<bdi dir="ltr" class="shortcut-caps">
             @foreach (string cap in caps)
             {

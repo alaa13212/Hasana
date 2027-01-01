@@ -1,6 +1,6 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Components;
 
@@ -43,7 +43,7 @@ public sealed class SearchNameLookup(ISearchService searching)
             Names = names;
             return true;
         }
-        catch (RefusedException)
+        catch (Exception exception) when (exception.IsUnansweredCall())
         {
             return false;
         }

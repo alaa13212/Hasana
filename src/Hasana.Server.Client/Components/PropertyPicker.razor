@@ -53,7 +53,7 @@
                             {
                                 @Leading(item)
                             }
-                            @Words(item, text)
+                            @Words(item, text, "truncate")
                             @if ((place.Note ?? ItemDetail?.Invoke(item)) is { } note)
                             {
                                 <UserText Text="@note" Class="picker-option-note"/>
@@ -284,7 +284,7 @@
             {
                 <Icon Name="icon" Class="property-icon size-4"/>
             }
-            @Words(Value!, ItemText(Value!))
+            @Words(Value!, ItemText(Value!), "property-words")
             <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
         </text>;
 
@@ -385,10 +385,10 @@
     /// <summary>An option's words as one text.</summary>
     private string PlainWords(TValue item) => IsYou(item) ? Localizer.OptionText(new OptionWords("PersonYou", ItemText(item))) : ItemText(item);
 
-    /// <summary>An option's words <paramref name="text" /> as they show, on one line.</summary>
-    private RenderFragment Words(TValue item, string text) => IsYou(item)
-        ? @<span class="picker-you truncate">@Localizer.WithUserText("PersonYou", text)</span>
-        : @<UserText Text="@text" Class="@($"truncate {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
+    /// <summary>An option's words <paramref name="text" /> as they show, with the class of where they stand.</summary>
+    private RenderFragment Words(TValue item, string text, string place) => IsYou(item)
+        ? @<span class="@($"picker-you {place}")">@Localizer.WithUserText("PersonYou", text)</span>
+        : @<UserText Text="@text" Class="@($"{place} {(IsEmpty(item) ? "text-muted font-normal" : null)}")"/>;
 
     private Task SearchAsync(ChangeEventArgs change) => SearchAsync((string?)change.Value ?? string.Empty);
 

@@ -1,11 +1,14 @@
-@if (QuickFilters.Count > 0 || !string.IsNullOrEmpty(Text))
+@if (QuickFilters.Count > 0 || (HasChips && !string.IsNullOrEmpty(Text)))
 {
     <div class="filter-bar">
         @if (QuickFilters.Count > 0)
         {
             <QuickFilters Items="QuickFilters" Text="@Text" TextChanged="TextChanged"/>
         }
-        <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilters" Text="@Text" TextChanged="TextChanged" UnreadableText="@UnreadableText"/>
+        @if (HasChips)
+        {
+            <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilters" Text="@Text" TextChanged="TextChanged" UnreadableText="@UnreadableText"/>
+        }
     </div>
 }
 
@@ -17,6 +20,10 @@
     /// <summary>The filter as the page's address writes it; null for none.</summary>
     [Parameter]
     public string? Text { get; set; }
+
+    /// <summary>Whether a chip for each other condition follows the quick filters.</summary>
+    [Parameter]
+    public bool HasChips { get; set; } = true;
 
     /// <summary>The project the page shows; null for every readable one.</summary>
     [Parameter]

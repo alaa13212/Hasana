@@ -71,7 +71,7 @@
     </div>
     @if (IsClearable && Value is not null)
     {
-        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@ClearText" AriaLabel="@ClearText" OnClick="ClearAsync"/>
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@(ClearLabel ?? ClearText)" AriaLabel="@(ClearLabel ?? ClearText)" OnClick="ClearAsync"/>
     }
 </div>
 
@@ -108,6 +108,10 @@
     /// <summary>Whether a button clears the picked date.</summary>
     [Parameter]
     public bool IsClearable { get; set; }
+
+    /// <summary>What the button beside the trigger that clears the date is called; null for the usual words.</summary>
+    [Parameter]
+    public string? ClearLabel { get; set; }
 
     /// <summary>Whether each date picked is added to others, after which the picker holds none again.</summary>
     [Parameter]

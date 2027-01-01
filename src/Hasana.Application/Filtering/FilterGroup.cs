@@ -46,8 +46,8 @@ public sealed class FilterGroup
         return IsEvery ? new FilterGroup { Of = Of, Conditions = [.. Conditions, .. more], Groups = Groups } : new FilterGroup { Of = Of, Conditions = [.. more], Groups = [this] };
     }
 
-    /// <summary>A filter of the same kind with <paramref name="condition" /> beside its outermost ones, holding as they do.</summary>
-    public FilterGroup Joined(FilterCondition condition) => new() { Of = Of, IsAny = !IsEvery, Conditions = [.. Conditions, condition], Groups = Groups };
+    /// <summary>A filter of the same kind with <paramref name="condition" /> beside its outermost ones, holding as the group says, even of one condition alone.</summary>
+    public FilterGroup Joined(FilterCondition condition) => new() { Of = Of, IsAny = IsAny, Conditions = [.. Conditions, condition], Groups = Groups };
 
     /// <summary>A filter of the same kind with <paramref name="inner" /> of the outermost group taken out.</summary>
     public FilterGroup WithoutGroup(FilterGroup inner) => new() { Of = Of, IsAny = IsAny, Conditions = Conditions, Groups = Groups.Where(existing => existing != inner).ToList() };

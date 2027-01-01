@@ -39,14 +39,6 @@ internal static class SectionViewExtensions
     /// <summary>How many places a dropped section moves among the named ones.</summary>
     public static int PlacesMoved(this IEnumerable<SectionView> sections, ItemDrop drop) => drop.Position - 1 - sections.NamedIds().IndexOf(drop.ItemId);
 
-    /// <summary>Whether a named section has another <paramref name="places" /> away to change places with.</summary>
-    public static bool CanMove(this IEnumerable<SectionView> sections, long sectionId, int places)
-    {
-        List<long> ids = sections.NamedIds();
-        int place = ids.IndexOf(sectionId) + places;
-        return place >= 0 && place < ids.Count;
-    }
-
     /// <summary>The first of <paramref name="sections" /> a page shows, where a task goes that is added beside them all: no section only while it holds tasks; null for none.</summary>
     public static SectionView? FirstShown(this IEnumerable<SectionView> sections) => sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0);
 

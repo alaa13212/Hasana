@@ -10,7 +10,6 @@
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.CalendarViews
-@using Hasana.Server.Client.Extensions
 @inject ITeamService TeamService
 @inject IProjectService ProjectService
 @inject IStringLocalizer<Strings> Localizer
@@ -148,7 +147,7 @@
     /// <summary>What picks the tasks shown.</summary>
     private RenderFragment Narrowing =>
         @<text>
-            <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+            <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(CompletionFilter, IsCompletedAsked, Localizer)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickCompletionFilterAsync"/>
             <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter"/>
         </text>;
 

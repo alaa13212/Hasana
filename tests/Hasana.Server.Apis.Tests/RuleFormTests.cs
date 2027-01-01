@@ -75,8 +75,8 @@ public sealed class RuleFormTests(PostgresContainer postgres) : RuleFixingTestsB
         long leaflet = await Forms.SendAsync((Cast.Omar, print, "Leaflet"));
         await Rules.RunAsync();
 
-        Assert.Equal([mural, leaflet], await FindAsync(FilterOperator.IsNotEmpty));
-        long copy = Assert.Single(await FindAsync(FilterOperator.IsEmpty));
+        Assert.Equal([mural, leaflet], await FindAsync(FilterOperator.IsNot));
+        long copy = Assert.Single(await FindAsync(FilterOperator.Is));
         Assert.Equal("Copy of Mural", (await Cast.Mona.Tasks.GetTaskAsync(copy, Ct)).Name);
     }
 
@@ -166,5 +166,5 @@ public sealed class RuleFormTests(PostgresContainer postgres) : RuleFixingTestsB
     private async Task<int> RunsAsync(long ruleId) => (await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct)).Total;
 
     private async Task<IReadOnlyList<long>> FindAsync(FilterOperator filterOperator) =>
-        (await Cast.Workspace.Server.Api<ISearchService>(Cast.Mona.Browser).SearchAsync(new SearchForm { Where = FormCast.Where(filterOperator) }, Ct)).Tasks.Items.Select(task => task.Id).Order().ToList();
+        (await Cast.Workspace.Server.Api<ISearchService>(Cast.Mona.Browser).SearchAsync(new SearchForm { Where = FormCast.WhereNone(filterOperator) }, Ct)).Tasks.Items.Select(task => task.Id).Order().ToList();
 }

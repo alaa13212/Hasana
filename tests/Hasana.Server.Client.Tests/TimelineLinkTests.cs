@@ -49,7 +49,7 @@ public sealed class TimelineLinkTests : ProjectPageContextBase
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_feed);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], [], null));
         Server.Answer<IDependencyService, DateChangeResult>(service => service.SetDependencyAsync(default!, default), new DateChangeResult());
         Server.Answer<IDependencyService>(service => service.RemoveDependencyAsync(default!, default));
     }

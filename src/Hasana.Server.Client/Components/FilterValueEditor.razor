@@ -26,7 +26,7 @@
             FilterDate date = Condition.Date ?? new FilterDate();
             <OptionPicker TValue="RelativeDay" Id="@($"{Id}-day")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Items="DAYS" ItemText="Localizer.Name"
                           Value="date.Kind" ValueChanged="SetDayAsync" Class="select-sm w-auto"/>
-            @if (date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead)
+            @if (date.IsCounted)
             {
                 <CommitInput Id="@($"{Id}-count")" Label="@Localizer["FilterDays"]" Value="@date.Count.ToString(CultureInfo.InvariantCulture)" ValueChanged="SetCountAsync"
                              Type="number" Class="w-24"/>
@@ -34,6 +34,10 @@
             else if (date.Kind == RelativeDay.On)
             {
                 <DatePicker Id="@($"{Id}-date")" Label="@Localizer["FilterValue"]" IsLabelHidden="true" Value="date.On" ValueChanged="SetDateAsync"/>
+            }
+            else if (date.Kind == RelativeDay.Between)
+            {
+                <FilterSpan Id="@($"{Id}-span")" Date="date" DateChanged="SetSpanAsync"/>
             }
 
             break;
@@ -45,7 +49,7 @@
             <FilterTaskValues Id="@($"{Id}-tasks")" Label="@Localizer["FilterTaskPickerLabel"]" Condition="Condition" OnChanged="OnChanged"/>
             break;
         default:
-            <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Localizer.ValuesOf(Condition, Setup)" Value="Condition.Values" ValueChanged="SetAsync"/>
+            <Checklist Id="@($"{Id}-values")" Label="@Localizer["FilterValue"]" Items="Localizer.ValuesOf(Condition, Setup)" Value="Condition.PickedKeys()" ValueChanged="SetAsync"/>
             break;
     }
 }
@@ -79,10 +83,10 @@
         return OnChanged.InvokeAsync();
     }
 
-    /// <summary>Gives the condition <paramref name="values" /> but the Template roles that are no longer offered.</summary>
+    /// <summary>Gives the condition the <paramref name="values" /> picked but the Template roles that are no longer offered.</summary>
     private Task SetAsync(List<string> values)
     {
-        Condition.Values = values.Where(value => FilterValues.RoleIdOf(value) is not { } roleId || Setup.Roles.Any(role => role.Id == roleId)).ToList();
+        Condition.Pick(values.Where(value => FilterValues.RoleIdOf(value) is not { } roleId || Setup.Roles.Any(role => role.Id == roleId)).ToList());
         return OnChanged.InvokeAsync();
     }
 
@@ -93,14 +97,19 @@
 
     private Task SetDayAsync(RelativeDay kind)
     {
-        Condition.Date = new FilterDate { Kind = kind };
+        Condition.Date = FilterDate.Of(kind);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetSpanAsync(FilterDate span)
+    {
+        Condition.Date = span;
         return OnChanged.InvokeAsync();
     }
 
     private Task SetCountAsync(string text)
     {
-        int count = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? Math.Min(parsed, FilterDate.MAX_COUNT) : 0;
-        Condition.Date = new FilterDate { Kind = Condition.Date!.Kind, Count = count };
+        Condition.Date = FilterDate.Counted(Condition.Date!.Kind, text);
         return OnChanged.InvokeAsync();
     }
 

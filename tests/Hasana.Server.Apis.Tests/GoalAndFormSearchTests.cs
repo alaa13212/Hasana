@@ -10,6 +10,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
@@ -97,7 +98,7 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
         Guid key = await Forms.KeyAsync(form);
         Assert.Equal(new FormResult(form, "Orion request", "Art", key), Assert.Single(offered.Forms.Items));
         Assert.Equal(1, offered.Forms.Total);
-        Assert.Equal([new PaletteItem { Kind = PaletteKind.Form, Id = form, Name = "Orion request", Place = "Art", LinkKey = key }], await PaletteAsync(Cast.Omar, "orion"));
+        Assert.Equal([new PaletteItem { Kind = PaletteKind.Form, Id = form, Name = "Orion request", Place = "Art", LinkKey = key, Match = NameMatch.Start }], await PaletteAsync(Cast.Omar, "orion"));
         Assert.True((await SearchAsync(Cast.Omar, "nebula")).IsEmpty);
     }
 
@@ -162,7 +163,7 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
     }
 
     [Fact]
-    public async Task The_palette_finds_a_goal_by_name_alone_with_its_team_and_closed_ones_last()
+    public async Task The_palette_finds_a_goal_by_name_alone_with_its_team_the_best_match_first_though_it_is_closed()
     {
         long described = await MakeGoalAsync("Grow signups");
         await Goals(Cast.Lina).DescribeAsync(new GoalDescriptionForm { GoalId = described, Description = "Orion" }, Ct);
@@ -172,8 +173,8 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
 
         Assert.Equal(
         [
-            new PaletteItem { Kind = PaletteKind.Goal, Id = open, Name = "Reach Orion", Place = "Art" },
-            new PaletteItem { Kind = PaletteKind.Goal, Id = closed, Name = "Orion", IsClosed = true },
+            new PaletteItem { Kind = PaletteKind.Goal, Id = closed, Name = "Orion", IsClosed = true, Match = NameMatch.Whole },
+            new PaletteItem { Kind = PaletteKind.Goal, Id = open, Name = "Reach Orion", Place = "Art", Match = NameMatch.Word },
         ], await PaletteAsync(Cast.Omar, "orion"));
     }
 

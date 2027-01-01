@@ -70,10 +70,15 @@ public abstract class SectionArrangementBase : ActingComponentBase
 
     protected Task RenameSectionAsync(RenameSectionForm form) => ActAsync(() => Calls.Rename(form, CancellationToken.None));
 
-    /// <summary>Moves a section one place with the arrow keys on its handle and keeps the handle focused.</summary>
-    protected async Task NudgeSectionAsync(long sectionId, int places)
+    /// <summary>Whether <paramref name="section" /> does not show, so that arrow keys move another past it.</summary>
+    protected virtual bool IsPassedOver(SectionView section) => false;
+
+    /// <summary>Moves a section past the next one that shows with the arrow keys on its handle and keeps the handle focused.</summary>
+    /// <param name="sectionId">The section that moves.</param>
+    /// <param name="step">1 for down and -1 for up.</param>
+    protected async Task NudgeSectionAsync(long sectionId, int step)
     {
-        if (!Sections.CanMove(sectionId, places))
+        if (PlacesPast(sectionId, step) is not { } places)
             return;
 
         await MoveSectionAsync(sectionId, places);
@@ -105,6 +110,18 @@ public abstract class SectionArrangementBase : ActingComponentBase
 
     /// <summary>Moves an item the person dragged to the place <paramref name="drop" /> names.</summary>
     protected virtual Task DropDraggedAsync(ItemDrop drop) => DropItemAsync(drop);
+
+    /// <summary>How many places among the named ones take a section past the next that shows, going by <paramref name="step" />; null when there is none.</summary>
+    private int? PlacesPast(long sectionId, int step)
+    {
+        List<SectionView> named = Sections.Where(section => section.Id is not null).ToList();
+        int from = named.FindIndex(section => section.Id == sectionId);
+        int place = from + step;
+        while (place >= 0 && place < named.Count && IsPassedOver(named[place]))
+            place += step;
+
+        return place >= 0 && place < named.Count ? place - from : null;
+    }
 
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropDraggedAsync(drop));
 }

@@ -31,7 +31,7 @@
         <PageHeading Text="@Localizer["Search"]" Actions="@(IsSearchable ? ShareTools : null)"/>
 
         <div class="search-tools">
-            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" CanSwitchKind="true"/>
+            <FilterBuilder Text="@BuilderText" TextChanged="WriteFilter" CanSwitchKind="true" Count="@(!_found.IsReadFor(SearchAddress.Write(Query)) ? null : Query.IsProjectsOnly ? Results!.Projects.Total : Results!.Tasks.Total)"/>
             <FilterBar QuickFilters="@(Query.IsProjectsOnly ? [] : QuickFilter.OfSearch)" Text="@BuilderText" TextChanged="WriteFilter" UnreadableText="@Localizer["SearchFilterUnreadable"]"/>
         </div>
 

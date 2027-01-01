@@ -1,0 +1,48 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="shown-line" class="shown-line">
+    <p id="shown-count" class="shown-count" role="status">@CountText</p>
+    @ChildContent
+    <p class="shown-completion">
+        <span id="shown-completion">@CompletionText</span>
+        @if (ShowAllLabel is not null)
+        {
+            <ActionButton Id="show-hidden-tasks" Class="btn-ghost btn-xs shown-press" Text="@Localizer["Show"]" AriaLabel="@ShowAllLabel" OnClick="ShowAllAsync"/>
+        }
+    </p>
+    <p id="shown-order" class="sr-only" role="status">@OrderText</p>
+</div>
+
+@code {
+    /// <summary>How many tasks or projects show, in words.</summary>
+    [Parameter, EditorRequired]
+    public string CountText { get; set; } = string.Empty;
+
+    /// <summary>Which show by their completion and how many that hides, in words; null for nothing to say.</summary>
+    [Parameter]
+    public string? CompletionText { get; set; }
+
+    /// <summary>What a screen reader calls the button that has the hidden ones shown; null for no button.</summary>
+    [Parameter]
+    public string? ShowAllLabel { get; set; }
+
+    /// <summary>The order as a screen reader is told of it; null where there is none.</summary>
+    [Parameter]
+    public string? OrderText { get; set; }
+
+    /// <summary>What narrows the tasks or projects, such as the chips of the filter.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs when the person has those shown that are hidden for being completed.</summary>
+    [Parameter]
+    public EventCallback OnShowAll { get; set; }
+
+    private async Task ShowAllAsync()
+    {
+        await OnShowAll.InvokeAsync();
+        await Elements.FocusIfLostAsync(MoreActionsMenu.ButtonIdOf(DisplayMenu.ID));
+    }
+}

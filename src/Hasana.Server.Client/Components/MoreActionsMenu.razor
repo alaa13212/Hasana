@@ -6,7 +6,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@ButtonIdOf(Id)" type="button" class="@(ButtonClass ?? $"btn btn-ghost btn-sm {(ButtonText is null ? "btn-square" : null)} sheet-menu-button")" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
+<button id="@ButtonIdOf(Id)" type="button" class="@(ButtonClass ?? $"btn btn-ghost btn-sm {(ButtonText is null ? "btn-square" : null)} sheet-menu-button")" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")" aria-haspopup="@(DialogName is null ? null : "dialog")"
         aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, ButtonName))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)"
         @onclick="() => FollowAsync(true)">
     @if (ButtonContent is not null)
@@ -22,7 +22,7 @@
         }
     }
 </button>
-<div @key="_closings" id="@ContentIdOf(Id)" class="@($"dropdown-content action-menu sheet-menu {MenuClass}".TrimEnd())" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
+<div @key="_closings" id="@ContentIdOf(Id)" class="@($"dropdown-content action-menu sheet-menu {MenuClass}".TrimEnd())" popover role="@(IsDialog ? "dialog" : null)" aria-label="@(IsDialog ? DialogName : null)" @onmenutoggle="args => FollowAsync(args.IsOpen)">
     @if (IsOpen)
     {
         @if (Name is { } name)
@@ -49,6 +49,10 @@
     /// <summary>What the actions are done to, which the button's label names and the sheet of a phone shows on top; null to leave it out.</summary>
     [Parameter]
     public string? Name { get; set; }
+
+    /// <summary>What a screen reader calls the menu as a dialog, for one that holds more than actions; null for a menu of actions.</summary>
+    [Parameter]
+    public string? DialogName { get; set; }
 
     /// <summary>The words on the button, for a menu of one kind of action; null for the dots of further actions.</summary>
     [Parameter]
@@ -85,6 +89,8 @@
     /// <summary>The actions, one button each.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    private bool IsDialog => IsOpen && DialogName is not null;
 
     private string ButtonName => ButtonText ?? Localizer["MoreActions"];
 

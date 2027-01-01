@@ -144,13 +144,12 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<PortfolioPage> page = Show();
 
-        Assert.Equal(menu, page.Find("#portfolio-columns").TextContent.Trim());
-        page.Find("#portfolio-columns").Click();
-        Assert.Contains(page.FindAll("#portfolio-columns-panel label"), label => label.TextContent.Trim() == late);
-        Assert.True(page.Find("#portfolio-column-LateTasks").HasAttribute("checked"));
-        Assert.False(page.Find("#portfolio-column-StartDate").HasAttribute("checked"));
-        page.Find("#portfolio-column-StartDate").Change(true);
-        page.Find("#portfolio-column-LateTasks").Change(false);
+        page.Find("#display-button").Click();
+        Assert.Equal(menu, page.Find("#columns-heading").TextContent);
+        Assert.Equal((late, "true"), (page.Find("#portfolio-column-LateTasks").TextContent.Trim(), page.Find("#portfolio-column-LateTasks").GetAttribute("aria-pressed")));
+        Assert.Equal("false", page.Find("#portfolio-column-StartDate").GetAttribute("aria-pressed"));
+        page.Find("#portfolio-column-StartDate").Click();
+        page.Find("#portfolio-column-LateTasks").Click();
 
         Assert.Equal([(DefaultServerAnswers.ROADMAP, PortfolioColumn.StartDate, true), (DefaultServerAnswers.ROADMAP, PortfolioColumn.LateTasks, false)],
             Server.Sent<IPortfolioService, PortfolioColumnForm>(service => service.SetColumnShownAsync(default!, default)).Select(form => (form.PortfolioId, form.Column, form.IsShown)));
@@ -311,7 +310,8 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
 
         Assert.Equal(["", 12.5m.ToString(CultureInfo.CurrentCulture), "High"],
             page.FindAll($"#portfolio-project-{DefaultServerAnswers.LAUNCH} td[data-field] > .portfolio-cell").Select(cell => cell.TextContent.Trim()));
-        Assert.Empty(page.FindAll("#portfolio-columns, #new-field-open, [id^=portfolio-value-]"));
+        page.Find("#display-button").Click();
+        Assert.Empty(page.FindAll("#columns-heading, #new-field-open, [id^=portfolio-value-]"));
     }
 
     [Theory]

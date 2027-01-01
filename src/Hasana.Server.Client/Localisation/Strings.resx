@@ -2025,6 +2025,9 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}, {1}</value>
   </data>
+  <data name="CompletedShownByFilter" xml:space="preserve">
+    <value>Completed tasks shown because of the filter</value>
+  </data>
   <data name="FilterLastDaysZero" xml:space="preserve">
     <value>last {0} days</value>
   </data>
@@ -5040,6 +5043,72 @@
   <data name="RelativeDayNextMonth" xml:space="preserve">
     <value>Next month</value>
   </data>
+  <data name="RelativeDayNextDays" xml:space="preserve">
+    <value>Next … days</value>
+  </data>
+  <data name="RelativeDayLastDays" xml:space="preserve">
+    <value>Last … days</value>
+  </data>
+  <data name="RelativeDayBetween" xml:space="preserve">
+    <value>Between dates</value>
+  </data>
+  <data name="RelativeDayNextDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="RelativeDayNextDaysOne" xml:space="preserve">
+    <value>Next {0} day</value>
+  </data>
+  <data name="RelativeDayNextDaysTwo" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysFew" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysMany" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysOther" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="RelativeDayLastDaysOne" xml:space="preserve">
+    <value>Last {0} day</value>
+  </data>
+  <data name="RelativeDayLastDaysTwo" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysFew" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysMany" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysOther" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="FilterSpanFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="FilterSpanTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="FilterSpanSince" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="FilterSpanUntil" xml:space="preserve">
+    <value>Until {0}</value>
+  </data>
+  <data name="FilterSpanClearFrom" xml:space="preserve">
+    <value>Clear the first date</value>
+  </data>
+  <data name="FilterSpanClearTo" xml:space="preserve">
+    <value>Clear the last date</value>
+  </data>
+  <data name="FilterSpanBackwards" xml:space="preserve">
+    <value>The last date is before the first. Change one of them.</value>
+  </data>
   <data name="ReviewStateNotAsked" xml:space="preserve">
     <value>No review asked</value>
   </data>
@@ -5072,24 +5141,6 @@
   </data>
   <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
     <value>No Requested date</value>
-  </data>
-  <data name="ReadyFilters" xml:space="preserve">
-    <value>Ready-made filters</value>
-  </data>
-  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
-    <value>Waiting on me</value>
-  </data>
-  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
-    <value>Requested by me</value>
-  </data>
-  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
-    <value>In my team's intake</value>
-  </data>
-  <data name="ReadyFilterLate" xml:space="preserve">
-    <value>Late (excluding review wait)</value>
-  </data>
-  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
-    <value>Stale approvals</value>
   </data>
   <data name="NoFilterResults" xml:space="preserve">
     <value>No tasks match this filter.</value>
@@ -7117,7 +7168,7 @@
     <value>Kind</value>
   </data>
   <data name="FilterFieldProjectTeam" xml:space="preserve">
-    <value>Team</value>
+    <value>Owning team</value>
   </data>
   <data name="FilterFieldProjectStartDate" xml:space="preserve">
     <value>Start date</value>
@@ -7142,6 +7193,30 @@
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
     <value>None</value>
+  </data>
+  <data name="SearchValueNobody" xml:space="preserve">
+    <value>Nobody</value>
+  </data>
+  <data name="SearchValueNoTeam" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoProject" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoSection" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoTag" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoTask" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoForm" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoValue" xml:space="preserve">
+    <value>No value</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>No projects match this filter.</value>
@@ -7329,6 +7404,9 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>Show what {0} lists</value>
   </data>
+  <data name="PortfolioProjectsZero" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
   <data name="PortfolioProjectsOne" xml:space="preserve">
     <value>{0} project</value>
   </data>
@@ -7349,12 +7427,6 @@
   </data>
   <data name="PortfolioRuns" xml:space="preserve">
     <value>Earliest start to latest finish</value>
-  </data>
-  <data name="ShowOnlyThese" xml:space="preserve">
-    <value>Show only these projects</value>
-  </data>
-  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
-    <value>No project here stands so.</value>
   </data>
   <data name="PortfolioTimelineEmpty" xml:space="preserve">
     <value>None of the projects shown has a start date or Target finish.</value>
@@ -9625,16 +9697,13 @@
     <value>{0} ({1})</value>
   </data>
   <data name="ShortcutOpenPalette" xml:space="preserve">
-    <value>Act, create or go to anything by name</value>
-  </data>
-  <data name="CommandPalette" xml:space="preserve">
-    <value>Command palette</value>
+    <value>Search, act, create or go to anything</value>
   </data>
   <data name="PaletteGoalClosed" xml:space="preserve">
     <value>Closed</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
-    <value>Act, create or go to anything</value>
+    <value>Search or go to anything</value>
   </data>
   <data name="PalettePages" xml:space="preserve">
     <value>Pages</value>
@@ -9642,17 +9711,50 @@
   <data name="PaletteAccount" xml:space="preserve">
     <value>Account</value>
   </data>
+  <data name="PaletteBest" xml:space="preserve">
+    <value>Best match</value>
+  </data>
   <data name="PaletteRecent" xml:space="preserve">
     <value>Opened recently</value>
-  </data>
-  <data name="PaletteSearchFor" xml:space="preserve">
-    <value>Search for {0}</value>
   </data>
   <data name="PaletteNothing" xml:space="preserve">
     <value>Nothing here has {0} in its name.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
     <value>Couldn't read everything just now, so something may be missing here.</value>
+  </data>
+  <data name="PaletteKinds" xml:space="preserve">
+    <value>Kinds</value>
+  </data>
+  <data name="PaletteActions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="PaletteKindResults" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PaletteResultsInProject" xml:space="preserve">
+    <value>Results in project: {0}</value>
+  </data>
+  <data name="PaletteResultsInTeam" xml:space="preserve">
+    <value>Results in team: {0}</value>
+  </data>
+  <data name="PaletteResultsInIntake" xml:space="preserve">
+    <value>Results in Intake: {0}</value>
+  </data>
+  <data name="PaletteHintMove" xml:space="preserve">
+    <value>move</value>
+  </data>
+  <data name="PaletteHintOpen" xml:space="preserve">
+    <value>open</value>
+  </data>
+  <data name="PaletteHintKind" xml:space="preserve">
+    <value>next kind</value>
+  </data>
+  <data name="PaletteHintResults" xml:space="preserve">
+    <value>all results</value>
+  </data>
+  <data name="PaletteHintClose" xml:space="preserve">
+    <value>close</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>Anywhere</value>
@@ -15693,14 +15795,131 @@
   <data name="FilterFindField" xml:space="preserve">
     <value>Filter by…</value>
   </data>
+  <data name="ShortcutOpenFilter" xml:space="preserve">
+    <value>Open the Filter menu, when no task is open, highlighted or selected</value>
+  </data>
+  <data name="FilterFoundTaken" xml:space="preserve">
+    <value>{0}. Press Enter for {1}.</value>
+  </data>
+  <data name="FilterFound" xml:space="preserve">
+    <value>What the words find</value>
+  </data>
+  <data name="FilterFields" xml:space="preserve">
+    <value>Fields</value>
+  </data>
+  <data name="FilterNoDate" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="FilterClearField" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="FilterClearNamedField" xml:space="preserve">
+    <value>Clear {0}</value>
+  </data>
+  <data name="FilterOthersTyped" xml:space="preserve">
+    <value>Type a name to find anyone else.</value>
+  </data>
+  <data name="FilterDaysOf" xml:space="preserve">
+    <value>{0}: number of days</value>
+  </data>
+  <data name="FilterTasksShow" xml:space="preserve">
+    <value>Show tasks</value>
+  </data>
+  <data name="FilterProjectsShow" xml:space="preserve">
+    <value>Show projects</value>
+  </data>
+  <data name="FilterTasksPickedZero" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedOne" xml:space="preserve">
+    <value>{0} task</value>
+  </data>
+  <data name="FilterTasksPickedTwo" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedFew" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedMany" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedOther" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksMatchingZero" xml:space="preserve">
+    <value>No tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingOne" xml:space="preserve">
+    <value>{0} task matches</value>
+  </data>
+  <data name="FilterTasksMatchingTwo" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingFew" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingMany" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingOther" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterProjectsMatchingZero" xml:space="preserve">
+    <value>No projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingOne" xml:space="preserve">
+    <value>{0} project matches</value>
+  </data>
+  <data name="FilterProjectsMatchingTwo" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingFew" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingMany" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingOther" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterTasksShowZero" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowOne" xml:space="preserve">
+    <value>Show {0} task</value>
+  </data>
+  <data name="FilterTasksShowTwo" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowFew" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowMany" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowOther" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterProjectsShowZero" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowOne" xml:space="preserve">
+    <value>Show {0} project</value>
+  </data>
+  <data name="FilterProjectsShowTwo" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowFew" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowMany" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowOther" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
   <data name="FilterFindValue" xml:space="preserve">
     <value>Find a value</value>
-  </data>
-  <data name="FilterFindDay" xml:space="preserve">
-    <value>Pick a time, or type a number of days</value>
-  </data>
-  <data name="FilterOnDate" xml:space="preserve">
-    <value>On a date</value>
   </data>
   <data name="FilterTypeNumber" xml:space="preserve">
     <value>Type a number</value>
@@ -15748,7 +15967,7 @@
     <value>Dates</value>
   </data>
   <data name="FilterFieldGroupReviews" xml:space="preserve">
-    <value>Reviews and approvals</value>
+    <value>Reviews</value>
   </data>
   <data name="FilterFieldGroupDetails" xml:space="preserve">
     <value>Details</value>
@@ -16283,9 +16502,6 @@
   </data>
   <data name="SearchNearSimilar" xml:space="preserve">
     <value>Nothing matches “{0}”. These come closest:</value>
-  </data>
-  <data name="SearchFindsNothing" xml:space="preserve">
-    <value>Nothing found. Try fewer words.</value>
   </data>
   <data name="SearchEverywhere" xml:space="preserve">
     <value>Search the whole workspace</value>
@@ -17729,5 +17945,233 @@
   </data>
   <data name="TaskStages" xml:space="preserve">
     <value>Stages of the task</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="DisplaySet" xml:space="preserve">
+    <value>Display: {0}</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="OrderRising" xml:space="preserve">
+    <value>ascending</value>
+  </data>
+  <data name="OrderFalling" xml:space="preserve">
+    <value>descending</value>
+  </data>
+  <data name="SortByColumn" xml:space="preserve">
+    <value>Sort by {0}</value>
+  </data>
+  <data name="SortedRising" xml:space="preserve">
+    <value>Sorted by {0}, ascending</value>
+  </data>
+  <data name="SortedFalling" xml:space="preserve">
+    <value>Sorted by {0}, descending</value>
+  </data>
+  <data name="InSectionOrder" xml:space="preserve">
+    <value>In section order</value>
+  </data>
+  <data name="FilterClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="TasksShownZero" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOne" xml:space="preserve">
+    <value>{0} task</value>
+  </data>
+  <data name="TasksShownTwo" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownFew" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownMany" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOther" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOfZero" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfOne" xml:space="preserve">
+    <value>{0} of {1} task</value>
+  </data>
+  <data name="TasksShownOfTwo" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfFew" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfMany" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfOther" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="CompletedHiddenZero" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenOne" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenTwo" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenFew" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenMany" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenOther" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="MoreHiddenZero" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenOne" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenTwo" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenFew" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenMany" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenOther" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="CompletedHidden" xml:space="preserve">
+    <value>completed tasks hidden</value>
+  </data>
+  <data name="MoreHidden" xml:space="preserve">
+    <value>other tasks hidden</value>
+  </data>
+  <data name="ShowHiddenTasks" xml:space="preserve">
+    <value>Show all tasks, completed ones too</value>
+  </data>
+  <data name="SectionsWithoutMatch" xml:space="preserve">
+    <value>No match in {0}</value>
+  </data>
+  <data name="ShowSectionsWithoutMatch" xml:space="preserve">
+    <value>Show the sections without a match</value>
+  </data>
+  <data name="HideSectionsWithoutMatch" xml:space="preserve">
+    <value>Hide the sections without a match</value>
+  </data>
+  <data name="ShowSectionWithoutMatch" xml:space="preserve">
+    <value>{0}, no match. Show the section</value>
+  </data>
+  <data name="FilterFieldProjectName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PortfolioSortPosition" xml:space="preserve">
+    <value>Portfolio order</value>
+  </data>
+  <data name="PortfolioSortName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PortfolioSortStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PortfolioSortProgress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="PortfolioSortTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="PortfolioSortOwningTeam" xml:space="preserve">
+    <value>Owning team</value>
+  </data>
+  <data name="PortfolioSortProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="PortfolioSortLateTasks" xml:space="preserve">
+    <value>Late tasks</value>
+  </data>
+  <data name="InPortfolioOrder" xml:space="preserve">
+    <value>In the portfolio's own order</value>
+  </data>
+  <data name="QuickFilterNeedsAttention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="QuickFilterYours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="ShowTheseProjects" xml:space="preserve">
+    <value>Show these projects</value>
+  </data>
+  <data name="ShowHiddenProjects" xml:space="preserve">
+    <value>Show all projects, completed ones too</value>
+  </data>
+  <data name="NoPortfolioProjectMatches" xml:space="preserve">
+    <value>No project here matches the filter.</value>
+  </data>
+  <data name="OnlyCompletedProjectsMatch" xml:space="preserve">
+    <value>Only completed projects match the filter, and they are hidden.</value>
+  </data>
+  <data name="ProjectsShownZero" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfZero" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenZero" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownOne" xml:space="preserve">
+    <value>{0} project</value>
+  </data>
+  <data name="ProjectsShownOfOne" xml:space="preserve">
+    <value>{0} of {1} project</value>
+  </data>
+  <data name="CompletedProjectsHiddenOne" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownTwo" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfTwo" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenTwo" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownFew" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfFew" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenFew" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownMany" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfMany" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenMany" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownOther" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfOther" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenOther" xml:space="preserve">
+    <value>{0} completed hidden</value>
   </data>
 </root>

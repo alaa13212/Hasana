@@ -43,6 +43,18 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The sections as they were last parted into groups, with what that was made of; null before that.</summary>
     private (GroupingSource Of, GroupedSections Sections)? _grouped;
 
+    /// <summary>The sections that stay open without a match under the filter: those the person opened, and those a match has left since.</summary>
+    private readonly HashSet<long> _keptOpen = [];
+
+    /// <summary>The filter <see cref="_keptOpen" /> was noted under.</summary>
+    private string? _keptUnder;
+
+    /// <summary>The completion filter and the window <see cref="_keptOpen" /> was noted under.</summary>
+    private (TaskFilter Filter, int WindowDays, DateOnly? Since) _keptCompletion;
+
+    /// <summary>What the project was last read as when that filter was set.</summary>
+    private ProjectDetail? _readBefore;
+
     /// <summary>The project whose tasks are laid out.</summary>
     [Parameter, EditorRequired]
     public ProjectDetail Detail { get; set; } = null!;
@@ -190,7 +202,13 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
-    protected override void OnParametersSet() => SettleUnread();
+    protected override void OnInitialized() => (_keptUnder, _keptCompletion) = (FilterText, CompletionOf(Detail));
+
+    protected override void OnParametersSet()
+    {
+        SettleUnread();
+        NoteMatches();
+    }
 
     /// <summary>Shows <paramref name="task" /> at the end of its section at once and adds it; whether it was accepted.</summary>
     protected async Task<bool> AddTaskAsync(AddedTask task)
@@ -238,7 +256,25 @@ public abstract class TaskArrangementBase : SectionArrangementBase
                 () => ifUnused(() => RemoveSectionAsync(sectionId, name))))));
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
-    protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
+    protected virtual Task ShowSectionAsync(SectionView section)
+    {
+        OpenUnmatched([section]);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Whether <paramref name="section" /> is folded away, the filter having found nothing in it.</summary>
+    protected bool IsFoldedAway(SectionView section) => section.Id is { } id && IsUnmatched(section) && !_keptOpen.Contains(id);
+
+    /// <summary>Whether a filter is on that no task of <paramref name="section" /> passes, those in the Done group included.</summary>
+    protected bool IsUnmatched(SectionView section) =>
+        IsFiltered && section is { Id: not null, IsBeingAdded: false } && Detail.Sections.Where(held => held.Id == section.Id).All(held => held.Tasks.Count == 0);
+
+    /// <summary>Opens those of <paramref name="sections" /> that are folded away, until the filter changes.</summary>
+    protected void OpenUnmatched(IEnumerable<SectionView> sections) => _keptOpen.UnionWith(sections.Where(IsFoldedAway).Select(section => section.Id!.Value));
+
+    /// <summary>Folds those of <paramref name="sections" /> away again that the filter finds nothing in.</summary>
+    protected void FoldUnmatched(IEnumerable<SectionView> sections) => _keptOpen.ExceptWith(sections.Where(IsUnmatched).Select(section => section.Id!.Value));
 
     /// <summary>The id of the task that pressing <paramref name="task" /> opens; null while it is still being added.</summary>
     protected static long? OpenedId(TaskRow task) => task.IsBeingAdded ? null : task.Id;
@@ -314,7 +350,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     protected override string DropListName(SectionView section)
     {
-        string name = section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
+        string name = section is { Id: null, Tasks.Count: 0 } ? "empty" : IsFoldedAway(section) ? $"away-{base.DropListName(section)}" : base.DropListName(section);
         return GroupsOf(section.Tasks) is { } groups ? $"{name}:{string.Join(':', groups.Select(group => group.Key))}" : name;
     }
 
@@ -353,6 +389,27 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         (_hidden, _unread) = ([], null);
         _unread = new UnreadTasks(await add(), before, filterText);
     }
+
+    /// <summary>Notes the sections the filter finds something in, once the project was read with it.</summary>
+    private void NoteMatches()
+    {
+        if (_keptUnder != FilterText)
+        {
+            (_keptUnder, _readBefore) = (FilterText, Changes.Read);
+            _keptOpen.Clear();
+        }
+
+        if (_keptCompletion != CompletionOf(Detail))
+        {
+            _keptCompletion = CompletionOf(Detail);
+            _keptOpen.Clear();
+        }
+
+        if (IsFiltered && !ReferenceEquals(Changes.Read, _readBefore))
+            _keptOpen.UnionWith(Detail.Sections.Where(section => section is { Id: not null, Tasks.Count: > 0 }).Select(section => section.Id!.Value));
+    }
+
+    private static (TaskFilter Filter, int WindowDays, DateOnly? Since) CompletionOf(ProjectDetail detail) => (detail.Filter, detail.WindowDays, detail.Since);
 
     /// <summary>Keeps those of the tasks added last that the filter hides, if the project was read since and the filter is as it was.</summary>
     private void SettleUnread()

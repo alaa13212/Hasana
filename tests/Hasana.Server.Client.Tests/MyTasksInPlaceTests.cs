@@ -107,7 +107,7 @@ public sealed partial class MyTasksInPlaceTests
                 case 1:
                     return await GoAsync("task", null);
                 case 2:
-                    return await GoAsync(SortAddress.QUERY, SortAddress.Write(random.Next(2) == 0 ? TaskSort.Position : TaskSort.DueDate, false));
+                    return await GoAsync(SortAddress.QUERY, SortAddress.Write(new TaskOrdering(random.Next(2) == 0 ? TaskSort.Position : TaskSort.DueDate)));
                 case 3:
                     return await GoAsync(FilterAddress.QUERY, random.Next(3) > 0 ? null : FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late)));
                 case 4:

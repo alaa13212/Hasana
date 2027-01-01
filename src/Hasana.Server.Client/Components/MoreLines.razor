@@ -1,0 +1,26 @@
+@using System.Globalization
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Left > 0)
+{
+    <ActionButton Id="@Id" Class="@($"btn-ghost btn-sm {Class}")" Text="@Localizer["PickerMore".PluralKey(Left), Left.ToString("N0", CultureInfo.CurrentCulture)]" OnClick="OnMore"/>
+}
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How many lines of the list are not drawn; there is no button for none.</summary>
+    [Parameter, EditorRequired]
+    public int Left { get; set; }
+
+    /// <summary>Further classes of the button.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Runs when the person asks for more lines.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnMore { get; set; }
+}

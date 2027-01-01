@@ -1,0 +1,43 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="@ID" ButtonIcon="IconName.Adjustments" ButtonText="@Name" ButtonClass="@($"btn btn-sm {(IsSet ? "btn-active filter-on" : "btn-ghost")}")" MenuClass="@MenuClass" @bind-IsOpen="_isOpen">
+    <ButtonContent>
+        <Icon Name="IconName.Adjustments" Class="size-4"/>
+        <span class="btn-words">@Localizer["Display"]</span>
+    </ButtonContent>
+    <ChildContent>
+        @if (Arrangement is not null)
+        {
+            <div class="display-columns">@Arrangement</div>
+        }
+        @ChildContent
+    </ChildContent>
+</MoreActionsMenu>
+
+@code {
+    /// <summary>What the element ids of the menu's button and content start with.</summary>
+    public const string ID = "display";
+
+    private bool _isOpen;
+
+    /// <summary>The groups of choices that stand side by side, such as the sort and the grouping; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Arrangement { get; set; }
+
+    /// <summary>What stands under those, such as which tasks show by their completion; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>What was picked in place of what a page shows by itself, in words, such as "Sort: Due date".</summary>
+    [Parameter]
+    public IReadOnlyList<string> Picked { get; set; } = [];
+
+    /// <summary>Whether anything in the menu was picked in place of what a page shows by itself.</summary>
+    [Parameter]
+    public bool IsSet { get; set; }
+
+    private string Name => Picked.Count == 0 ? Localizer["Display"] : Localizer["DisplaySet", Localizer.ListOf(Picked)];
+
+    private string MenuClass => Arrangement is null ? "filter-menu show-menu" : "filter-menu show-menu display-menu";
+}

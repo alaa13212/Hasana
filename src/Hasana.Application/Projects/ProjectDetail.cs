@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain;
@@ -6,7 +7,7 @@ using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>A project's List, Board, Timeline or Calendar view: the tasks its completion filter shows, no-section group first, the window it used, and whether the caller pinned it.</summary>
+/// <summary>A project's List, Board, Timeline or Calendar view: the tasks its filters show, no-section group first, the window it used, and whether the caller pinned it.</summary>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects, and so changes the project, its dates among them, and expands subtasks for everyone.</param>
 /// <param name="Since">The date completed work counted from; null when <paramref name="WindowDays" /> back from now was used.</param>
 public sealed record ProjectDetail(
@@ -24,6 +25,9 @@ public sealed record ProjectDetail(
     bool IsPinned = false,
     TaskSort Sort = TaskSort.Position) : ProjectReaderFactsBase, INamed
 {
+    /// <summary>Whether the filter builder's conditions ask for completed tasks, which then show though <see cref="Filter" /> may hide them.</summary>
+    public bool IsCompletedAsked { get; init; }
+
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
 
@@ -42,6 +46,9 @@ public sealed record ProjectDetail(
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
+    /// <summary>How many tasks the project lists, whatever its filters hide; null where that was not counted.</summary>
+    public TaskTotals? Totals { get; init; }
+
     /// <summary>The Custom fields on the project's list, in its order; none in a view that shows no fields.</summary>
     public IReadOnlyList<FieldColumn> Fields { get; init; } = [];
 
@@ -51,8 +58,9 @@ public sealed record ProjectDetail(
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, facts.CanEdit, facts.Filter, facts.WindowDays, facts.Query.Since, facts.Sections,
-            facts.IsPinned, facts.Query.Sort)
+            facts.IsPinned, facts.Sort)
         {
+            IsCompletedAsked = AskedCompletion.IsOver(facts.Filter, facts.Query.Where),
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             Status = facts.Status,
@@ -66,6 +74,7 @@ public sealed record ProjectDetail(
             FoldedSectionIds = facts.FoldedSectionIds,
             Dependencies = facts.Dependencies,
             Fields = facts.Fields,
+            Totals = facts.Totals,
             GroupField = facts.GroupField,
         };
 
