@@ -3251,22 +3251,6 @@
         margin-inline: auto;
     }
 
-    /* Home keeps its greeting on one line and the date underneath. */
-    .home > .page-head > .page-head-text {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0.1rem;
-    }
-
-    .home > .page-head .page-facts {
-        flex-basis: auto;
-        min-block-size: 1.35rem;
-    }
-
-    .home > .page-head .page-facts::before {
-        content: none;
-    }
-
     .home-arranging {
         display: flex;
         gap: 0.25rem;
@@ -7085,8 +7069,9 @@
         }
     }
 
-    /* So it is where an open task takes the page's room. */
-    @media (64rem <= width < 90rem) {
+    /* Many tools beside the common filters, and any beside an open task, are their icons until there is room for their words. */
+    @media (40rem <= width < 90rem) {
+        .view-toolbar:has(> .filter-bar) :is(.view-tools:has(> :nth-child(5)), .view-tools:has(> :nth-child(5)) > .dropdown) > .btn > .btn-words,
         .page-content:has(+ aside) .view-tools > .dropdown > .btn > .btn-words,
         .page-content:has(+ aside) .view-tools > .btn > .btn-words {
             position: absolute;
@@ -9589,7 +9574,7 @@
         margin-inline-start: -0.75rem;
     }
 
-    /* The tools keep to one line, where a long name is cut short. They never scroll: that would clip their menus. */
+    /* The tools keep to one line, where a long name is cut short. */
     .view-tools {
         display: flex;
         align-items: center;
@@ -9956,34 +9941,63 @@
         }
     }
 
+    /* The common filters scroll on one line with the tools, and the other filters set go under them. */
+    .view-toolbar:has(> .filter-bar) {
+        flex-wrap: wrap;
+    }
+
     .view-toolbar > .filter-bar {
+        display: contents;
+    }
+
+    .view-toolbar > .filter-bar > .quick-filters {
         flex: 1 1 0;
     }
 
-    /* Where the tools would leave the filters too little room, the filters take a line of their own under them. */
-    @media (40rem <= width < 80rem) {
-        .view-toolbar:has(> .filter-bar) {
-            flex-wrap: wrap;
-        }
+    .view-toolbar > .filter-bar > :not(.quick-filters) {
+        order: 1;
+        flex-basis: 100%;
+    }
 
-        .view-toolbar > .filter-bar {
+    .view-toolbar:has(> .filter-bar) > .view-tools {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+
+    .filter-bar > .quick-filters {
+        flex-wrap: nowrap;
+        max-inline-size: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    /* The outline of a focused filter shows whole inside the line that scrolls. */
+    .view-toolbar > .filter-bar > .quick-filters {
+        margin: -0.25rem;
+        padding: 0.25rem;
+    }
+
+    .filter-bar > .quick-filters > .is-on {
+        scroll-initial-target: nearest;
+    }
+
+    /* On narrow pages, or beside an open task, the common filters take a line of their own under the tools. */
+    @media (40rem <= width < 64rem) {
+        .view-toolbar > .filter-bar > .quick-filters {
             order: 1;
             flex-basis: 100%;
         }
     }
 
-    /* So they do beside an open task. */
-    @media (width < 110rem) {
-        .page-content:has(+ aside) .view-toolbar:has(> .filter-bar) {
-            flex-wrap: wrap;
-        }
-
-        .page-content:has(+ aside) .view-toolbar > .filter-bar {
+    @media (40rem <= width < 135rem) {
+        .page-content:has(+ aside) .view-toolbar > .filter-bar > .quick-filters {
             order: 1;
             flex-basis: 100%;
         }
+    }
 
-        /* The tabs draw closer, so that they all stay in sight. */
+    @media (width < 110rem) {
+        /* Beside an open task the tabs draw closer, so that they all stay in sight. */
         .page-content:has(+ aside) .view-bar .tab {
             --tab-p: 0.45rem;
             gap: 0.35rem;
@@ -9994,25 +10008,7 @@
         }
     }
 
-    /* On a phone the common filters scroll on one line with the tools, and the other filters set go under them. */
     @media (width < 40rem) {
-        .view-toolbar:has(> .filter-bar) {
-            flex-wrap: wrap;
-        }
-
-        .view-toolbar > .filter-bar {
-            display: contents;
-        }
-
-        .view-toolbar > .filter-bar > .quick-filters {
-            flex: 1 1 0;
-        }
-
-        .view-toolbar > .filter-bar > :not(.quick-filters) {
-            order: 1;
-            flex-basis: 100%;
-        }
-
         .view-toolbar > .view-tools {
             flex: none;
             gap: 0;
@@ -13958,26 +13954,66 @@
         flex-wrap: wrap;
     }
 
+    /* How much of a review is approved: a slim bar across the card, its figure at the end. */
+    .card-review {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1rem;
+    }
+
+    .card-review > .progress {
+        flex: 1;
+        inline-size: auto;
+        min-inline-size: 0;
+        block-size: 0.25rem;
+    }
+
+    /* One line, however much there is to say. */
     .card-facts {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem 0.5rem;
+        gap: 0.5rem;
         min-inline-size: 0;
         min-block-size: 1.6rem;
         font-size: 0.8125rem;
         white-space: nowrap;
     }
 
-    .card-facts > :not(.card-who, .status-badge, .owed-marks) {
+    .card-facts > :not(.card-who, .status-badge, .owed-marks, .card-extras) {
         flex: none;
     }
 
-    /* What is owed is read whole, so a team beside it gives up its name. */
+    /* The counts give way first: one that does not fit whole wraps out of sight. */
+    .card-extras {
+        display: flex;
+        flex: 0 1000 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-inline-size: 0;
+        block-size: 1.6rem;
+        overflow: hidden;
+    }
+
+    .card-extras::before {
+        content: "";
+        block-size: 1.6rem;
+        margin-inline-end: -0.5rem;
+    }
+
+    .card-facts > .card-move {
+        color: var(--color-primary);
+        font-weight: 500;
+    }
+
+    /* What is owed keeps its words until the counts and a team's name beside it have given way. */
     .card-facts > .owed-marks {
         flex: none;
-        flex-wrap: wrap;
-        max-inline-size: calc(100% - 2.225rem);
+        max-inline-size: calc(100% - 2.6rem);
     }
 
     .card-facts .text-sm {
@@ -13985,12 +14021,14 @@
     }
 
     .card-facts > .status-badge {
-        flex: none;
+        flex: 0 1 auto;
         justify-content: flex-start;
-        max-inline-size: 100%;
+        min-inline-size: 0;
+        overflow: hidden;
         block-size: auto;
         font-size: 0.8125rem;
         font-weight: 400;
+        text-overflow: ellipsis;
     }
 
     /* A team's name that does not fit whole wraps out of sight, which leaves its mark. */
