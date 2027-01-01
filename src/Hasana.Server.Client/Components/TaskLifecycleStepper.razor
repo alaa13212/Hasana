@@ -5,7 +5,14 @@
     @foreach (LifecycleStep step in Lifecycle.Steps)
     {
         <li class="@($"lifecycle-step {(step.Stand == LifecycleStand.Past ? "is-past" : null)}".TrimEnd())" data-status="@step.Status" data-intake="@(step.IsIntake ? "true" : null)" aria-current="@(step.Stand == LifecycleStand.Current ? "step" : null)">
-            @(step.IsIntake ? Localizer["Intake"].Value : Localizer.Name(step.Status))
+            @if (step.TypeName is { } typeName)
+            {
+                <UserText Text="@typeName"/>
+            }
+            else
+            {
+                @(step.IsIntake ? Localizer["Intake"].Value : Localizer.Name(step.Status))
+            }
         </li>
     }
 </ol>

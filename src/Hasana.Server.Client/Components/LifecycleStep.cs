@@ -7,4 +7,7 @@ public sealed record LifecycleStep(WorkStatus Status, LifecycleStand Stand)
 {
     /// <summary>Whether the step is the wait in a team's Intake.</summary>
     public bool IsIntake { get; init; }
+
+    /// <summary>The Review type's name shown in place of the status when this step waits on a typed review; null for none.</summary>
+    public string? TypeName { get; init; }
 }
