@@ -127,6 +127,19 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Has this test read the rows of others too from now on, so that PostgreSQL finds them as it does in an install.</summary>
     public void ReadAll() => _test.Rows.IsReadingAll = true;
 
+    /// <summary>Counts the rows that <paramref name="added" /> finds among the test's own, as SQL of the test itself added them: the table of each and its id.</summary>
+    public async Task OwnAsync(FormattableString added, CancellationToken cancellationToken)
+    {
+        _test.Rows.IsReadingAll = true;
+        await using (HasanaDbContext db = OpenDatabase())
+        {
+            foreach (AddedRow row in await db.Database.SqlQuery<AddedRow>(added).ToListAsync(cancellationToken))
+                _test.Rows.Add(row.Table, row.Id);
+        }
+
+        _test.Rows.IsReadingAll = false;
+    }
+
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
     public HasanaSession On(HasanaServer server) => new(server, HasanaServer.START, _test.Rows, () => server.DisposeAsync());
 
@@ -356,4 +369,6 @@ internal sealed class HasanaSession : IAsyncDisposable
         FailureDetailHandler details = new();
         return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(details, cookies) : CreateDefaultClient(details, client.Language, cookies));
     }
+
+    private sealed record AddedRow(string Table, long Id);
 }
