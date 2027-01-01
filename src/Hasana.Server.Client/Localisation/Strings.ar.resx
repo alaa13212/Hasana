@@ -2025,6 +2025,9 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}، {1}</value>
   </data>
+  <data name="CompletedShownByFilter" xml:space="preserve">
+    <value>تظهر المهام المكتملة بسبب عامل التصفية</value>
+  </data>
   <data name="FilterLastDaysZero" xml:space="preserve">
     <value>آخر {0} يوم</value>
   </data>

@@ -435,8 +435,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         DateOnly today = days.Today;
         TaskRowsReader reader = new(readScope, today);
         ProjectListSource source = new(project, homes, new TaskSortOrder(query.Sort, query.IsSortDescending), today) { ShouldReadProgress = query.Layout != ViewLayout.Calendar };
-        bool isSameForAll = project.Kind == ProjectKind.Delivery && query.Where is null && filter is (TaskFilter.All or TaskFilter.Incomplete);
-        bool isOpenOnly = filter == TaskFilter.Incomplete;
+        bool isSameForAll = project.Kind == ProjectKind.Delivery && query.Where is null && listed.Applied is (TaskFilter.All or TaskFilter.Incomplete);
+        bool isOpenOnly = listed.Applied == TaskFilter.Incomplete;
         ProjectListRows list = isSameForAll
             ? await sharedLists.ReadAsync(new ProjectListKey(project.Id, isOpenOnly, source.Order, today) { ShouldReadProgress = source.ShouldReadProgress }, project, cancellationToken)
             : await lists.ReadAsync(source, cancellationToken);

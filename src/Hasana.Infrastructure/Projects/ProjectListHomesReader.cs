@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Projects;
@@ -22,7 +23,8 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
         int windowDays = query.WindowDays ?? ownWindowDays ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
         DateTimeOffset since = query.Since is { } day ? (await calendar.ReadCalendarAsync(clock, cancellationToken)).StartOf(day) : clock.GetUtcNow().DaysBefore(windowDays);
         IQueryable<TaskHome> homes = db.TaskHomes.AsNoTracking().Where(home => home.ProjectId == project.Id);
-        homes = filter switch
+        TaskFilter applied = AskedCompletion.Applied(filter, query.Where);
+        homes = applied switch
         {
             TaskFilter.Incomplete => homes.Where(home => home.Task.ClosedAt == null),
             TaskFilter.OpenAndRecentlyClosed => homes.WherePart(home => home.Task, CompletionWindow.OpenOrClosedSince(since)),
@@ -33,6 +35,6 @@ internal sealed class ProjectListHomesReader(HasanaDbContext db, IWorkingCalenda
         if (await filtering.CompileAsync(new FilterRequest(query.Where, scope, project.Id), cancellationToken) is { } passes)
             homes = homes.WherePart(home => home.Task, passes);
 
-        return new ProjectListHomes(homes, filter, windowDays) { OwnWindowDays = ownWindowDays };
+        return new ProjectListHomes(homes, filter, windowDays) { Applied = applied, OwnWindowDays = ownWindowDays };
     }
 }

@@ -9,7 +9,7 @@
     else
     {
         <div id="filter-panel" class="filter-panel">
-            <ShowTasksChoice Filters="Filters" Value="Value" ValueChanged="PickAsync"/>
+            <ShowTasksChoice Filters="Filters" Value="Value" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickAsync"/>
         </div>
     }
 </MoreActionsMenu>
@@ -28,6 +28,10 @@
     /// <summary>The completion filter the page shows its tasks by.</summary>
     [Parameter]
     public TaskFilter Value { get; set; }
+
+    /// <summary>Whether completed tasks show because the filter asks for them, whatever <see cref="Value" /> says.</summary>
+    [Parameter]
+    public bool IsCompletedAsked { get; set; }
 
     /// <summary>Runs with the completion filter the person picks.</summary>
     [Parameter]

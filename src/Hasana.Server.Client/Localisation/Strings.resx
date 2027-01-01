@@ -2025,6 +2025,9 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}, {1}</value>
   </data>
+  <data name="CompletedShownByFilter" xml:space="preserve">
+    <value>Completed tasks shown because of the filter</value>
+  </data>
   <data name="FilterLastDaysZero" xml:space="preserve">
     <value>last {0} days</value>
   </data>
