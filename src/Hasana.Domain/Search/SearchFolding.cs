@@ -73,6 +73,44 @@ public static class SearchFolding
         return null;
     }
 
+    /// <summary>
+    ///     Where the written <paramref name="text" /> has the letters of <paramref name="terms" />, each in the word <see cref="Find" /> gives, in order and apart:
+    ///     the whole word when its letters are joined or differ from those of the term.
+    /// </summary>
+    public static IReadOnlyList<Range> FindLetters(string text, IReadOnlyList<SearchTerm> terms)
+    {
+        List<Range> found = [];
+        foreach (Range letters in terms.Select(term => FindLetters(text, term)).OfType<Range>().OrderBy(letters => letters.Start.Value))
+        {
+            if (found.Count > 0 && letters.Start.Value <= found[^1].End.Value)
+                found[^1] = found[^1].Start..Math.Max(found[^1].End.Value, letters.End.Value);
+            else
+                found.Add(letters);
+        }
+
+        return found;
+    }
+
+    private static Range? FindLetters(string text, SearchTerm term)
+    {
+        if (Find(text, term) is not { } place)
+            return null;
+
+        string word = WithoutAccents(Fold(text[place]));
+        string typed = WithoutAccents(term.Variants[0]);
+        int start = word.IndexOf(typed, StringComparison.Ordinal);
+        if (start < 0 || word.Any(IsArabic))
+            return place;
+
+        int end = start + typed.Length;
+        while (end < word.Length && !char.IsLetterOrDigit(word[end]))
+            end++;
+
+        return (place.Start.Value + start)..(place.Start.Value + end);
+    }
+
+    private static bool IsArabic(char character) => character is >= ARABIC_BLOCK_START and <= ARABIC_BLOCK_END;
+
     /// <summary>The folded <paramref name="text" /> with the accents off its Latin letters, each character in its place.</summary>
     private static string WithoutAccents(string text) =>
         string.Concat(text.Select(character => character is >= LATIN_ACCENTED_START and <= LATIN_ACCENTED_END ? character.ToString().Normalize(NormalizationForm.FormD)[0] : character));
@@ -114,7 +152,7 @@ public static class SearchFolding
     /// </summary>
     private static IEnumerable<string> Stems(string word, bool isStored)
     {
-        if (word[0] is < ARABIC_BLOCK_START or > ARABIC_BLOCK_END)
+        if (!IsArabic(word[0]))
             return [];
 
         List<string> bases = [word];

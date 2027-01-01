@@ -69,7 +69,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         Assert.Equal((heading, pages), (Headings[0], Headings[^1]));
         Assert.Equal(complete, Names[0]);
-        Assert.Contains("Ctrl", _palette.Find($"{PALETTE} [role=option]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(_palette.FindAll($"{PALETTE} [role=option]")[0].QuerySelectorAll(".palette-keys"));
+        Assert.NotEmpty(_palette.FindAll($"{PALETTE} .palette-keys"));
         Assert.Superset(new HashSet<string> { start, approval, delete }, Names.ToHashSet());
         Assert.Equal("true", _palette.Find($"{PALETTE} [role=option]").GetAttribute("aria-selected"));
         AssertFitsAPhone(_palette);

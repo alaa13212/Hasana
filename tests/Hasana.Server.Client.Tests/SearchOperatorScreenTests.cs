@@ -159,7 +159,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     [InlineData("project:")]
     [InlineData("assignee:", "Me")]
     [InlineData("assignee:mon")]
-    public void A_suggestion_call_that_fails_leaves_only_the_values_that_need_none_and_no_error(string typed, params string[] left)
+    public void A_suggestion_call_that_fails_leaves_only_the_values_that_need_none_and_says_so(string typed, params string[] left)
     {
         UseLanguage("en");
         Server.Hold<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default)).SetException(new RemoteServiceException("Down", 500));
@@ -170,8 +170,11 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
 
         box.WaitForAssertion(() => Assert.Single(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default))));
         box.WaitForAssertion(() => Assert.Equal(left, box.FindAll("#search-suggestions button").Select(button => button.TextContent.Trim())));
+        Assert.NotEmpty(box.Find("[role=status] > #search-failed").TextContent);
         Assert.Empty(box.FindAll("#search-no-match"));
+        AssertNamesItsList(box);
         box.Find("#search-box").Input("is:late");
+        Assert.Empty(box.FindAll("#search-failed"));
         box.WaitForAssertion(() => Assert.Single(box.FindAll("#search-suggestions button")));
     }
 
@@ -262,6 +265,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         box.WaitForAssertion(() => Assert.Equal(noMatch, box.Find("#search-no-match").TextContent));
+        AssertNamesItsList(box);
         box.Find("form").Submit();
         box.WaitForAssertion(() => Assert.Equal(("assignee:zzz", null), (Address.Text, Address.Where)));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
@@ -353,6 +357,51 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Assert.Empty(box.FindAll("#command-palette"));
         _clock.Advance(TimeSpan.FromSeconds(1));
         await typing;
+    }
+
+    [Theory]
+    [InlineData("en", "Loading…", "All results for “project:spr”", "Couldn't read everything just now, so something may be missing here.")]
+    [InlineData("ar", "جارٍ التحميل…", "كل النتائج عن «project:spr»", "تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.")]
+    public async Task Values_looked_up_are_said_to_be_awaited_then_missing_after_ten_seconds_with_all_the_results_in_reach(string code, string awaited, string results, string failed)
+    {
+        UseLanguage(code);
+        Server.Hold<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default));
+        IRenderedComponent<SearchBox> box = RenderSignedIn<SearchBox>(DefaultServerAnswers.ADMIN);
+
+        Task typing = TypeAsync(box, "project:spr");
+        box.WaitForAssertion(() => Assert.Equal(awaited, box.Find("#search-suggestions [role=status]").TextContent));
+        Assert.Equal(results, box.Find("#search-suggestion-list [role=option] .palette-name").TextContent);
+        await box.Find("#search-box").KeyDownAsync(new KeyboardEventArgs { Key = KeyNames.ARROW_DOWN });
+        Assert.Equal("palette-search", box.Find("#search-box").GetAttribute("aria-activedescendant"));
+        AssertNamesItsList(box);
+        box.WaitForAssertion(() => Assert.Single(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default))));
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await typing;
+
+        Assert.Equal(failed, box.Find("#search-suggestions [role=status]").TextContent);
+        Assert.Equal("palette-search", box.Find("#search-box").GetAttribute("aria-activedescendant"));
+        AssertFitsAPhone(box);
+        await box.Find("form").SubmitAsync();
+        Assert.Equal("project:spr", Address.Text);
+    }
+
+    [Fact]
+    public async Task An_answer_for_a_value_typed_over_is_dropped()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<IReadOnlyList<SearchSuggestion>> first = Server.Hold<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default));
+        IRenderedComponent<SearchBox> box = RenderSignedIn<SearchBox>(DefaultServerAnswers.ADMIN);
+        Task typing = TypeAsync(box, "project:spr");
+        box.WaitForAssertion(() => Assert.Single(Server.CallsTo<ISearchService>(service => service.SuggestAsync(default!, default))));
+
+        Task typingOn = box.Find("#search-box").InputAsync("project:sum");
+        first.SetResult([new SearchSuggestion(SPRING, "Spring release")]);
+        await typing;
+
+        Assert.Empty(box.FindAll("#search-suggestion-0"));
+        Assert.NotEmpty(box.FindAll("#search-awaited"));
+        await box.Find("#search-box").KeyDownAsync(new KeyboardEventArgs { Key = KeyNames.ESCAPE });
+        await typingOn;
     }
 
     [Fact]
@@ -521,6 +570,14 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         box.WaitForAssertion(() => Assert.NotNull(Address.Where));
         IRenderedComponent<FilterChips> chips = Render<FilterChips>(parameters => parameters.Add(component => component.Text, FilterAddress.Write(Address.Where)));
         chips.WaitForAssertion(() => Assert.Equal(expected, chips.FindAll(".filter-chip-open").Select(chip => chip.TextContent.Trim())));
+    }
+
+    /// <summary>Checks that the box names a list as open only while it is drawn.</summary>
+    private static void AssertNamesItsList(IRenderedComponent<SearchBox> box)
+    {
+        string? list = box.Find("#search-box").GetAttribute("aria-controls");
+        Assert.Equal(box.FindAll("[role=listbox]").SingleOrDefault()?.Id, list);
+        Assert.Equal(list is null ? "false" : "true", box.Find("#search-box").GetAttribute("aria-expanded"));
     }
 
     private async Task TypeAsync(IRenderedComponent<SearchBox> box, string text)

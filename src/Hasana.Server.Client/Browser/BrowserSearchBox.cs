@@ -31,25 +31,28 @@ internal sealed class BrowserSearchBox(IJSRuntime js) : IBrowserSearchBox
         private const string LEAVE = "leave";
         private const string SETTLE = "settle";
 
-        public Task EnterAsync() => CallAsync(ENTER);
+        public Task<bool> EnterAsync(bool isBackInField) => TryCallAsync(ENTER, isBackInField);
 
-        public Task LeaveAsync() => CallAsync(LEAVE);
+        public Task LeaveAsync() => TryCallAsync(LEAVE);
 
-        public Task SettleAsync() => CallAsync(SETTLE);
+        public Task SettleAsync() => TryCallAsync(SETTLE);
 
         public ValueTask DisposeAsync() => attached?.RemoveAsync() ?? ValueTask.CompletedTask;
 
-        private async Task CallAsync(string function)
+        /// <summary>Calls <paramref name="function" />; false when the browser could not.</summary>
+        private async Task<bool> TryCallAsync(string function, params object[] arguments)
         {
             if (attached is null)
-                return;
+                return false;
 
             try
             {
-                await attached.InvokeVoidAsync(function);
+                await attached.InvokeVoidAsync(function, arguments);
+                return true;
             }
             catch (JSException)
             {
+                return false;
             }
         }
     }

@@ -22,7 +22,7 @@
 }
 
 <dialog @ref="_box" class="@($"search-layer {(IsOverlaid ? "is-open" : null)}".TrimEnd())" role="group">
-    <div class="relative flex w-full max-w-xl" data-closes-on-escape="@(IsOverlaid ? "true" : null)" @onkeydown="PressAsync">
+    <div class="relative flex w-full max-w-xl items-center" data-closes-on-escape="@(IsOverlaid ? "true" : null)" @onkeydown="PressAsync">
         <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}".TrimEnd())" @onsubmit="SubmitAsync">
             <label class="@($"search-field input input-sm {(IsOnPage ? "flex-wrap" : null)}".TrimEnd())">
                 <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
@@ -32,7 +32,7 @@
                 }
                 <input id="@ID" @ref="_field" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer[IsOnPage ? "SearchPlaceholder" : "PalettePlaceholder"]"
                        aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.OpenPalette)" aria-keyshortcuts="@KeyShortcuts" role="combobox" aria-autocomplete="list"
-                       aria-expanded="@(IsOverlaid ? "true" : "false")" aria-controls="@ListId" aria-activedescendant="@HighlightedId" data-holds-tab="@(_isOpen ? "true" : null)"
+                       aria-expanded="@(ListId is null ? "false" : "true")" aria-controls="@ListId" aria-activedescendant="@HighlightedId" data-holds-tab="@(_isOpen ? "true" : null)"
                        value="@_text" @oninput="TypeAsync" @onclick="ClickAsync"/>
                 @if (!IsOverlaid && Shortcuts.WorkingKeyOf(Shortcut.OpenPalette) is { } key)
                 {
@@ -40,13 +40,19 @@
                 }
             </label>
         </form>
+        @if (_isOpen)
+        {
+            <div class="search-close" @onmousedown:preventDefault>
+                <ActionButton Id="search-close" Class="btn-ghost btn-sm" Text="@Localizer["Close"]" OnClick="CloseAsync" data-works-offline="true"/>
+            </div>
+        }
         @if (IsOverlaid)
         {
             <MenuBackdrop OnClick="CloseAsync"/>
         }
-        @if (_suggestions is { IsShown: true, Active: { } active })
+        @if (_suggestions.IsShown)
         {
-            <SearchSuggestionList Items="_suggestions.Items" Highlighted="_suggestions.Highlighted" Typed="@active.Value" OnPick="PickAsync"/>
+            <SearchSuggestionList Suggestions="_suggestions" Results="Results" ResultCaps="Shortcuts.ResultCaps()" OnPick="PickAsync" OnPickResults="SearchEverywhereAsync"/>
         }
         @if (Me is { } me)
         {
@@ -59,11 +65,15 @@
     /// <summary>The id of the box the words are typed in.</summary>
     public const string ID = "search-box";
 
+    /// <summary>Whether <paramref name="key" /> opens all the results while the cursor is in the box, whatever it does elsewhere.</summary>
+    public static bool Takes(ShortcutKey key) => key is { Key: KeyNames.ENTER, IsWithControl: true };
+
     private readonly TypingPause _typing = new();
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
     private CommandPalette? _palette;
     private ISearchBoxHandle? _handle;
+    private TaskCompletionSource? _leaving;
     private ElementReference _box;
     private ElementReference _field;
     private SearchQuery _query = SearchQuery.EMPTY;
@@ -106,9 +116,18 @@
     /// <summary>Whether a list covers the page under the box.</summary>
     private bool IsOverlaid => _isOpen || _suggestions.IsShown;
 
-    private string? ListId => _suggestions.IsShown ? SearchSuggestionList.LIST_ID : _isOpen ? CommandPalette.LIST_ID : null;
+    /// <summary>The element id of the list drawn under the box; null for none.</summary>
+    private string? ListId => _suggestions.IsShown ? _suggestions.IsListed ? SearchSuggestionList.LIST_ID : null : _isOpen ? CommandPalette.LIST_ID : null;
 
-    private string? HighlightedId => _suggestions.Active is not null ? SearchSuggestionList.IdOf(_suggestions.Highlighted) : _isOpen ? _palette?.HighlightedId : null;
+    private string? HighlightedId => _suggestions.IsShown ? SuggestedId : _isOpen ? _palette?.HighlightedId : null;
+
+    private string? SuggestedId => _suggestions.IsOnResults && Results is { } results ? PaletteOption.IdOf(results) : SearchSuggestionList.IdOf(_suggestions.Highlighted);
+
+    /// <summary>The entry of all the results for what was typed in the open list; null on the search page, which shows them.</summary>
+    private PaletteEntry? Results => _isOpen ? PaletteEntry.OfResults(Localizer, _text.Trim()) : null;
+
+    /// <summary>Whether the words in the box can be searched for, which those of the search page always are.</summary>
+    private bool IsSearchable => IsOnPage || !string.IsNullOrWhiteSpace(_text);
 
     private string? KeyShortcuts => string.Join(' ', new[] { Shortcuts.AriaKeysOf(Shortcut.OpenPalette), Shortcuts.AriaKeysOf(Shortcut.GoToSearch) }.OfType<string>());
 
@@ -119,6 +138,8 @@
         Shortcuts.Changed -= Refresh;
         Shortcuts.Leave(this);
         _typing.Dispose();
+        _leaving?.SetResult();
+        _leaving = null;
         if (_handle is not null)
             await _handle.DisposeAsync();
     }
@@ -127,7 +148,7 @@
     {
         if (_isOpen)
         {
-            await EnterAsync();
+            await EnterAsync(false);
             return;
         }
 
@@ -145,7 +166,7 @@
     protected override void OnInitialized()
     {
         _names = new SearchNameLookup(Searching);
-        _suggestions = new SearchValueSuggestions(Searching, Localizer);
+        _suggestions = new SearchValueSuggestions(Searching, Localizer, Clock);
         Navigation.LocationChanged += ReadLocation;
         Shortcuts.Changed += Refresh;
         Shortcuts.Follow(this);
@@ -154,6 +175,9 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_leaving is { } leaving)
+            await GiveFocusBackAsync(leaving);
+
         if (!firstRender)
             return;
 
@@ -169,11 +193,12 @@
     {
         _typing.Cancel();
         _suggestions.Clear();
+        Task entering = EnterAsync(IsSearching);
         _pageText = _text;
         _text = text;
         _isOpen = true;
         StateHasChanged();
-        await Task.WhenAll(EnterAsync(), _palette!.OpenAsync(), NameAsync());
+        await Task.WhenAll(entering, _palette!.OpenAsync(), NameAsync());
     }
 
     /// <summary>Shows what the address searches by, and closes the list when another page opened.</summary>
@@ -214,9 +239,34 @@
     /// <summary>Calls what the chips and the list point at what it is called now.</summary>
     private Task RenameAsync() => _names.ReloadAsync(new SearchNameForm { Scope = Scope, Report = Report });
 
-    private Task EnterAsync() => _handle?.EnterAsync() ?? Task.CompletedTask;
+    /// <summary>Puts the cursor in the box; with <paramref name="isBackInField" />, closing the list gives it back to the words when it is there now.</summary>
+    private async Task EnterAsync(bool isBackInField)
+    {
+        if (_handle is null || !await _handle.EnterAsync(isBackInField))
+            await Elements.FocusAsync(ID);
+    }
 
-    private Task LeaveAsync() => _handle?.LeaveAsync() ?? Task.CompletedTask;
+    /// <summary>Shows the words the box holds once its list is closed, then gives the focus back to where it was, unless the list opened again.</summary>
+    private Task LeaveAsync()
+    {
+        TaskCompletionSource leaving = _leaving ??= new TaskCompletionSource();
+        StateHasChanged();
+        return leaving.Task;
+    }
+
+    private async Task GiveFocusBackAsync(TaskCompletionSource leaving)
+    {
+        _leaving = null;
+        try
+        {
+            if (!_isOpen && _handle is not null)
+                await _handle.LeaveAsync();
+        }
+        finally
+        {
+            leaving.SetResult();
+        }
+    }
 
     private Task SettleAsync() => _handle?.SettleAsync() ?? Task.CompletedTask;
 
@@ -236,6 +286,7 @@
     {
         Task<bool> pause = _typing.WaitAsync(Clock);
         _suggestions.Reading = Reading;
+        _suggestions.HasResults = _isOpen;
         _suggestions.Start(SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length));
         if (_isOpen)
             _palette!.Type(_suggestions.Active is null ? _text : string.Empty);
@@ -275,6 +326,7 @@
         SearchQuery shown = query.Fitted();
         if (IsOnPage)
         {
+            _suggestions.Clear();
             Navigation.Replace(SearchAddress.Write(shown, SavedKey));
             return;
         }
@@ -300,8 +352,14 @@
         if (_suggestions.HighlightedItem is { } highlighted)
             return PickAsync(highlighted);
 
+        if (_suggestions.IsOnResults)
+            return SearchEverywhereAsync();
+
         return _isOpen && _suggestions.Active is null && !HasConditions(Reading.Extract(_text, OperatorNames)) ? _palette!.EnterAsync() : SearchAsync(true);
     }
+
+    /// <summary>Opens all the results, those of the search page within its scope.</summary>
+    private Task SearchEverywhereAsync() => SearchAsync(true, IsOnPage ? Scope : null);
 
     /// <summary>Makes a chip of the value picked, taking the operator typed out of the words.</summary>
     private Task PickAsync(SuggestedValue value)
@@ -317,16 +375,16 @@
     private Task RemoveReportAsync() => ShowAsync(_query.WithoutReport());
 
     /// <summary>Closes what shows under the box; with the list goes what was typed, and focus returns to where it was.</summary>
-    private async Task CloseAsync()
+    private Task CloseAsync()
     {
         if (!_isOpen)
         {
             _suggestions.Clear();
-            return;
+            return Task.CompletedTask;
         }
 
         CloseList();
-        await LeaveAsync();
+        return LeaveAsync();
     }
 
     /// <summary>Closes the list and empties the box, or brings the words of the search page back.</summary>
@@ -349,7 +407,7 @@
             KeyNames.ESCAPE => CloseAsync(),
             KeyNames.ARROW_DOWN or KeyNames.ARROW_UP => MoveAsync(args.Key == KeyNames.ARROW_UP),
             KeyNames.TAB when _isOpen && _suggestions.Active is null && args is { CtrlKey: false, MetaKey: false, AltKey: false } => _palette!.StepKindAsync(args.ShiftKey),
-            KeyNames.ENTER when (args.CtrlKey || args.MetaKey) && !args.Repeat => SearchAsync(true, IsOnPage ? Scope : null),
+            KeyNames.ENTER when (args.CtrlKey || args.MetaKey) && !args.Repeat && IsSearchable => SearchEverywhereAsync(),
             _ => Task.CompletedTask,
         };
     }
@@ -359,7 +417,7 @@
         if (_suggestions.Active is not null)
         {
             _suggestions.Move(isUp);
-            return SearchSuggestionList.IdOf(_suggestions.Highlighted) is { } id ? Elements.RevealAsync(id) : Task.CompletedTask;
+            return SuggestedId is { } id ? Elements.RevealAsync(id) : Task.CompletedTask;
         }
 
         if (_isOpen)

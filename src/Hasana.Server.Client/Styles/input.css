@@ -9719,6 +9719,10 @@
         z-index: 45;
     }
 
+    .search-close {
+        display: none;
+    }
+
     .search-key {
         flex: none;
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
@@ -9728,6 +9732,24 @@
     @media (width < 40rem) {
         .search-key {
             display: none;
+        }
+
+        .search-close {
+            position: relative;
+            z-index: 20;
+            display: flex;
+            flex: none;
+            align-items: center;
+            margin-inline-start: 0.25rem;
+        }
+
+        .search-close > .btn {
+            block-size: 2.5rem;
+        }
+
+        /* Over a dialog the top bar lies under the button. */
+        .search-layer:modal .search-close > .btn {
+            background: var(--color-base-100);
         }
     }
 
@@ -12474,6 +12496,10 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .palette-name b {
+        font-weight: 700;
     }
 
     .palette-note {

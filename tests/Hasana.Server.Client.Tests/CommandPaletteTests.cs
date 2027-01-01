@@ -532,6 +532,86 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         Assert.Equal(string.Empty, Address);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("search?q=rig")]
+    public async Task Control_Enter_with_nothing_typed_opens_nothing(string address)
+    {
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(address);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+
+        await shell.Find(FIELD).KeyDownAsync(new KeyboardEventArgs { Key = KeyNames.ENTER, CtrlKey = true });
+
+        Assert.Equal(address, Address);
+        Assert.NotEmpty(Options(shell));
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("search?q=rig", true)]
+    public async Task Closing_the_list_gives_the_cursor_back_to_the_words_of_the_search_page_alone(string address, bool isBackInField)
+    {
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(address);
+
+        await OpenAsync();
+
+        Assert.Equal(isBackInField, Box.IsBackInField);
+    }
+
+    [Fact]
+    public async Task The_words_of_the_search_page_are_back_in_the_box_before_the_cursor()
+    {
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("search?q=rig");
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        string? words = null;
+        Box.Leaving = () => words = shell.Find(FIELD).GetAttribute("value");
+
+        await PressAsync(shell, KeyNames.ESCAPE);
+
+        Assert.Equal("rig", words);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_cursor_is_put_in_the_box_though_its_script_did_not_load(bool isBroken)
+    {
+        Box.IsBroken = isBroken;
+
+        await OpenAsync();
+
+        Assert.Equal(isBroken ? ["search-box"] : Array.Empty<string>(), _elements.Focused);
+    }
+
+    [Theory]
+    [InlineData("en", "Close")]
+    [InlineData("ar", "إغلاق")]
+    public async Task A_button_closes_the_list_where_no_key_can(string code, string close)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        Assert.Equal(close, shell.Find("#search-close").TextContent.Trim());
+
+        await shell.Find("#search-close").ClickAsync();
+
+        Assert.Empty(Options(shell));
+        Assert.Empty(shell.FindAll("#search-close"));
+        Assert.Equal(1, Box.Left);
+    }
+
+    [Theory]
+    [InlineData("sign", "De<b>sign</b> the cover")]
+    [InlineData("cover des", "<b>Des</b>ign the <b>cover</b>")]
+    public async Task The_typed_letters_stand_out_in_the_names_found(string typed, string name)
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([COVER with { Match = NameMatch.Part }]);
+
+        await SearchAsync(shell, typed);
+
+        Assert.Equal(name, shell.Find("#palette-Task-118 bdi").InnerHtml);
+    }
+
     [Fact]
     public async Task Escape_and_a_click_outside_close_the_list_empty_the_box_and_give_focus_back()
     {

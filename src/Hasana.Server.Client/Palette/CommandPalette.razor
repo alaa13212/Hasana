@@ -5,6 +5,7 @@
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Search
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
@@ -27,6 +28,7 @@
     List<PaletteEntry> results = ResultEntries;
     PaletteEntry? highlighted = HighlightedOf(entries);
     string? kind = ShownKindOf(matching);
+    IReadOnlyList<SearchTerm> terms = SearchFolding.SearchTerms(_text);
     HighlightedId = highlighted is null ? null : PaletteOption.IdOf(highlighted);
 }
 @if (_isOpen && IsShown)
@@ -57,7 +59,7 @@
                         <p id="@($"palette-group-{group.HeadingKey}")" class="palette-heading" role="presentation">@HeadingOf(group)</p>
                         @foreach (PaletteEntry entry in group.Entries)
                         {
-                            <PaletteOption @key="entry.Key" Entry="entry" IsHighlighted="entry.Key == highlighted?.Key" Caps="@(IsTyped && entry.Key == highlighted?.Key ? ENTER_CAPS : [])" OnPick="() => PickAsync(entry)"/>
+                            <PaletteOption @key="entry.Key" Entry="entry" Terms="terms" IsHighlighted="entry.Key == highlighted?.Key" Caps="@(IsTyped && entry.Key == highlighted?.Key ? ENTER_CAPS : [])" OnPick="() => PickAsync(entry)"/>
                         }
                     </div>
                     @if (group.AwaitedCount > 0)
@@ -99,7 +101,7 @@
             @if (IsTyped)
             {
                 <span>@KeyCaps.Caps([KeyNames.TAB]) @Localizer["PaletteHintKind"]</span>
-                <span>@KeyCaps.Caps(ResultCaps) @Localizer["PaletteHintResults"]</span>
+                <span>@KeyCaps.Caps(Shortcuts.ResultCaps()) @Localizer["PaletteHintResults"]</span>
             }
             <span>@KeyCaps.Caps([ShortcutText.CapOf(KeyNames.ESCAPE)]) @Localizer["PaletteHintClose"]</span>
         </div>
@@ -119,7 +121,7 @@
     private const int WAITING_LINES = 3;
 
     /// <summary>How long names may take to be found before the palette goes on without them.</summary>
-    private static readonly TimeSpan FIND_LIMIT = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan FIND_LIMIT = TimeSpan.FromSeconds(10);
 
     private static readonly IReadOnlyList<string> ENTER_CAPS = [KeyNames.ENTER];
 
@@ -197,9 +199,6 @@
     private bool HasActs => _acts.FirstOrDefault(group => group.Entries.Count > 0 || group.AwaitedCount > 0) is { Entries.Count: > 0 };
 
     private IReadOnlyList<PaletteGroup> Groups => GroupsOf(IsTyped ? MatchingGroups() : []);
-
-    /// <summary>The keycaps that open all the results.</summary>
-    private IReadOnlyList<string> ResultCaps => [Shortcuts.ControlCap(), KeyNames.ENTER];
 
     /// <summary>What the list ends with once something is typed: all the results, then those of the place alone.</summary>
     private List<PaletteEntry> ResultEntries
@@ -381,7 +380,7 @@
     private IReadOnlyList<string> CapsOf(PaletteEntry result, PaletteEntry? highlighted)
     {
         if (result.Key == PaletteEntry.RESULTS_KEY)
-            return ResultCaps;
+            return Shortcuts.ResultCaps();
 
         return result.Key == highlighted?.Key ? ENTER_CAPS : [];
     }

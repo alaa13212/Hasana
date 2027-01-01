@@ -40,15 +40,22 @@ export function attach(box, field) {
     }, { signal });
 
     function note() {
-        if (box.contains(document.activeElement))
-            return;
+        if (!box.contains(document.activeElement))
+            hold();
+    }
 
+    function hold() {
         before = document.activeElement;
         putCaretBack = holdCaret();
     }
 
-    function enter() {
-        note();
+    /** With `isBackInField`, leaving gives the cursor back to the field when it is there now. */
+    function enter(isBackInField) {
+        if (isBackInField && document.activeElement === field)
+            hold();
+        else
+            note();
+
         box.setAttribute(INTERLUDE, "");
         if (!box.open && document.querySelector(COVERS))
             box.showModal();

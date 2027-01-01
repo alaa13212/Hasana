@@ -43,6 +43,9 @@ public sealed record PaletteEntry
 
     public required RenderFragment Label { get; init; }
 
+    /// <summary>What <see cref="Label" /> says when it is a name alone; null when other words stand around one.</summary>
+    public string? Name { get; init; }
+
     /// <summary>The names typed words find the entry by.</summary>
     public IReadOnlyList<string> Names { get; init; } = [];
 
@@ -77,7 +80,7 @@ public sealed record PaletteEntry
     public static PaletteEntry OfWords(IStringLocalizer<Strings> localizer, string key)
     {
         string name = localizer[key];
-        return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Names = [name, EnglishStrings.Of(key)] };
+        return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Name = name, Names = [name, EnglishStrings.Of(key)] };
     }
 
     /// <summary>Showing Hasana in <paramref name="appearance" />, found by the name of that setting too.</summary>
@@ -110,6 +113,7 @@ public sealed record PaletteEntry
         {
             Key = $"{item.Kind}-{item.Id.ToInvariantString()}",
             Label = isIntake ? localizer.WithUserText(INTAKE_KEY, item.Name) : UserTextOf(item.Name),
+            Name = isIntake ? null : item.Name,
             Names = isIntake ? [item.Name, localizer[INTAKE_KEY, item.Name.Isolated()], string.Format(CultureInfo.InvariantCulture, EnglishStrings.Of(INTAKE_KEY), item.Name.Isolated())] : [item.Name],
             Note = NoteKeyOf(item) is { } note ? localizer[note].Value : null,
             Icon = IconOf(item.Kind),

@@ -462,18 +462,8 @@ export function scrollToOpening(elementId) {
 /** Opens the dialog with this id over the page. */
 export function showDialog(elementId) {
     const dialog = document.getElementById(elementId);
-    if (!dialog || dialog.open)
-        return;
-
-    if (dialog.matches(INTERLUDE))
-        keepCaret(dialog);
-
-    dialog.showModal();
-}
-
-/** Puts the caret or marked text of the field being written in back once the dialog closes and focus returns there. */
-function keepCaret(dialog) {
-    dialog.addEventListener("close", holdCaret(), { once: true });
+    if (dialog && !dialog.open)
+        dialog.showModal();
 }
 
 /** Notes the caret or marked text of the field being written in, which focus returning there moves to the start; the returned function puts it back while the field has the focus. */
