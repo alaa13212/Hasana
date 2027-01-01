@@ -10474,7 +10474,7 @@
     }
 
     .row-linked:hover {
-        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+        background-color: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
     .row-link::after {
@@ -11663,7 +11663,14 @@
     }
 
     .my-task-table {
-        --task-fold-lane: 1.25rem;
+        --task-fold-lane: 2.25rem;
+        --handle: 1.75rem;
+    }
+
+    @media (width < 40rem) {
+        .my-task-table {
+            --task-fold-lane: 1.25rem;
+        }
     }
 
     /* What stands first in the card follows its corners. */
@@ -12490,7 +12497,7 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
-    /* What waits on others or is completed folds at the foot of its group, under the names of its tasks. */
+    /* What waits on others or is completed folds at the foot of its group. */
     .expand-button.my-task-fold-button {
         display: flex;
         align-items: center;
@@ -12500,15 +12507,33 @@
         min-block-size: 2.5rem;
         padding-inline: 0.25rem 0.5rem;
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
     }
 
     .my-task-fold-button .section-count {
         margin-inline-start: 0.25rem;
+        font-size: inherit;
     }
 
+    /* In the list it is a heading a step under its section's: a quiet band across the table, its chevron and its name on the lanes of the rows' ticks and names. */
     .task-table .my-task-fold-button {
-        margin-inline-start: calc(var(--task-name-start) - 0.25rem);
+        gap: 0;
+        inline-size: 100%;
+        min-block-size: 2.25rem;
+        padding-inline: calc(var(--task-fold-lane) + 0.075rem) 0.75rem;
+        border-block-end: 1px solid var(--task-rule);
+        border-radius: 0;
+        background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+    }
+
+    .task-table .my-task-fold-button:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-200));
+    }
+
+    .task-table .my-task-fold-button > .icon {
+        flex: none;
+        margin-inline-end: calc(var(--task-check-lane) - 1.075rem);
     }
 
     .task-table .my-task-fold-button::after {
@@ -12627,7 +12652,6 @@
     }
 
     .board-card[data-highlighted] {
-        outline: 2px solid var(--color-primary);
         scroll-margin-block: 5rem;
     }
 
@@ -12658,11 +12682,6 @@
             -webkit-touch-callout: none;
             user-select: none;
         }
-    }
-
-    .board-card[data-highlighted] {
-        border-radius: var(--radius-box);
-        outline-offset: -1px;
     }
 
     /* The Command palette: the list under the search box. */
@@ -12879,11 +12898,6 @@
     .item-table [data-selected],
     .board-card[data-selected] {
         background-color: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
-    }
-
-    .board-card[data-selected]:not([data-highlighted]) {
-        outline: 1px solid var(--color-primary);
-        outline-offset: -1px;
     }
 
     /* What these rows show starts at their very edge, so their highlight and their fill reach into the page's margin. */
@@ -13165,13 +13179,13 @@
         padding-inline-start: calc(var(--task-name-start) + 0.25rem);
     }
 
-    /* A handle stands before its row, at the edge of the card. */
-    .task-table .drag-handle {
+    /* A handle stands before its row, at the edge of the card, and is as tall as the row. */
+    .task-table :is(.list-row, .section-heading) .drag-handle {
         position: absolute;
         inset-block: 0;
         inset-inline-start: 0;
-        margin-block: auto;
-        inline-size: 1.25rem;
+        block-size: auto;
+        inline-size: var(--handle, 1.25rem);
     }
 
     .task-table .section-heading {
@@ -14297,13 +14311,16 @@
         background: linear-gradient(var(--card-state, color-mix(in oklab, var(--color-base-content) 22%, var(--color-base-100))) 3px, transparent 3px) border-box var(--color-base-100);
         box-shadow: var(--shadow-card);
         cursor: pointer;
-        transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (hover: hover) {
         .board-card:hover {
             box-shadow: var(--shadow-card-hover);
-            transform: translateY(-1px);
+        }
+
+        .board-card:not([data-selected]):hover {
+            background-color: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
         }
     }
 
@@ -14522,10 +14539,20 @@
     }
 
     .board-card.board-card-open {
+        background-color: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+    }
+
+    /* The line around a card that is open, selected or highlighted leaves its upper edge to where the task stands. */
+    .board-card:is(.board-card-open, [data-selected], [data-highlighted]) {
+        --line: 1px;
         border-inline-color: var(--color-primary);
         border-block-end-color: var(--color-primary);
-        background-color: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
-        box-shadow: 0 0 0 1px var(--color-primary);
+        outline: 2px solid transparent;
+        box-shadow: calc(-1 * var(--line)) 0 var(--color-primary), var(--line) 0 var(--color-primary), 0 var(--line) var(--color-primary);
+    }
+
+    .board-card[data-highlighted] {
+        --line: 2px;
     }
 
     /* The card SortableJS lifts while it is dragged and the gap it leaves behind. */
@@ -18304,16 +18331,7 @@
         box-shadow: var(--shadow-card);
     }
 
-    /* In a wide pane what the task is and what is said of it stand side by side. */
-    @container task-pane (width >= 44rem) {
-        .task-split:has(> .task-brief > *) {
-            display: grid;
-            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-            align-items: start;
-        }
-    }
-
-    /* With more room still the task is worked on in one column, and its details stay in sight in a rail beside it. */
+    /* The cards stand in one column, until a wide pane has room for the details in a rail beside them, where they stay in sight. */
     @container task-pane (width >= 54rem) {
         .task-pane-body.has-cards:has(> .task-properties) {
             display: grid;
@@ -18352,8 +18370,7 @@
             line-height: var(--property-row);
         }
 
-        .has-cards > .task-split:has(> .task-brief > *) {
-            grid-template-columns: minmax(0, 1fr);
+        .has-cards > .task-split {
             margin-block-end: 0;
         }
     }
@@ -19492,19 +19509,13 @@
         }
     }
 
-    /* A task's details: the first ones two or four to a line, each name over its answer, then the longer ones on lines of their own. */
+    /* A task's details: the first ones as many to a line as have room, each name over its answer, then the longer ones on lines of their own. */
     .task-properties {
         --property-name: 6.75rem;
         --property-row: 2.125rem;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
         gap: 0.5rem 1rem;
-    }
-
-    @container task-pane (width >= 44rem) {
-        .task-properties {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
     }
 
     .task-properties > :is(.is-wide, :not(.task-property)) {
@@ -19805,8 +19816,9 @@
 
         .due-date-line .date-picker > .btn {
             position: absolute;
-            inset-block-start: calc((var(--property-row) - var(--size)) / 2);
+            inset-block-start: calc(var(--property-row) / 2);
             inset-inline-end: 0;
+            translate: 0 -50%;
         }
     }
 
@@ -19819,6 +19831,13 @@
         max-inline-size: calc(100% + 0.5rem);
         gap: 0.5rem;
         font-weight: 500;
+    }
+
+    .property-words {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .picker-menu {
@@ -20342,6 +20361,7 @@
     /* The task's projects, across the pane: a row each with its section, and under it that project's own fields as a small table. */
     .task-projects {
         --fold: 1.5rem;
+        --home-line: 1.75rem;
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
@@ -20351,13 +20371,19 @@
     .task-homes {
         display: flex;
         flex-direction: column;
+        gap: 0.25rem;
     }
 
+    /* The buttons at either end stand on the line of the project's name, also when its section goes under it. */
     .task-home-head {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0;
-        min-block-size: 2.25rem;
+        padding-block: 0.25rem 0.375rem;
+    }
+
+    .task-home-head > :is(.expand-button, .task-home-remove) {
+        block-size: var(--home-line);
     }
 
     .task-home-head > .expand-button {
@@ -20377,7 +20403,7 @@
         flex: 1;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0 1rem;
+        gap: 0.125rem 1rem;
         min-inline-size: 0;
     }
 
@@ -20390,6 +20416,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
+        min-block-size: var(--home-line);
         min-inline-size: 0;
         font-size: 0.875rem;
         font-weight: 500;
@@ -20496,8 +20523,28 @@
         min-block-size: 2rem;
     }
 
+    /* A field's button is as wide as its column, whatever it holds. A long value, also of the assignee and their team, goes onto more lines: its words are never cut. */
     .task-fields > .field-row > .property-picker {
-        justify-self: start;
+        min-inline-size: 0;
+    }
+
+    .task-fields > .field-row > .property-picker > .property-button {
+        inline-size: calc(100% + 0.5rem);
+        min-block-size: 2rem;
+        justify-content: flex-start;
+    }
+
+    :is(.task-fields > .field-row, .task-property, .assignee-property) > .property-picker > .property-button {
+        block-size: auto;
+        padding-block: 0.25rem;
+        text-align: start;
+    }
+
+    :is(.task-fields > .field-row, .task-property, .assignee-property) > .property-picker > .property-button > .property-words {
+        display: inline;
+        overflow: visible;
+        overflow-wrap: break-word;
+        white-space: normal;
     }
 
     .task-fields > .inline-add {
@@ -20990,6 +21037,11 @@
         min-block-size: 2rem;
     }
 
+    /* What the Activity shows goes under its name where both do not fit on one line. */
+    .task-pane-body .section-head:has(> .choice-chips) {
+        flex-wrap: wrap;
+    }
+
     .task-pane-body .section-head .btn-ghost {
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
         font-weight: 400;
@@ -21023,6 +21075,10 @@
             --property-row: 2.95rem;
         }
 
+        .task-projects {
+            --home-line: 2.95rem;
+        }
+
         .task-pane .task-status-line {
             min-block-size: 2.95rem;
         }
@@ -21031,7 +21087,8 @@
         .task-pane .verdict-form .form-buttons > .btn,
         .task-property .date-picker .input,
         .task-property .property-button,
-        .task-home-facts .property-button {
+        .task-home-facts .property-button,
+        .task-fields > .field-row > .property-picker > .property-button {
             min-block-size: 2.95rem;
         }
 
@@ -21053,12 +21110,6 @@
             content: "";
             position: absolute;
             inset: -0.75rem;
-        }
-
-        .task-pane .task-home-name {
-            display: inline-flex;
-            align-items: center;
-            min-block-size: 2.95rem;
         }
 
         .task-pane .task-followers > .dropdown > .btn {
