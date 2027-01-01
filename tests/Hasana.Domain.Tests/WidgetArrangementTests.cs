@@ -35,7 +35,7 @@ public sealed class WidgetArrangementTests
     }
 
     [Fact]
-    public void The_start_arrangement_leads_with_Today_and_My_numbers_at_full_width_and_pairs_Up_next_with_Waiting_on_others()
+    public void The_start_arrangement_leads_with_Today_and_My_numbers_at_full_width_and_pairs_the_upper_half_width_Widgets()
     {
         Assert.Equal(
             [
@@ -43,8 +43,10 @@ public sealed class WidgetArrangementTests
                 new WidgetPlace(WidgetKind.MyNumbers, true),
                 new WidgetPlace(WidgetKind.UpNext),
                 new WidgetPlace(WidgetKind.WaitingOnOthers),
+                new WidgetPlace(WidgetKind.UpcomingDeadlines),
+                new WidgetPlace(WidgetKind.Drafts),
             ],
-            WidgetArrangement.START.Places.Take(4));
+            WidgetArrangement.START.Places.Take(6));
         Assert.False(WidgetArrangement.START.Sized(WidgetKind.TodayStrip, false).Places[0].IsFullWidth);
     }
 

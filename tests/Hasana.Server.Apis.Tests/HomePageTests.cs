@@ -42,8 +42,8 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(
             [
                 new WidgetPlace(WidgetKind.TodayStrip, true), new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.WaitingOnOthers),
-                new WidgetPlace(WidgetKind.UpcomingDeadlines), new WidgetPlace(WidgetKind.Projects, true), new WidgetPlace(WidgetKind.TeamNumbers, true), new WidgetPlace(WidgetKind.ActivityGrid, true),
-                new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
+                new WidgetPlace(WidgetKind.UpcomingDeadlines), new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.Projects, true), new WidgetPlace(WidgetKind.TeamNumbers, true),
+                new WidgetPlace(WidgetKind.ActivityGrid, true), new WidgetPlace(WidgetKind.PrivateNotes),
             ],
             home.Places);
         Assert.Equal([WidgetKind.RecentActivity], home.MissingKinds());

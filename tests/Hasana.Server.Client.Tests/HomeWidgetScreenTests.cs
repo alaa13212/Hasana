@@ -65,8 +65,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "Today", "My numbers", "Up next", "Waiting on others", "Upcoming deadlines", "Projects", "Team numbers", "Finished work", "Private notes", "Drafts" }, "More actions for \u2068Today\u2069")]
-    [InlineData("ar", new[] { "اليوم", "أرقامي", "التالي", "بانتظار الآخرين", "المواعيد القادمة", "المشاريع", "أرقام الفريق", "العمل المنجز", "ملاحظات خاصة", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
+    [InlineData("en", new[] { "Today", "My numbers", "Up next", "Waiting on others", "Upcoming deadlines", "Drafts", "Projects", "Team numbers", "Finished work", "Private notes" }, "More actions for \u2068Today\u2069")]
+    [InlineData("ar", new[] { "اليوم", "أرقامي", "التالي", "بانتظار الآخرين", "المواعيد القادمة", "المسودات", "المشاريع", "أرقام الفريق", "العمل المنجز", "ملاحظات خاصة" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
     public void Home_starts_with_all_Widgets_but_Recent_activity_under_a_chip_for_each_and_the_wide_ones_at_full_width(string code, string[] names, string actions)
     {
         UseLanguage(code);
@@ -74,10 +74,10 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
         Assert.Equal(names, home.FindAll(".widget h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(names, home.FindAll("#widget-chips button").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal([TODAY, MY_NUMBERS, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK], Wide(home));
+        Assert.Equal([TODAY, MY_NUMBERS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Wide(home));
         Assert.Equal(actions, home.Find($"#{TODAY}-actions-button").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
@@ -235,7 +235,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         Reset(home);
 
-        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
         message.WaitForAssertion(() => Assert.Contains(words, message.Markup));
 
         message.Find("#undo-button").Click();
@@ -248,7 +248,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         message.Find("#undo-button").Click();
 
         Assert.Contains(refused, message.Find("#undo-message").TextContent);
-        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES, DRAFTS], Order(home));
+        Assert.Equal([TODAY, MY_NUMBERS, UP_NEXT, WAITING, DEADLINES, DRAFTS, PROJECTS, TEAM_NUMBERS, FINISHED_WORK, PRIVATE_NOTES], Order(home));
     }
 
     [Fact]

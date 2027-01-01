@@ -119,7 +119,7 @@ public sealed class HomeStartScreenTests : LocalisedContextBase
 
         IRenderedComponent<Home> home = RenderSignedIn<Home>(MEMBER);
 
-        Assert.Equal(["today", "my-numbers", "up-next", "waiting", "deadlines", "projects", "team-numbers", "private-notes", "drafts"], home.FindAll(".widget > .is-quiet").Select(widget => widget.Id));
+        Assert.Equal(["today", "my-numbers", "up-next", "waiting", "deadlines", "drafts", "projects", "team-numbers", "private-notes"], home.FindAll(".widget > .is-quiet").Select(widget => widget.Id));
         Assert.StartsWith(noNumbers, home.Find("#my-numbers-none").TextContent.Trim(), StringComparison.Ordinal);
         Assert.Equal(WidgetArrangement.START.Places.Select(place => WidgetGrid.IdOf(place.Kind)), home.FindAll(".widget").Select(widget => widget.Id));
     }
