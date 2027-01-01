@@ -9748,7 +9748,8 @@
         }
 
         /* Over a dialog the top bar lies under the button. */
-        .search-layer:modal .search-close > .btn {
+        .search-layer:modal .search-close {
+            border-radius: var(--radius-field);
             background: var(--color-base-100);
         }
     }
