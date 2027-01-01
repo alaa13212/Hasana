@@ -61,6 +61,9 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     /// <summary>What the page asks the server by besides its filter and sort order; null for nothing.</summary>
     protected virtual object? AskedBesides => null;
 
+    /// <summary>Whether the page orders its tasks by Custom fields too; an address that names one is read as naming no order where it does not.</summary>
+    protected virtual bool CanSortByField => false;
+
     /// <summary>Whether the address names the view the page shows, as it does for a shared one; a personal one has no link.</summary>
     private bool IsViewLinked => !Target.IsPersonal;
 
@@ -74,7 +77,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
 
     protected override void TakeUpAddress()
     {
-        if (SortAddress.Read(SortText) is { } ordering)
+        if (SortAddress.Read(SortText) is { } ordering && (CanSortByField || ordering.FieldId is null))
             Ordering = ordering;
         else if (IsAddressBehind || IsPlaceNew || (_appliedViewId is not null && NamedView != _appliedViewId))
             ApplyOwnSort();

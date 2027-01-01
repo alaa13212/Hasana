@@ -51,7 +51,7 @@
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
                     <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit && !section.IsBeingAdded"
                                     IsFolded="isFolded" OnFold="() => TurnAsync(section)" Rename="RenameSectionAsync"
-                                    OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                                    OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="step => NudgeSectionAsync(sectionId, step)">
                         <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                         <Tools>
                             @if (!isFolded && section.Tasks.Count > 0)
@@ -149,6 +149,8 @@
     public EventCallback<TaskOrdering> OnOrder { get; set; }
 
     protected override bool CanMovePastSection => true;
+
+    protected override bool IsPassedOver(SectionView section) => IsFoldedAway(section);
 
     protected override Task OnInitializedAsync()
     {

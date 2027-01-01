@@ -12,7 +12,7 @@
 }
 <TaskRowEditing @ref="Editing" Source="Source" Tasks="AllTasks" ChildContent="@(_ => { })"/>
 @{ FirstRows first = new(FIRST_CARDS); }
-<div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3" tabindex="-1">
+<div id="@BOARD_ID" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3" tabindex="-1">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {
         @Column(column, first)
@@ -40,6 +40,7 @@
 <RowHighlight @ref="Highlight" Place="Place" MakeAtOnce="ChangeSelectionAsync" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnReach="ReachAsync" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
+    private const string BOARD_ID = "board";
     private const string SECTIONS_KEY = "sections";
 
     /// <summary>How many cards the Board draws before any come near the window.</summary>
@@ -71,7 +72,7 @@
     {
         OpenUnmatched([section]);
         StateHasChanged();
-        await Elements.FocusAsync(Detail.CanEdit ? QuickAdd.InputIdOf(section.Id) : "board");
+        await Elements.FocusAsync(Detail.CanEdit ? QuickAdd.InputIdOf(section.Id) : BOARD_ID);
     }
 
     private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
@@ -104,7 +105,7 @@
                 long sectionId = column.SectionId!.Value;
                 <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit && !column.IsBeingAdded"
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync"
-                                OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                                OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="step => NudgeSectionAsync(sectionId, step)">
                     <Mark><SectionProgressMark Detail="Detail" SectionId="sectionId" IsFiltered="IsFiltered"/></Mark>
                     <Tools>@SelectMenu(column, RemovalOf(column))</Tools>
                 </SectionHeading>

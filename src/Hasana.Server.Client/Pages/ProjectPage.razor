@@ -164,7 +164,7 @@ else
                     </div>
                 </div>
                 <ShownLine @key="@($"shown-{ProjectId}")" Changes="_changes" IsFiltered="IsFiltered" Completion="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)"
-                           OrderText="@(IsList || IsBoard ? Localizer.SortedWords(KeptOrdering, detail.Fields) : null)" OnShowAll="() => PickCompletionFilterAsync(TaskFilter.All)">
+                           OrderText="@(IsList || IsBoard ? Localizer.SortedWords(ShownOrdering(detail), detail.Fields) : null)" OnShowAll="() => PickCompletionFilterAsync(TaskFilter.All)">
                     <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" ClearsQuick="true" Text="@Where" TextChanged="WriteFilter"/>
                 </ShownLine>
             }
@@ -208,7 +208,7 @@ else
             }
             else
             {
-                <ListView @ref="_arrangement" Ordering="KeptOrdering" OnOrder="OrderAsync" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" Grouping="_grouping" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
+                <ListView @ref="_arrangement" Ordering="ShownOrdering(detail)" OnOrder="OrderAsync" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" Grouping="_grouping" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -485,6 +485,8 @@ else
         _foldedHere.Clear();
     }
 
+    protected override bool CanSortByField => true;
+
     protected override bool IsReadAhead => NamedView is null;
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Project, ProjectId = ProjectId };
@@ -509,6 +511,10 @@ else
 
     /// <summary>What the page orders its tasks by, or the section order once the field it goes by is gone, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
     private TaskOrdering KeptOrdering => Ordering.FieldId is not { } fieldId || !_hasReadFields || Loaded is not { } detail || detail.Fields.Any(listed => listed.Id == fieldId) || Baseline.Ordering.IsBySameAs(Ordering) ? Ordering : TaskOrdering.NONE;
+
+    /// <summary>What the tasks of <paramref name="detail" /> are in order of: the section order where the project does not list the field, even while the view the page goes by still names it.</summary>
+    private TaskOrdering ShownOrdering(ProjectDetail detail) =>
+        KeptOrdering.FieldId is { } fieldId && detail.Fields.All(listed => listed.Id != fieldId) ? TaskOrdering.NONE : KeptOrdering;
 
     /// <summary>Whether the page still groups as it was asked to: the field it groups by, if any, is one the project lists, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
     private bool IsGroupingKept => _grouping.FieldId is not { } fieldId || !_hasReadFields || Loaded is not { } detail || GroupableOf(detail).Any(listed => listed.Id == fieldId) || Baseline.Grouping == _grouping;
@@ -753,7 +759,7 @@ else
         :
         @<DisplayMenu Picked="PickedOf(detail)" IsSet="@(PickedOf(detail).Count > 0 || _hasTagsHidden || (IsList && ColumnsOf(detail).Fields.Count > 0))">
             <Arrangement>
-                <SortChoices Ordering="KeptOrdering" Fields="detail.Fields" HasDirection="true" OnPick="PickOrderAsync"/>
+                <SortChoices Ordering="ShownOrdering(detail)" Fields="detail.Fields" HasDirection="true" OnPick="picked => PickOrderAsync(picked, ShownOrdering(detail))"/>
                 <GroupChoices Grouping="_grouping" Fields="GroupableOf(detail)" OnGroup="GroupAsync"/>
                 <FieldChoices Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="SetTagsHiddenAsync" OnField="TurnFieldAsync"/>
             </Arrangement>
@@ -766,8 +772,8 @@ else
     private List<string> PickedOf(ProjectDetail detail)
     {
         List<string> picked = [];
-        if (KeptOrdering != TaskOrdering.NONE)
-            picked.Add(Localizer["SortedBy", Localizer.NameOf(KeptOrdering, detail.Fields).Isolated()]);
+        if (ShownOrdering(detail) is var ordering && ordering != TaskOrdering.NONE)
+            picked.Add(Localizer["SortedBy", Localizer.NameOf(ordering, detail.Fields).Isolated()]);
 
         if (IsGroupingKept && Localizer.NameOf(_grouping, GroupableOf(detail)) is { Length: > 0 } grouped && _grouping != TaskGrouping.NONE)
             picked.Add(Localizer["GroupedBy", grouped.Isolated()]);
@@ -775,6 +781,6 @@ else
         return picked;
     }
 
-    /// <summary>Orders the tasks by <paramref name="picked" />, or the other way round when they are ordered by it already.</summary>
-    private Task PickOrderAsync(TaskOrdering picked) => OrderAsync(picked.By != TaskSort.Position && picked.IsBySameAs(KeptOrdering) ? KeptOrdering.Reversed : picked);
+    /// <summary>Orders the tasks by <paramref name="picked" />, or the other way round when <paramref name="shown" /> orders them by it already.</summary>
+    private Task PickOrderAsync(TaskOrdering picked, TaskOrdering shown) => OrderAsync(picked.By != TaskSort.Position && picked.IsBySameAs(shown) ? shown.Reversed : picked);
 }

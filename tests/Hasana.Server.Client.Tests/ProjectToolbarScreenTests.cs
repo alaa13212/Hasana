@@ -4,6 +4,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
+using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -187,6 +188,23 @@ public sealed class ProjectToolbarScreenTests : ProjectPageContextBase
     }
 
     [Fact]
+    public void A_default_that_sorts_by_a_field_the_project_no_longer_lists_shows_as_the_section_order()
+    {
+        UseLanguage("en");
+        Serve(Holding(TaskFilter.All, 2));
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
+            new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { Ordering = TaskOrdering.ByField(99) }), true));
+
+        IRenderedComponent<ProjectPage> page = Show();
+
+        page.WaitForAssertion(() => Assert.Contains("sort=99", Navigation.Uri));
+        Assert.Equal("Display", page.Find("#display-button").GetAttribute("aria-label"));
+        Assert.Equal("In section order", Text(page, "#shown-order"));
+        page.Find("#display-button").Click();
+        Assert.Equal("true", page.Find("#task-sort-Position").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
     public void Display_stays_open_reverses_the_picked_sort_and_holds_the_grouping_the_fields_and_the_completed_tasks()
     {
         UseLanguage("en");
@@ -235,16 +253,38 @@ public sealed class ProjectToolbarScreenTests : ProjectPageContextBase
     [Fact]
     public async Task A_section_whose_last_match_goes_stays_open_with_what_is_typed_in_it()
     {
+        IRenderedComponent<ProjectPage> page = await ShowWithLastMatchGoneAsync();
+        Assert.Equal([DESIGN], HeadedSections(page));
+    }
+
+    [Fact]
+    public async Task A_section_kept_open_folds_once_other_completed_tasks_are_asked_for()
+    {
+        IRenderedComponent<ProjectPage> page = await ShowWithLastMatchGoneAsync();
+        Assert.Equal([DESIGN], HeadedSections(page));
+
+        Serve(Holding(TaskFilter.Incomplete, 0));
+        page.Find("#display-button").Click();
+        page.Find("#task-filter-Incomplete").Change(true);
+
+        page.WaitForAssertion(() => Assert.Empty(HeadedSections(page)));
+    }
+
+    [Fact]
+    public void Arrow_keys_move_a_section_past_those_folded_away()
+    {
         UseLanguage("en");
-        Serve(Holding(TaskFilter.All, 2));
+        ProjectDetail held = Holding(TaskFilter.All, 2);
+        Serve(held with { Sections = [held.Sections[0], held.Sections[1], held.Sections[2], held.Sections[3] with { Tasks = [new TaskRow(21, "Task 21", WorkStatus.ToDo, 0)] }] });
         Filter(LATE);
         IRenderedComponent<ProjectPage> page = Show();
+        Assert.Equal([DESIGN, BUILD], HeadedSections(page));
 
-        Serve(Holding(TaskFilter.All, 0));
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        page.Find($"#section-handle-{DESIGN}").KeyDown("ArrowUp");
+        page.Find($"#section-handle-{DESIGN}").KeyDown("ArrowDown");
 
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll("[data-opens-task]")));
-        Assert.Equal([DESIGN], HeadedSections(page));
+        MoveSectionForm move = Assert.Single(Server.Sent<IProjectService, MoveSectionForm>(service => service.MoveSectionAsync(default!, default)));
+        Assert.Equal((DESIGN, 2), (move.SectionId, move.Places));
     }
 
     [Theory]
@@ -269,6 +309,21 @@ public sealed class ProjectToolbarScreenTests : ProjectPageContextBase
         await page.Find($"#board-open-{BUILD}").ClickAsync();
         Assert.Empty(page.FindAll($"#board-open-{BUILD}"));
         Assert.Equal(QuickAdd.InputIdOf(BUILD), Elements.Focused[^1]);
+    }
+
+    /// <summary>The List filtered to what Design alone matches, once its matches have gone.</summary>
+    private async Task<IRenderedComponent<ProjectPage>> ShowWithLastMatchGoneAsync()
+    {
+        UseLanguage("en");
+        Serve(Holding(TaskFilter.All, 2));
+        Filter(LATE);
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Serve(Holding(TaskFilter.All, 0));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("[data-opens-task]")));
+        return page;
     }
 
     private static string Text(IRenderedComponent<ProjectPage> page, string selector) => page.Find(selector).TextContent.Trim();

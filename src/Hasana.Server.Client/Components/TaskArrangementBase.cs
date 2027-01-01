@@ -49,6 +49,9 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     /// <summary>The filter <see cref="_keptOpen" /> was noted under.</summary>
     private string? _keptUnder;
 
+    /// <summary>The completion filter and the window <see cref="_keptOpen" /> was noted under.</summary>
+    private (TaskFilter Filter, int WindowDays, DateOnly? Since) _keptCompletion;
+
     /// <summary>What the project was last read as when that filter was set.</summary>
     private ProjectDetail? _readBefore;
 
@@ -199,7 +202,7 @@ public abstract class TaskArrangementBase : SectionArrangementBase
         await Elements.FocusAsync(QuickAdd.InputIdOf(first.Id));
     }
 
-    protected override void OnInitialized() => _keptUnder = FilterText;
+    protected override void OnInitialized() => (_keptUnder, _keptCompletion) = (FilterText, CompletionOf(Detail));
 
     protected override void OnParametersSet()
     {
@@ -396,9 +399,17 @@ public abstract class TaskArrangementBase : SectionArrangementBase
             _keptOpen.Clear();
         }
 
+        if (_keptCompletion != CompletionOf(Detail))
+        {
+            _keptCompletion = CompletionOf(Detail);
+            _keptOpen.Clear();
+        }
+
         if (IsFiltered && !ReferenceEquals(Changes.Read, _readBefore))
             _keptOpen.UnionWith(Detail.Sections.Where(section => section is { Id: not null, Tasks.Count: > 0 }).Select(section => section.Id!.Value));
     }
+
+    private static (TaskFilter Filter, int WindowDays, DateOnly? Since) CompletionOf(ProjectDetail detail) => (detail.Filter, detail.WindowDays, detail.Since);
 
     /// <summary>Keeps those of the tasks added last that the filter hides, if the project was read since and the filter is as it was.</summary>
     private void SettleUnread()
