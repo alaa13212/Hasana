@@ -10,7 +10,7 @@ public abstract class FilterEditingBase : ActingComponentBase
 
     /// <summary>What the control's element ids start with.</summary>
     [Parameter]
-    public string Id { get; set; } = "filter";
+    public string Id { get; set; } = FilterBuilder.ID;
 
     /// <summary>The filter as the page's address writes it; null for none.</summary>
     [Parameter]

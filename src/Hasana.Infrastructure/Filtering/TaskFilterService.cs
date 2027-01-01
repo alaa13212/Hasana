@@ -44,7 +44,8 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         List<FilterChoice> forms = await db.Forms.Where(Form.IsNamedTo(scope)).OrderBy(form => form.Name).ThenBy(form => form.Id)
             .Select(FilterChoice.FromItem<Form>())
             .ToListAsync(cancellationToken);
-        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields), forms);
+        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields), forms,
+            projectId is { } inside ? await PeopleOfAsync(inside, cancellationToken) : null);
     }
 
     public async Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)
@@ -55,6 +56,15 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
 
         await stale.MarkAsync(filter, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), projectId) { IsTaskAnywhere = true }, cancellationToken);
         return filter;
+    }
+
+    /// <summary>The ids of the members of the project with <paramref name="projectId" /> and of whoever a task in it, or a subtask of one, is assigned to.</summary>
+    private async Task<IReadOnlyList<long>> PeopleOfAsync(long projectId, CancellationToken cancellationToken)
+    {
+        IQueryable<long> inProject = db.TaskIdsReadThrough(projectId);
+        return await db.ProjectMembers.Where(member => member.ProjectId == projectId).Select(member => member.PersonId)
+            .Union(db.Tasks.Where(task => task.AssigneeId != null && inProject.Contains(task.Id)).Select(task => task.AssigneeId!.Value))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>The fields of one name, case ignored, and kind as one, with the option names of all of them.</summary>

@@ -1,0 +1,182 @@
+@inherits KeyHandlingBase
+@using System.Globalization
+@using Hasana.Domain.Localisation
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<ul @ref="KeyTarget" id="@($"{Id}-options")" role="@(Options.Count > 0 && Options.All(option => option.Mark == FilterOptionMark.Radio) ? "radiogroup" : "group")" aria-label="@Label" class="filter-options">
+    @{ string? above = null; }
+    @foreach ((int place, FilterMenuOption option) in Options.Take(_drawn).Index())
+    {
+        int at = place;
+        @if (option.Group != above && option.Group is { } group)
+        {
+            <li @key="@($"{group}-{option.Key}")" role="presentation" class="picker-group filter-group-name">
+                @if (option.GroupIcon is { } groupIcon)
+                {
+                    <Icon Name="groupIcon" Class="size-3.5 shrink-0"/>
+                }
+                <UserText Text="@group"/>
+            </li>
+        }
+        bool isApart = above is not null && option.Group is null;
+        above = option.Group;
+        <li @key="option.Key" role="presentation" class="@($"filter-option-line {(isApart ? "is-apart" : null)}".TrimEnd())">
+            <button id="@IdOf(option)" type="button" role="@RoleOf(option.Mark)" aria-checked="@(option.Mark == FilterOptionMark.None ? null : option.IsOn ? "true" : "false")" aria-current="@(option is { IsField: true, IsOn: true } ? "true" : null)"
+                    aria-label="@option.Label" tabindex="@(option.Key == StopKey ? 0 : -1)" class="@($"picker-option filter-option {(option is { IsField: true, IsOn: true } ? "is-open" : null)}".TrimEnd())"
+                    @onclick="() => OnPick.InvokeAsync(option)" @onfocus="() => _stopKey = option.Key" @onkeydown="args => PressAsync(args, at)">
+                @if (option.Mark != FilterOptionMark.None)
+                {
+                    <span class="@($"picker-box {(option.Mark == FilterOptionMark.Radio ? "is-round" : null)} {(option.IsOn ? "is-picked" : null)}")" aria-hidden="true">
+                        @if (option is { IsOn: true, Mark: FilterOptionMark.Check })
+                        {
+                            <Icon Name="IconName.Check" Class="size-3"/>
+                        }
+                    </span>
+                }
+                @if (option.Icon is { } icon)
+                {
+                    <Icon Name="icon" Class="size-4 shrink-0 opacity-60"/>
+                }
+                <UserText Text="@option.Text" Class="filter-option-words"/>
+                @if (option.Asked is { } asked)
+                {
+                    <span class="filter-option-asked">@asked</span>
+                }
+                else if (option.IsField)
+                {
+                    <span class="picker-option-end opacity-50"><Icon Name="IconName.ChevronRight" Class="size-4 shrink-0 rtl:-scale-x-100"/></span>
+                }
+            </button>
+            @Beside?.Invoke(option)
+        </li>
+    }
+</ul>
+@if (Options.Count > _drawn)
+{
+    <ActionButton Id="@($"{Id}-more")" Class="btn-ghost btn-sm filter-more" Text="@Localizer["PickerMore".PluralKey(Options.Count - _drawn), (Options.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]" OnClick="DrawMore"/>
+}
+
+@code {
+    /// <summary>How many lines the list draws at first, and how many it adds each time.</summary>
+    private const int DRAWN_STEP = 60;
+
+    private int _drawn = DRAWN_STEP;
+
+    /// <summary>The key of the line that had the focus last; null for none.</summary>
+    private string? _stopKey;
+
+    /// <summary>The element id of the line to focus once it is drawn; null for none.</summary>
+    private string? _toFocus;
+
+    /// <summary>What the element ids of the list and its lines start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the lines are, for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The lines, those of one group together.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FilterMenuOption> Options { get; set; } = [];
+
+    /// <summary>What stands beside a line's button; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<FilterMenuOption>? Beside { get; set; }
+
+    /// <summary>Whether the key that reads on, and not the one that reads back, crosses to the other side.</summary>
+    [Parameter]
+    public bool IsCrossedOnward { get; set; }
+
+    /// <summary>Runs with the line the person presses.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<FilterMenuOption> OnPick { get; set; }
+
+    /// <summary>Runs with the line the keys moved to.</summary>
+    [Parameter]
+    public EventCallback<FilterMenuOption> OnMove { get; set; }
+
+    /// <summary>Runs when the keys cross to the other side of the menu.</summary>
+    [Parameter]
+    public EventCallback OnCross { get; set; }
+
+    /// <summary>Runs when the keys go up from the first line.</summary>
+    [Parameter]
+    public EventCallback OnLeaveTop { get; set; }
+
+    protected override IReadOnlyList<string> HandledKeys => [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP];
+
+    /// <summary>The key of the line Tab stops at: the open field, the one that had the focus last, the picked radio button, or the first.</summary>
+    private string? StopKey =>
+        (Options.FirstOrDefault(option => option is { IsField: true, IsOn: true }) ?? Options.FirstOrDefault(option => option.Key == _stopKey) ?? Options.FirstOrDefault(option => option.IsOn && option.Mark != FilterOptionMark.Check) ?? Options.FirstOrDefault())?.Key;
+
+    private string CrossKey => IsCrossedOnward == (Language.Current.Direction == TextDirection.Ltr) ? KeyNames.ARROW_RIGHT : KeyNames.ARROW_LEFT;
+
+    /// <summary>Moves focus to the line Tab stops at.</summary>
+    public Task FocusAsync()
+    {
+        int place = Options.Index().FirstOrDefault(item => item.Item.Key == StopKey).Index;
+        Reach(place);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    protected override void OnInitialized() => _drawn = Math.Max(DRAWN_STEP, Options.Index().LastOrDefault(item => item.Item.IsOn).Index + 1);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_toFocus is not { } elementId)
+            return;
+
+        _toFocus = null;
+        await Elements.FocusAsync(elementId);
+    }
+
+    private static string? RoleOf(FilterOptionMark mark) => mark switch
+    {
+        FilterOptionMark.Check => "checkbox",
+        FilterOptionMark.Radio => "radio",
+        _ => null,
+    };
+
+    private string IdOf(FilterMenuOption option) => $"{Id}-{option.Key.Replace(' ', '-')}";
+
+    private void DrawMore() => _drawn += DRAWN_STEP;
+
+    private Task PressAsync(KeyboardEventArgs args, int place)
+    {
+        if (args.Key == CrossKey)
+            return OnCross.InvokeAsync();
+
+        return args.Key switch
+        {
+            KeyNames.ARROW_UP when place == 0 => OnLeaveTop.InvokeAsync(),
+            KeyNames.ARROW_UP => MoveAsync(place - 1),
+            KeyNames.ARROW_DOWN when place < Options.Count - 1 => MoveAsync(place + 1),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    private Task MoveAsync(int place)
+    {
+        Reach(place);
+        return OnMove.InvokeAsync(Options[place]);
+    }
+
+    /// <summary>Draws the lines through the one at <paramref name="place" /> and has it take the focus.</summary>
+    private void Reach(int place)
+    {
+        if (place >= Options.Count)
+            return;
+
+        while (place >= _drawn)
+            DrawMore();
+
+        _stopKey = Options[place].Key;
+        _toFocus = IdOf(Options[place]);
+    }
+}

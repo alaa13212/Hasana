@@ -56,7 +56,7 @@
         ("ShortcutsToPages", [Shortcut.GoHome, Shortcut.GoToMyTasks, Shortcut.GoToInbox, Shortcut.GoToProjects, Shortcut.GoToTeams]),
         ("ShortcutsInLists",
         [
-            Shortcut.NextRow, Shortcut.PreviousRow, Shortcut.ColumnToTheLeft, Shortcut.ColumnToTheRight, Shortcut.OpenRow, Shortcut.MoveRowUp, Shortcut.MoveRowDown,
+            Shortcut.NextRow, Shortcut.PreviousRow, Shortcut.ColumnToTheLeft, Shortcut.ColumnToTheRight, Shortcut.OpenRow, Shortcut.MoveRowUp, Shortcut.MoveRowDown, Shortcut.OpenFilter,
         ]),
         ("ShortcutsOnTask", [.. TaskAction.ALL.Select(action => action.Shortcut).OfType<Shortcut>()]),
         ("ShortcutsInInbox", [Shortcut.ArchiveItem, Shortcut.SnoozeItem, Shortcut.RestoreItem]),

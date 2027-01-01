@@ -766,6 +766,6 @@ else
                     <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDoneAsync"/>
                 }
             </ShowTasksMenu>
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" Count="@(IsTimeline || IsCalendar ? null : detail.Sections.Sum(section => section.Tasks.Count))"/>
         </text>;
 }

@@ -89,6 +89,7 @@
             Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
+            Shortcut.OpenFilter => Elements.PressAsync(MoreActionsMenu.ButtonIdOf(FilterBuilder.ID)),
             _ when Connection.IsOffline && !WORKS_OFFLINE.Contains(shortcut) => SayOffline(),
             Shortcut.CreateTask => Page.BeginTaskAsync(),
             _ when (press.IsInPaneField || Shortcuts.Rows?.Selected is null) && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),

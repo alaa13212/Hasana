@@ -6,6 +6,9 @@ public enum FilterFieldGroup
     /// <summary>The fields asked for most.</summary>
     Common,
 
+    /// <summary>The Custom fields.</summary>
+    Custom,
+
     People,
 
     Dates,
@@ -14,7 +17,4 @@ public enum FilterFieldGroup
 
     /// <summary>What a task says and is tied to.</summary>
     Details,
-
-    /// <summary>The Custom fields.</summary>
-    Custom,
 }

@@ -16,7 +16,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>How the two editors of a condition offer nobody, none and spans of days, and how a condition with them reads.</summary>
 public sealed class NoneAndSpanFilterScreenTests : LocalisedContextBase
 {
-    private static readonly FilterChoices CHOICES = new([new PersonSummary(7, "Sara Nasser", "sara@alnoor.example")], [], [], [], [], [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["None", "Hawk"])], []);
+    private static readonly FilterChoices CHOICES = new([new PersonSummary(7, "Sara Nasser", "sara@alnoor.example")], [], [], [], [], [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["None", "Hawk"])], [], null);
 
     private readonly WorkingCalendar _calendar = new(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
 
@@ -29,12 +29,12 @@ public sealed class NoneAndSpanFilterScreenTests : LocalisedContextBase
         FilterCondition condition = new() { Field = FilterField.Assignee, Operator = FilterOperator.Is };
         IRenderedComponent<FilterConditionStep> step = Step(condition);
 
-        Assert.Equal([me, nobody, sara], step.FindAll("#one-values-options [role=option]").Select(option => option.TextContent.Trim()));
+        Assert.Equal([me, nobody, sara], step.FindAll("#one-values-options [role=checkbox]").Select(option => option.TextContent.Trim()));
         step.Find("#one-values--none").Click();
         step.Find("#one-values-7").Click();
 
         Assert.Equal((true, "7"), (condition.HasNone, Assert.Single(condition.Values)));
-        Assert.Equal(2, step.FindAll("#one-values-options [aria-selected=true]").Count);
+        Assert.Equal(2, step.FindAll("#one-values-options [aria-checked=true]").Count);
         Assert.EndsWith(words[words.IndexOf(':')..], Words(condition), StringComparison.Ordinal);
         step.Find("#one-values--none").Click();
         Assert.False(condition.HasNone);
@@ -52,7 +52,7 @@ public sealed class NoneAndSpanFilterScreenTests : LocalisedContextBase
         IRenderedComponent<FilterConditionRow> row = Row(condition);
         row.Find("#two-values-button").Click();
 
-        Assert.Equal([none, "None", "Hawk"], step.FindAll("#one-values-options [role=option]").Select(option => option.TextContent.Trim()));
+        Assert.Equal([none, "None", "Hawk"], step.FindAll("#one-values-options [role=checkbox]").Select(option => option.TextContent.Trim()));
         Assert.Equal([none, "None", "Hawk"], row.FindAll("#two-values-options [role=option]").Select(option => option.TextContent.Trim()));
         row.Find("#two-values-None").Click();
         Assert.Equal((false, "None"), (condition.HasNone, Assert.Single(condition.Values)));
@@ -83,30 +83,30 @@ public sealed class NoneAndSpanFilterScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Next 30 days", "Last 30 days")]
     [InlineData("ar", "الـ30 يومًا القادمة", "الـ30 يومًا الماضية")]
-    public void A_number_typed_offers_the_next_and_last_so_many_days(string code, string next, string last)
+    public void The_next_and_last_so_many_days_take_the_number_written_beside_them(string code, string next, string last)
     {
         UseLanguage(code);
         FilterCondition condition = Due(new FilterDate());
         IRenderedComponent<FilterConditionStep> step = Step(condition);
 
-        step.Find("#one-day-search").Input("30");
-
-        Assert.Equal([next, last], step.FindAll("#one-day-options [role=option]").Take(2).Select(option => option.TextContent.Trim()));
-        step.Find($"#one-day-{RelativeDay.LastDays}-30").Click();
+        step.Find($"#one-values-{RelativeDay.NextDays}-count").Change("30");
+        Assert.EndsWith(next, Words(condition), StringComparison.Ordinal);
+        step.Find($"#one-values-{RelativeDay.LastDays}-count").Change("30");
         Assert.Equal((RelativeDay.LastDays, 30), (condition.Date!.Kind, condition.Date.Count));
         Assert.EndsWith(last, Words(condition), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Spans_of_fourteen_days_are_offered_before_anything_is_typed_and_a_number_typed_lists_each_once()
+    public void Picking_the_next_so_many_days_asks_for_the_fourteen_written_there()
     {
         UseLanguage("en");
-        IRenderedComponent<FilterConditionStep> step = Step(Due(new FilterDate()));
+        FilterCondition condition = Due(new FilterDate());
+        IRenderedComponent<FilterConditionStep> step = Step(condition);
 
-        Assert.Single(step.FindAll($"#one-day-{RelativeDay.NextDays}-14"));
-        Assert.Single(step.FindAll($"#one-day-{RelativeDay.LastDays}-14"));
-        step.Find("#one-day-search").Input("14");
-        Assert.Single(step.FindAll($"#one-day-{RelativeDay.NextDays}-14"));
+        Assert.Equal("14", step.Find($"#one-values-{RelativeDay.NextDays}-count").GetAttribute("value"));
+        step.Find($"#one-values-{RelativeDay.NextDays}").Click();
+
+        Assert.Equal((RelativeDay.NextDays, 14), (condition.Date!.Kind, condition.Date.Count));
     }
 
     [Theory]
@@ -118,19 +118,19 @@ public sealed class NoneAndSpanFilterScreenTests : LocalisedContextBase
         FilterCondition condition = Due(new FilterDate());
         IRenderedComponent<FilterConditionStep> step = Step(condition);
 
-        PickDay(step, ("#one-day-span-from", "2026-12-09"));
+        PickDay(step, ("#one-values-span-from", "2026-12-09"));
         Assert.Equal((RelativeDay.Between, new DateOnly(2026, 12, 9), null), (condition.Date!.Kind, condition.Date.From, condition.Date.To));
-        PickDay(step, ("#one-day-span-to", "2026-12-20"));
+        PickDay(step, ("#one-values-span-to", "2026-12-20"));
         Assert.Equal(new DateOnly(2026, 12, 20), condition.Date!.To);
         Assert.EndsWith(closed, Words(condition), StringComparison.Ordinal);
 
-        PickDay(step, ("#one-day-span-to", "2026-12-02"));
-        Assert.Equal(refusal, step.Find("#one-day-span-refusal").TextContent);
+        PickDay(step, ("#one-values-span-to", "2026-12-02"));
+        Assert.Equal(refusal, step.Find("#one-values-span-refusal").TextContent);
         Assert.True(condition.IsUnanswered);
-        Assert.NotEmpty(step.FindAll("#one-day-span-from-clear, #one-day-span-to-clear"));
+        Assert.NotEmpty(step.FindAll("#one-values-span-from-clear, #one-values-span-to-clear"));
 
-        step.Find("#one-day-span-to-clear").Click();
-        Assert.Empty(step.FindAll("#one-day-span-refusal"));
+        step.Find("#one-values-span-to-clear").Click();
+        Assert.Empty(step.FindAll("#one-values-span-refusal"));
         Assert.Equal((new DateOnly(2026, 12, 9), null), (condition.Date!.From, condition.Date.To));
         Assert.Contains(open.Split(' ')[0], Words(condition), StringComparison.Ordinal);
         AssertFitsAPhone(step);

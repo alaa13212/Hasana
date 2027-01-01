@@ -5,6 +5,7 @@ const SELECTION = "[data-selected]";
 const HIGHLIGHTED = "data-highlighted";
 const OPEN_TASK = "#task-pane";
 const INBOX_ITEMS = "[data-shortcut-rows][data-inbox]";
+const FILTER = "#filter-button";
 
 /** The name of a row, which opens it, and what does so in a row without one. */
 export const ROW_NAME = ".row-link, .task-name, .card-link";
@@ -13,7 +14,7 @@ const ROW_OPENER = "a[href], button";
 const ANYWHERE = "body";
 
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}], ${SELECTION}`, `${OPEN_TASK}, ${SELECTION}`, INBOX_ITEMS];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}], ${SELECTION}`, `${OPEN_TASK}, ${SELECTION}`, INBOX_ITEMS, FILTER];
 
 /** Where in REACHES a key held down goes on: rows it moves through. */
 const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
@@ -131,9 +132,10 @@ export function listen(keys, receiver) {
         const stroke = strokeOf(event, hasCommand, isLatin);
         const before = first && event.timeStamp - first.at < SEQUENCE_MS ? first.key : null;
         first = null;
-        const found = stroke && keys.find(key => key.after === before && isStroke(key, stroke));
-        if (found) {
-            if (!mayAct(found, event))
+        const pressed = stroke ? keys.filter(key => key.after === before && isStroke(key, stroke)) : [];
+        if (pressed.length > 0) {
+            const found = pressed.find(key => mayAct(key, event));
+            if (!found)
                 return;
 
             event.preventDefault();

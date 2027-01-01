@@ -1,0 +1,57 @@
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@inject IBrowserKeyboard Keyboard
+
+<label class="picker-search">
+    <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
+    <input @ref="_box" id="@Id" type="search" dir="auto" autocomplete="off" aria-label="@Label" placeholder="@Label" value="@Words" @oninput="args => WordsChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="PressAsync"/>
+</label>
+
+@code {
+    private ElementReference _box;
+    private IAsyncDisposable? _keys;
+
+    /// <summary>The box's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the box finds, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What is typed.</summary>
+    [Parameter, EditorRequired]
+    public string Words { get; set; } = string.Empty;
+
+    /// <summary>Runs with each letter typed.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<string> WordsChanged { get; set; }
+
+    /// <summary>Runs when the person presses Enter.</summary>
+    [Parameter]
+    public EventCallback OnEnter { get; set; }
+
+    /// <summary>Runs when the person goes down to the list under the box.</summary>
+    [Parameter]
+    public EventCallback OnDown { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_keys is not null)
+            await _keys.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _keys = await Keyboard.PreventDefaultsAsync(_box, [KeyNames.ARROW_DOWN, KeyNames.ENTER]);
+    }
+
+    private Task PressAsync(KeyboardEventArgs args) => args switch
+    {
+        { IsComposing: true } => Task.CompletedTask,
+        { Key: KeyNames.ENTER } => OnEnter.InvokeAsync(),
+        { Key: KeyNames.ARROW_DOWN } => OnDown.InvokeAsync(),
+        _ => Task.CompletedTask,
+    };
+}

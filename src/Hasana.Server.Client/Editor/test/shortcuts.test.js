@@ -8,6 +8,7 @@ const OPEN_TASK = `#task-pane, ${SELECTED}`;
 const DIALOG = "dialog[open], [role=dialog]";
 const COMPLETE = { shortcut: "complete", key: "Enter", isWithControl: true, isWithShift: false, after: null, reach: 6 };
 const FOLLOW = { shortcut: "follow", key: "f", isWithControl: false, isWithShift: false, isPlainCharacter: true, after: null, reach: 6 };
+const FILTER = { ...FOLLOW, shortcut: "filter", reach: 9 };
 const SECTION = { shortcut: "section", key: "n", isWithControl: false, isWithShift: false, isPlainCharacter: true, after: null, reach: 7 };
 const ARCHIVE = { shortcut: "archive", key: "e", isWithControl: false, isWithShift: false, isPlainCharacter: true, after: null, reach: 8 };
 
@@ -27,7 +28,7 @@ function press(shown, key, target = elementIn([]), onRun = () => {}) {
     globalThis.window = new EventTarget();
     globalThis.document = { querySelector: selector => shown.includes(selector) ? {} : null, querySelectorAll: () => [] };
     Object.defineProperty(globalThis, "navigator", { value: { platform: "Win32" }, configurable: true });
-    listen([COMPLETE, FOLLOW, SECTION, ARCHIVE], {
+    listen([COMPLETE, FOLLOW, FILTER, SECTION, ARCHIVE], {
         invokeMethodAsync: async (_, shortcut, isInPaneField) => {
             run.push(shortcut);
             onRun(shortcut, isInPaneField);
@@ -49,6 +50,12 @@ test("a letter acts on an open task or highlighted row, and N only on an open ta
 test("the keys of a task are heard while tasks are selected, N included, with no row highlighted and no task open", () => {
     for (const [key, shortcut] of [[{ key: "f" }, "follow"], [{ key: "n" }, "section"], [{ key: "Enter", ctrlKey: true }, "complete"]])
         assert.deepEqual(press([TASK, OPEN_TASK, SELECTED], key), [shortcut]);
+});
+
+test("F follows the task in reach, and opens the Filter menu where there is none", () => {
+    assert.deepEqual(press(["#filter-button"], { key: "f" }), ["filter"]);
+    assert.deepEqual(press([TASK, "#filter-button"], { key: "f" }), ["follow"]);
+    assert.deepEqual(press(["#filter-button", DIALOG], { key: "f" }), []);
 });
 
 test("the letters of the Inbox act only where its items are listed", () => {

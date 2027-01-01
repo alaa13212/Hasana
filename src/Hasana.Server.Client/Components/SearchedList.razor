@@ -15,16 +15,10 @@
                aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@_search" @oninput="SearchAsync"/>
     </label>
     <ul id="@OptionsId" role="listbox" aria-label="@Label" aria-multiselectable="@(IsMultiple ? "true" : null)" class="picker-list">
-        @{ string? above = null; }
         @foreach ((int place, TItem item) in Matches.Take(_drawn).Index())
         {
             int at = place;
             bool isPicked = IsPicked?.Invoke(item) == true;
-            @if (Words.Length == 0 && GroupText?.Invoke(item) is { } group && group != above)
-            {
-                above = group;
-                <li @key="@($"{group}-{ItemKey(item)}")" role="presentation" class="picker-group">@group</li>
-            }
             <li @key="ItemKey(item)" role="presentation">
                 <button id="@OptionId(item)" type="button" role="option" tabindex="-1" aria-selected="@(isPicked ? "true" : "false")"
                         class="@($"picker-option {(place == _highlighted ? "is-highlighted" : null)} {(isPicked ? "is-current" : null)}")" @onclick="() => PickAsync(at)">
@@ -67,16 +61,7 @@
     }
     else if (Matches.Count == 0)
     {
-        <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">
-            @if (Words.Length == 0)
-            {
-                @Localizer["NothingToPick"]
-            }
-            else
-            {
-                @Localizer.WithUserText("NoSearchResults", Words)
-            }
-        </p>
+        <NothingFound Id="@($"{Id}-none")" Words="@Words"/>
     }
 </div>
 
@@ -112,7 +97,7 @@
     [Parameter]
     public string? Placeholder { get; set; }
 
-    /// <summary>The options, those of one group together.</summary>
+    /// <summary>The options.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TItem> Items { get; set; } = [];
 
@@ -123,9 +108,9 @@
     [Parameter, EditorRequired]
     public Func<TItem, string> ItemText { get; set; } = null!;
 
-    /// <summary>The words above the options an option stands with, until something is searched for; null for options in one group.</summary>
+    /// <summary>Whether the search box takes the focus when the list shows.</summary>
     [Parameter]
-    public Func<TItem, string?>? GroupText { get; set; }
+    public bool TakesFocus { get; set; } = true;
 
     /// <summary>What leads an option's words, such as an icon; none when null.</summary>
     [Parameter]
@@ -194,7 +179,9 @@
     {
         if (firstRender)
         {
-            await Elements.WriteUnlessPhoneAsync(BoxId);
+            if (TakesFocus)
+                await Elements.WriteUnlessPhoneAsync(BoxId);
+
             _keys = await Keyboard.PreventDefaultsAsync(_box, [KeyNames.ARROW_DOWN, KeyNames.ARROW_UP, KeyNames.ENTER]);
         }
 

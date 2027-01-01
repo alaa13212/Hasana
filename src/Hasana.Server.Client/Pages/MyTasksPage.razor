@@ -485,7 +485,7 @@
             <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
         }
 
-        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(IsCalendar || _mine is null ? null : AllRows().Count())"/>
     };
 
     private RenderFragment Narrowed => @<FilterBar QuickFilters="QuickFilter.OfMyTasks" Text="@Where" TextChanged="WriteFilter"/>;

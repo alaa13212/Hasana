@@ -22,7 +22,7 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         [],
         [],
         [],
-        []);
+        [], null);
 
     private readonly FakeTimeProvider _clock = new();
 
@@ -58,7 +58,7 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Equal(FilterOf.Projects, Address.Where!.Of));
         Assert.Equal(projects, page.Find($"#filter-of-{FilterOf.Projects}").GetAttribute("aria-label"));
         Assert.Equal(kind, page.Find($"#filter-field-{FilterField.ProjectKind}").TextContent.Trim());
-        Assert.Equal(FilterFields.FieldsOf(FilterOf.Projects).Count, page.FindAll("#filter-field-options [role=option]").Count);
+        Assert.Equal(FilterFields.FieldsOf(FilterOf.Projects).Count, page.FindAll("#filter-field-options button").Count);
         Assert.Equal(projects, page.Find("#filter-chip-of .filter-chip-open").TextContent.Trim());
         page.WaitForAssertion(() => Assert.Equal(empty, page.Find("#search-empty").TextContent.Trim()));
         AssertFitsAPhone(page);

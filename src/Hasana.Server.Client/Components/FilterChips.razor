@@ -41,7 +41,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             ConditionWords words = Localizer.WordsOf(condition, new ConditionNaming(NameOf, Calendar));
             string id = $"{Id}-chip-{place}";
             <span @key="place" class="@($"filter-chip {(condition.IsUnavailable ? "is-unavailable" : null)}".TrimEnd())">
-                <MoreActionsMenu Id="@id" ButtonText="@Localizer.PlainOf(words)" ButtonClass="filter-chip-open" MenuClass="filter-menu is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
+                <MoreActionsMenu Id="@id" ButtonText="@Localizer.PlainOf(words)" ButtonClass="filter-chip-open" DialogName="@Localizer.PlainOf(words)" MenuClass="filter-menu is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
                     <ButtonContent>
                         @if (condition.IsUnavailable)
                         {
@@ -52,7 +52,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
                     <ChildContent>
                         @if (Setup is { } setup)
                         {
-                            <FilterConditionStep Id="@id" Condition="condition" Setup="setup" OnChanged="() => WriteAsync(filter)"/>
+                            <FilterConditionStep Id="@id" Condition="condition" Setup="setup" TakesFocus="true" OnChanged="() => WriteAsync(filter)" OnClear="() => ClearChipAsync(place)"/>
                         }
                         else
                         {
@@ -70,7 +70,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             string id = $"{Id}-chip-group-{index}";
             string words = Localizer["SearchChipGroup", inner.AllConditions().Count()];
             <span @key="place" class="filter-chip">
-                <MoreActionsMenu Id="@id" ButtonText="@words" ButtonClass="filter-chip-open" MenuClass="filter-menu is-wide is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
+                <MoreActionsMenu Id="@id" ButtonText="@words" ButtonClass="filter-chip-open" DialogName="@words" MenuClass="filter-menu is-wide is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
                     <ButtonContent>@words</ButtonContent>
                     <ChildContent>
                         @if (Setup is { } setup)
@@ -171,6 +171,13 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
         return Filter is { } filter && place >= 0 && place < filter.Conditions.Count && filter.Conditions[place].IsUnanswered
             ? WriteAsync(EmptyAsNone(filter.Without(place)))
             : Task.CompletedTask;
+    }
+
+    /// <summary>Takes the condition at <paramref name="place" /> out and closes its chip's menu.</summary>
+    private Task ClearChipAsync(int place)
+    {
+        _open = NONE_OPEN;
+        return LeaveOutAsync(EmptyAsNone(Filter!.Without(place)));
     }
 
     private Task SwitchMatchAsync()
