@@ -42,8 +42,10 @@
                 <ChoiceChips TValue="FilterOf" Id="@($"{Id}-of")" Class="is-segmented filter-kinds" Label="@Localizer["FilterOfLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="of => of == Of" ValueChanged="SwitchAsync"/>
             }
             <FilterMenu @ref="_menu" Id="@Id" Fields="FieldLines(setup)" Find="words => Found(words).Select(finding => finding.Option).ToList()" OnType="() => _openTyping = _field" OnOpen="OpenLine" OnFound="TakeAsync" OnCross="Cross">
-                <FilterConditionStep @ref="_step" @key="_field!.Key" Id="@($"{Id}-new")" Condition="condition" Setup="setup" IsOn="IsPlaced(condition)" Listed="_listed" OnChanged="PlaceAsync" OnBack="() => _menu!.GoBackAsync()"
-                                     OnClear="ClearFieldAsync"/>
+                <CascadingValue Value="CountedNow">
+                    <FilterConditionStep @ref="_step" @key="_field!.Key" Id="@($"{Id}-new")" Condition="condition" Setup="setup" IsOn="IsPlaced(condition)" Listed="_listed" OnChanged="PlaceAsync" OnBack="() => _menu!.GoBackAsync()"
+                                         OnClear="ClearFieldAsync"/>
+                </CascadingValue>
             </FilterMenu>
         }
         <div class="filter-menu-foot">
@@ -100,6 +102,13 @@
     /// <summary>How many tasks or projects the page shows with the filter; null where it does not know.</summary>
     [Parameter]
     public int? Count { get; set; }
+
+    /// <summary>The page whose tasks of each value the menu counts; null to count none.</summary>
+    [Parameter]
+    public CountedPage? Counted { get; set; }
+
+    /// <summary><see cref="Counted" /> under the filter as the menu has it, which the page reads next.</summary>
+    private CountedPage? CountedNow => Counted is { } page ? page with { IsRead = page.IsRead && page.Filter == Written, Filter = Written } : null;
 
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }

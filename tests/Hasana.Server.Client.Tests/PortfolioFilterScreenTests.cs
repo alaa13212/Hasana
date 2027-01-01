@@ -145,6 +145,7 @@ public sealed class PortfolioFilterScreenTests : LocalisedContextBase
         Open(page, FilterField.ProjectStatus);
         Assert.Equal(fields, page.FindAll("#filter-field-options button").Select(field => field.TextContent.Trim()));
         Assert.Equal(("1", "1", "0"), (CountBeside(page, "AtRisk"), CountBeside(page, "Complete"), CountBeside(page, "OnHold")));
+        Assert.Equal(code == "ar" ? "0 مشروع" : "0 projects", page.Find("#filter-new-values-OnHold .sr-only").TextContent);
         Pick(page, (FilterField.ProjectTeam, [$"{ART}"]));
         Assert.Equal(("3", "1"), (CountBeside(page, $"{ART}"), CountBeside(page, $"{GAMES}")));
         Open(page, FilterField.ProjectStatus);

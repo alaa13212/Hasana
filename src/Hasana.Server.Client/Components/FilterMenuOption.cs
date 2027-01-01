@@ -20,9 +20,6 @@ public sealed record FilterMenuOption(string Key, string Text)
     /// <summary>What is asked of the field, at the end of its line; null for nothing.</summary>
     public string? Asked { get; init; }
 
-    /// <summary>How many the page would show with the value, at the end of its line; null where that is not known.</summary>
-    public int? Count { get; init; }
-
     /// <summary>The words above the lines this one stands with; null for none.</summary>
     public string? Group { get; init; }
 
@@ -31,4 +28,13 @@ public sealed record FilterMenuOption(string Key, string Text)
 
     /// <summary>What a screen reader calls the line; null for <see cref="Text" />.</summary>
     public string? Label { get; init; }
+
+    /// <summary>Whether the line keeps room at its end for <see cref="Count" />.</summary>
+    public bool HasCountRoom { get; init; }
+
+    /// <summary>How many tasks or projects the page would show with the value; null while that is not known.</summary>
+    public int? Count { get; init; }
+
+    /// <summary>What a screen reader says for <see cref="Count" />; null while that is not known.</summary>
+    public string? CountLabel { get; init; }
 }

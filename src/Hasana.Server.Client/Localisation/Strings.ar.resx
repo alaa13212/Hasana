@@ -7404,6 +7404,9 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>إظهار ما تدرجه {0}</value>
   </data>
+  <data name="PortfolioProjectsZero" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
   <data name="PortfolioProjectsOne" xml:space="preserve">
     <value>مشروع واحد</value>
   </data>

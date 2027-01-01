@@ -7404,6 +7404,9 @@
   <data name="ShowNestedPortfolio" xml:space="preserve">
     <value>Show what {0} lists</value>
   </data>
+  <data name="PortfolioProjectsZero" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
   <data name="PortfolioProjectsOne" xml:space="preserve">
     <value>{0} project</value>
   </data>

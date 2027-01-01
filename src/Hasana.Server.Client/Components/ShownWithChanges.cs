@@ -16,6 +16,9 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
     /// <summary>What <see cref="Resume" /> was told of when what is shown was read or kept; null for none.</summary>
     private object? _shownKey;
 
+    /// <summary>What <see cref="Resume" /> was told of when a read was last answered; null for none since something kept was shown.</summary>
+    private object? _answeredKey;
+
     /// <summary>What a change of a task's row makes of what is shown; null for something without such rows.</summary>
     public Func<T, RowChange, T>? WithRow
     {
@@ -38,10 +41,14 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
         _before = null;
         _key = null;
         _shownKey = null;
+        _answeredKey = null;
     }
 
     /// <summary>Whether what is shown was read for <paramref name="key" />, and is not left from another until that read is answered.</summary>
     public bool IsReadFor(object key) => Shown is not null && key.Equals(_shownKey);
+
+    /// <summary>Whether a read for <paramref name="key" /> was answered, rather than only something kept from before being shown.</summary>
+    public bool IsAnsweredFor(object key) => IsReadFor(key) && key.Equals(_answeredKey);
 
     /// <summary>
     ///     Shows what <paramref name="before" /> kept under <paramref name="key" />, changes on their way included, and keeps there what is read from here on.
@@ -60,6 +67,7 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
             LetGo();
             _held = kept;
             _shownKey = key;
+            _answeredKey = null;
             kept.OnShown = onShown;
             onShown();
             return true;
@@ -192,6 +200,7 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
             return;
 
         _shownKey = _key;
+        _answeredKey = _key;
         if (_key is { } key)
             _before?.Keep(key, State);
     }

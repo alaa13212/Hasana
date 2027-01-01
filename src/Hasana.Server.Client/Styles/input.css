@@ -9906,19 +9906,6 @@
         background: transparent;
     }
 
-    .filter-option-count {
-        flex: none;
-        margin-inline-start: auto;
-        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-        font-size: 0.8125rem;
-        font-weight: 400;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .filter-option-count.is-none {
-        opacity: 0.7;
-    }
-
     .filter-option-words {
         min-inline-size: 0;
         overflow-wrap: anywhere;
@@ -9936,6 +9923,20 @@
         text-align: end;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .filter-option-count {
+        flex: none;
+        min-inline-size: 3rem;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+
+    .filter-option.is-empty {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
 
     .picker-box.is-round {

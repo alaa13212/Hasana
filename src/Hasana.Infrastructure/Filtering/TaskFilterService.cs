@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
+using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
@@ -14,8 +15,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Filtering;
 
-internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibility, IProjectAccess access, IStaleConditions stale) : ITaskFilterService
+internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibility, IProjectAccess access, IStaleConditions stale, IValueCounter counter, TimeProvider clock) : ITaskFilterService
 {
+    /// <summary>How long counting the values of a field may take.</summary>
+    private static readonly TimeSpan COUNT_LIMIT = TimeSpan.FromMilliseconds(300);
+
     public async Task<FilterChoices> GetChoicesAsync(long? projectId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -56,6 +60,22 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
 
         await stale.MarkAsync(filter, new ThingBounds(await visibility.GetScopeAsync(cancellationToken), projectId) { IsTaskAnywhere = true }, cancellationToken);
         return filter;
+    }
+
+    public async Task<FilterValueCounts> CountValuesAsync(ValueCountForm form, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource limit = new(COUNT_LIMIT, clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            Project project = await access.RequireReadAsync(form.Page.ProjectId, either.Token);
+            RefusalRules.Enforce(form.Page);
+            return await counter.CountAsync(project, form, either.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return FilterValueCounts.Unknown;
+        }
     }
 
     /// <summary>The ids of the members of the project with <paramref name="projectId" /> and of whoever a task in it, or a subtask of one, is assigned to.</summary>

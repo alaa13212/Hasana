@@ -59,6 +59,9 @@ public abstract class FilterEditingBase : ActingComponentBase
         }
     }
 
+    /// <summary>The filter as it was last read from the address or written into it; null for none.</summary>
+    protected string? Written => _readText;
+
     [Inject]
     private IFilterChoiceMemory Remembered { get; set; } = null!;
 
