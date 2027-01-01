@@ -65,9 +65,6 @@
     /// <summary>The id of the box the words are typed in.</summary>
     public const string ID = "search-box";
 
-    /// <summary>Whether <paramref name="key" /> opens all the results while the cursor is in the box, whatever it does elsewhere.</summary>
-    public static bool Takes(ShortcutKey key) => key is { Key: KeyNames.ENTER, IsWithControl: true };
-
     private readonly TypingPause _typing = new();
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
@@ -130,6 +127,9 @@
     private bool IsSearchable => IsOnPage || !string.IsNullOrWhiteSpace(_text);
 
     private string? KeyShortcuts => string.Join(' ', new[] { Shortcuts.AriaKeysOf(Shortcut.OpenPalette), Shortcuts.AriaKeysOf(Shortcut.GoToSearch) }.OfType<string>());
+
+    /// <summary>Whether <paramref name="key" /> opens all the results while the cursor is in the box, whatever it does elsewhere.</summary>
+    public static bool Takes(ShortcutKey key) => key is { Key: KeyNames.ENTER, IsWithControl: true };
 
     public async ValueTask DisposeAsync()
     {

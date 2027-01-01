@@ -128,13 +128,13 @@ test("the box opens as a dialog only over what covers the page, and is back in t
     }
 });
 
-test("Ctrl+Enter in the box does not reach the Shortcuts of the page, as it does from elsewhere", () => {
-    assert.deepEqual(completedFrom(({ field }) => field), []);
-    assert.deepEqual(completedFrom(() => Object.assign(new Field(), { matches: () => false })), ["complete"]);
+test("Ctrl+Enter in the box is kept from the browser and does not reach the Shortcuts of the page, as it does from elsewhere", () => {
+    assert.deepEqual(pressCtrlEnterIn(({ field }) => field), { run: [], isKept: true });
+    assert.deepEqual(pressCtrlEnterIn(() => Object.assign(new Field(), { matches: () => false })).run, ["complete"]);
 });
 
-/** The Shortcuts run by Ctrl+Enter pressed in an element of a page that shows a task. */
-function completedFrom(pick) {
+/** Presses Ctrl+Enter in an element of a page that shows a task: the Shortcuts it runs, and whether the element itself keeps the key from the browser. */
+function pressCtrlEnterIn(pick) {
     const run = [];
     const target = pick(pageWithBox());
     globalThis.window = new EventTarget();
@@ -143,7 +143,8 @@ function completedFrom(pick) {
     listen([COMPLETE], { invokeMethodAsync: async (_, shortcut) => run.push(shortcut) });
     const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: false, altKey: false, metaKey: false, repeat: false });
     target.dispatchEvent(event);
+    const isKept = event.defaultPrevented;
     Object.defineProperty(event, "target", { value: target });
     window.dispatchEvent(event);
-    return run;
+    return { run, isKept };
 }
