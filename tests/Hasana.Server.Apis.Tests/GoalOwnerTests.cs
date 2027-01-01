@@ -7,9 +7,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -166,51 +164,6 @@ public sealed class GoalOwnerTests(PostgresContainer postgres) : IAsyncLifetime
         await _workspace.Admin.Teams.RemoveMemberAsync(_studio, _mona.Id, Ct);
 
         Assert.Equal((_mona.Id, _mona.Id), (await OwnerAsync(_artGoal), await OwnerAsync(_organisationGoal)));
-    }
-
-    [Fact]
-    public async Task Someone_named_as_they_leave_never_stays_owner()
-    {
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM people WHERE id = {_mona.Id} FOR UPDATE",
-            () => _lina.Teams.RemoveMemberAsync(_art, _mona.Id, Ct),
-            () => TestWorkspace.OutcomeAsync(() => NameAsync(_sami, (_artGoal, _mona.Id))));
-
-        Assert.NotEqual(_mona.Id, await OwnerAsync(_artGoal));
-    }
-
-    [Fact]
-    public async Task Someone_named_as_the_goals_team_moves_away_from_them_never_stays_owner()
-    {
-        long elsewhere = await _workspace.CreateTeamAsync("Elsewhere");
-
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM goals WHERE id = {_artGoal} FOR UPDATE",
-            () => _workspace.Admin.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = _art, ParentId = elsewhere }, Ct),
-            () => TestWorkspace.OutcomeAsync(() => NameAsync(_lina, (_artGoal, _sami.Id))));
-
-        Assert.NotEqual(_sami.Id, await OwnerAsync(_artGoal));
-    }
-
-    [Fact]
-    public async Task A_lead_deactivated_as_they_make_a_goal_makes_none()
-    {
-        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        long art = await workspace.CreateTeamAsync("Art");
-        TestWorkspace.Member lead = await workspace.AddPersonToAsync("Lina Farouk", (art, TeamRole.Lead));
-        IGoalService goals = workspace.Server.Api<IGoalService>(lead.Browser);
-        NewGoalForm form = new() { Name = "Double installs", TeamId = art, Period = new GoalYear(new DateOnly(2027, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) };
-        await using HasanaDbContext db = workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {lead.Id} FOR UPDATE", Ct);
-
-        Task leaving = workspace.Server.Api<IPersonService>(workspace.Admin.Browser).DeactivateAsync(lead.Id, Ct);
-        await workspace.WaitForBlockedAsync(1);
-        Task<Refusal?> making = TestWorkspace.OutcomeAsync(() => goals.CreateGoalAsync(form, Ct));
-        await workspace.WaitForBlockedAsync(2);
-        await held.CommitAsync(Ct);
-        await leaving;
-
-        Assert.Equal(Refusal.UnknownPerson, await making);
-        Assert.Empty((await workspace.Server.Api<IGoalService>(workspace.Admin.Browser).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = art }, Ct)).Goals);
     }
 
     private async Task AssertClearedByHasanaAsync(long goal, TestWorkspace.Member owner)

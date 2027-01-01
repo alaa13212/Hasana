@@ -139,11 +139,11 @@ internal sealed class RuleCast(ArtTeamCast cast)
         return (await Of(cast.Mona).GetRuleChoicesAsync(cast.ProjectId, null, Ct)).Tags.Single(tag => tag.Name == name).Id;
     }
 
-    /// <summary>Runs the Rules on <paramref name="server" />, or the cast's own, until none waits to run or to be looked over. The clock moves only to the time a failed run is tried again.</summary>
-    public async Task RunAsync(HasanaSession? server = null)
+    /// <summary>Runs the Rules until none waits to run or to be looked over. The clock moves only to the time a failed run is tried again.</summary>
+    public async Task RunAsync()
     {
-        FakeTimeProvider clock = server?.Clock ?? cast.Workspace.Server.Clock;
-        using DueJobs due = DueOn(server ?? cast.Workspace.Server);
+        FakeTimeProvider clock = cast.Workspace.Server.Clock;
+        using DueJobs due = DueOn(cast.Workspace.Server);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         for (int runs = 0; await NextAsync(db) is { } next; runs++)
         {
@@ -156,14 +156,6 @@ internal sealed class RuleCast(ArtTeamCast cast)
         }
 
         Assert.Empty(await db.Jobs.Where(job => (job.Type == typeof(RunRules).FullName || job.Type == typeof(CheckRules).FullName) && job.FailedAt != null).Select(job => job.LastError).ToListAsync(Ct));
-    }
-
-    /// <summary>Runs the Rules until <paramref name="count" /> runs failed and wait for another attempt.</summary>
-    public async Task RunUntilFailedAsync(int count)
-    {
-        using DueJobs due = DueOn(cast.Workspace.Server);
-        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        await due.RunUntilAsync(async () => await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) >= count, "The Rules did not fail");
     }
 
     /// <summary>How many runs of Rules wait.</summary>

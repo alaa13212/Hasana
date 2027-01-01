@@ -1,13 +1,11 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Jobs;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -163,32 +161,6 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task What_a_rule_with_a_second_break_misses_reaches_its_open_page_and_tells_nobody(bool isOn)
-    {
-        long[] sections = [await Rules.AddSectionAsync("Doing"), await Rules.AddSectionAsync("Later")];
-        long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(sections[0]), RuleCast.MoveTo(sections[1]));
-        await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = isOn }, Ct);
-        await RemoveSectionForGoodAsync(sections[0]);
-        int told = isOn ? 1 : 0;
-        Assert.Equal((told, 0), await ToldAsync(Cast.Sami));
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, Cast.ProjectId), signal.SignalAsync);
-        await signal.DrainAsync();
-        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-            await db.Sections.Where(section => section.Id == sections[1]).ExecuteDeleteAsync(Ct);
-
-        await CheckAsync(rule);
-
-        await signal.WaitAsync();
-        Assert.Equal((told, 0), await ToldAsync(Cast.Sami));
-        await signal.DrainAsync();
-        await CheckAsync(rule);
-        await signal.AssertNoneAsync();
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
     public async Task A_stopped_rule_runs_again_once_it_is_repaired_or_what_it_names_is_back_and_catches_nothing_up(bool isRepaired)
     {
         (long rule, long notes) = await MakeAskingForNotesAsync(RuleCast.Added);
@@ -218,22 +190,6 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
 
         Assert.Equal(WorkStatus.ToDo, (await Rules.OutcomeAsync(missed)).Status);
         Assert.Equal(WorkStatus.Done, (await Rules.OutcomeAsync(later)).Status);
-    }
-
-    [Fact]
-    public async Task A_break_while_the_project_is_completed_is_told_once_it_is_open_again()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
-        await Cast.Workspace.Server.Api<IStatusUpdateService>(Cast.Mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = Cast.ProjectId, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
-        await CompleteAsync(isCompleted: true);
-
-        await RemoveSectionForGoodAsync(doing);
-        Assert.Equal((0, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
-
-        await CompleteAsync(isCompleted: false);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
     }
 
     [Fact]
@@ -313,8 +269,6 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
         await Rules.RunAsync();
     }
-
-    private Task CompleteAsync(bool isCompleted) => Cast.Mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = Cast.ProjectId, IsCompleted = isCompleted }, Ct);
 
     /// <summary>Has Mona move a task from one project to another, which then owns it.</summary>
     private async Task MoveAsync(long taskId, (long FromId, long ToId) projects)

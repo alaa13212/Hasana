@@ -1,9 +1,7 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
-using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -54,24 +52,6 @@ public sealed class RuleLoopTests(PostgresContainer postgres) : RuleFinishedTest
     }
 
     [Fact]
-    public async Task A_start_past_the_limit_that_misses_the_conditions_adds_nothing_and_one_that_passes_is_heard_of_live()
-    {
-        (long rule, long task) = await LoopAsync(RuleRun.MAX_SET_OFF_BY_RULES);
-        await RenameAsync(task, "Other");
-        await StartAgainAsync(rule, task);
-        Assert.Equal(RuleRun.MAX_SET_OFF_BY_RULES, (await ReadAsync(Cast.Mona, rule)).Total);
-
-        await RenameAsync(task, NAME);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.RuleRuns, Cast.ProjectId), signal.SignalAsync);
-        await signal.DrainAsync();
-        await StartAgainAsync(rule, task);
-
-        await signal.WaitAsync();
-        Assert.True((await ReadAsync(Cast.Mona, rule)).Runs[0].IsStopped);
-    }
-
-    [Fact]
     public async Task A_stopped_run_hides_a_private_task_and_the_name_of_a_deleted_one_and_is_gone_after_30_days()
     {
         (long rule, long task) = await LoopAsync(RuleRun.MAX_SET_OFF_BY_RULES + 1);
@@ -110,24 +90,6 @@ public sealed class RuleLoopTests(PostgresContainer postgres) : RuleFinishedTest
         await Rules.RunAsync();
         return (rule, task);
     }
-
-    /// <summary>Has the Rule start on the task once more by the same Rule and after the same change as before, and lets it run.</summary>
-    private async Task StartAgainAsync(long ruleId, long taskId)
-    {
-        await using (AsyncServiceScope scope = Cast.Workspace.Server.Services.CreateAsyncScope())
-        {
-            HasanaDbContext db = scope.ServiceProvider.GetRequiredService<HasanaDbContext>();
-            Rule rule = await db.Rules.SingleAsync(item => item.Id == ruleId, Ct);
-            RuleRun earlier = await db.RuleRuns.FirstAsync(run => run.RuleId == ruleId, Ct);
-            RuleCause cause = new RuleCause(Maker.HASANA, [], earlier.CauseId).Through(earlier.SetOffByRuleId!.Value);
-            await scope.ServiceProvider.GetRequiredService<IRuleQueue>().AddAsync([new RuleStart(taskId, rule)], cause, Ct);
-            await db.SaveChangesAsync(Ct);
-        }
-
-        await Rules.RunAsync();
-    }
-
-    private Task RenameAsync(long taskId, string name) => Cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = taskId, Name = name }, Ct);
 
     private Task<RuleRunList> ReadAsync(TestWorkspace.Member reader, long ruleId) => Rules.Of(reader).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct);
 

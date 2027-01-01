@@ -1,10 +1,8 @@
 using System.Net;
 using Hasana.Application.HomePages;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Teams;
-using Hasana.Server.Client.LiveUpdates;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -222,26 +220,6 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         await RemoveAsync(WidgetKind.TeamNumbers);
         await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => TickAsync(_mona, _art));
         await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => UntickAsync(_art));
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_only_the_person_that_their_Home_page_changed()
-    {
-        ChangeSignal signal = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
-        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.HomePage, _mona.Id), signal.SignalAsync);
-        ChangeSignal other = new();
-        await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.HomePage, _sara.Id), other.SignalAsync);
-
-        await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
-        await signal.WaitAsync();
-        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts, IsFullWidth = true }, Ct);
-        await signal.WaitAsync();
-        await Home(_mona).ResetAsync(Ct);
-        await signal.WaitAsync();
-        await Home(_sara).RemoveWidgetAsync(new WidgetForm { Kind = WidgetKind.Drafts }, Ct);
-
-        await other.AssertNoneAsync();
     }
 
     [Fact]

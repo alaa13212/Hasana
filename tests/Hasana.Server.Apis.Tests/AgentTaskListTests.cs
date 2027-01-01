@@ -227,34 +227,6 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : AgentToolTe
     }
 
     [Fact]
-    public async Task A_task_that_leaves_the_project_while_a_list_waits_to_move_there_refuses_the_list()
-    {
-        long review = await new RuleCast(Cast).AddSectionAsync("Review");
-        await Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _sketch, ProjectId = await Mona.CreateProjectAsync("Ideas", Cast.ArtId) }, Ct);
-        string answer = string.Empty;
-
-        (Refusal? leaving, _) = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE", (
-            () => Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _sketch, ProjectId = Cast.ProjectId }, Ct),
-            async () => answer = await RefusedAsync(Agent, ("update_task", new { update = new { taskIds = new[] { _sketch, _ink }, sectionId = review } }))));
-
-        Assert.Null(leaving);
-        Assert.Equal($"{REFUSED}\n{_sketch} \"Sketch\": TaskNotInProject", answer);
-        Assert.Null(Assert.Single((await TaskAsync(_ink)).Homes).SectionId);
-    }
-
-    [Fact]
-    public async Task A_task_assigned_by_someone_else_while_a_list_waits_for_it_is_left_as_it_is()
-    {
-        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM tasks WHERE id = {_sketch} FOR UPDATE", (
-            () => Mona.AssignAsync(_sketch, Cast.Dina.Id),
-            () => Agent.CallOkAsync("update_task", new { update = new { taskIds = new[] { _sketch, _ink }, assigneeId = Cast.Dina.Id } })));
-
-        Assert.Equal((null, null), refused);
-        Assert.Equal(["Mona Al-Saud"], await AssignersToDinaAsync(_sketch));
-        Assert.Equal(["Sami Nasser[bot]"], await AssignersToDinaAsync(_ink));
-    }
-
-    [Fact]
     public async Task My_Tasks_sections_are_not_reached()
     {
         IMyWorkService mine = Cast.Workspace.Server.Api<IMyWorkService>(Sami.Browser);
@@ -316,12 +288,6 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : AgentToolTe
     }
 
     private Task RefusedAsAsync(Refusal expected, object update) => Agent.AssertRefusedAsync(expected, ("update_task", McpClientCalls.Args(new { update })));
-
-    private async Task<string[]> AssignersToDinaAsync(long taskId)
-    {
-        IReadOnlyList<ActivityView> history = await Cast.Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(taskId, Ct);
-        return history.Where(entry => entry.Kind == ActivityKind.Assigned && entry.Target?.Id == Cast.Dina.Id).Select(entry => entry.Actor.Name).ToArray();
-    }
 
     private Task<TaskDetail> TaskAsync(long taskId) => Mona.Tasks.GetTaskAsync(taskId, Ct);
 

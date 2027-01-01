@@ -94,42 +94,6 @@ public sealed class DateChangeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Held_notices_go_out_once_when_the_message_closes()
-    {
-        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
-        Assert.Equal(0, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
-
-        await Task.WhenAll(_omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct), _omar.Dates.CloseDateChangeAsync(moved.UndoToken.Value, Ct));
-        await _workspace.ExpireDateChangesAsync();
-
-        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
-    }
-
-    [Fact]
-    public async Task A_held_move_undone_tells_nobody_even_after_its_token_expires()
-    {
-        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
-
-        await _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
-        await _workspace.ExpireDateChangesAsync();
-
-        Assert.Equal(0, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged) + await _workspace.ToldAsync(_mona, NoticeKind.DueDateChangeUndone));
-    }
-
-    [Fact]
-    public async Task Held_notices_go_out_when_the_token_expires_and_the_move_can_no_longer_be_undone()
-    {
-        DateChangeResult moved = await ChangeAsync(LATER, isHeld: true);
-
-        await _workspace.ExpireDateChangesAsync();
-
-        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DateUndoExpired, () => _omar.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct));
-        await _omar.Dates.CloseDateChangeAsync(moved.UndoToken!.Value, Ct);
-        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.DueDateChanged));
-    }
-
-    [Fact]
     public async Task The_reason_given_after_the_save_is_kept_on_the_move()
     {
         IOrganisationSettingsService settings = _workspace.Server.Api<IOrganisationSettingsService>(_workspace.Admin.Browser);

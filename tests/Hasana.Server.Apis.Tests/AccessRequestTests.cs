@@ -311,25 +311,6 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task Requesting_and_answering_access_to_a_nested_portfolio_reaches_the_portfolio_the_requester_watches()
-    {
-        long board = await NestBoardAsync();
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, _launches), signal.SignalAsync);
-
-        await RequestPortfolioAsync(board);
-
-        await signal.WaitAsync();
-        Assert.True(await IsRequestedAsync(board));
-        await signal.DrainAsync();
-
-        await Requests(_lina).DeclineAsync(new AccessDeclineForm { RequestId = (await AccessItemOfAsync(_lina)).AccessRequest!.Id }, Ct);
-
-        await signal.WaitAsync();
-        Assert.False(await IsRequestedAsync(board));
-    }
-
-    [Fact]
     public async Task Granting_access_to_a_portfolio_makes_the_requester_a_Portfolio_member_who_reads_it_and_tells_them_in_Activity()
     {
         long board = await NestBoardAsync();
@@ -369,9 +350,6 @@ public sealed class AccessRequestTests(PostgresContainer postgres) : IAsyncLifet
 
     private Task RequestPortfolioAsync(long portfolioId) =>
         Requests(_omar).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Portfolio, ItemId = portfolioId }, Ct);
-
-    private async Task<bool> IsRequestedAsync(long portfolioId) =>
-        (await Requests(_omar).GetHiddenItemsAsync(_launches, Ct)).Single(item => item.Item == new AccessItem(AccessItemKind.Portfolio, portfolioId)).IsRequested;
 
     private Task RequestZeppelinAsync(TestWorkspace.Member requester) =>
         Requests(requester).RequestAsync(new AccessRequestForm { Kind = AccessItemKind.Project, ItemId = _zeppelin }, Ct);

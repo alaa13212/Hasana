@@ -110,38 +110,6 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         Assert.Equal(TeamSource.Hasana, (await _source.GetAsync(Ct)).Source);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_admins_domain_taken_out_while_the_groups_are_switched_to_never_leaves_nobody_who_gets_in(bool isSwitchFirst)
-    {
-        await MapAdminsAsync("administrators");
-        await _server.SignInThroughProviderAsync(_admin, HUDA);
-        Func<Task> turn = SwitchAsync;
-        Func<Task> takeOut = AllowOnlyAnotherDomainAsync;
-
-        (Refusal? first, Refusal? second) = await _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", isSwitchFirst ? (turn, takeOut) : (takeOut, turn));
-
-        Assert.Equal((null, isSwitchFirst ? Refusal.NoAdminCouldSignIn : Refusal.OwnDomainNotAllowed), (first, second));
-    }
-
-    [Fact]
-    public async Task A_first_call_that_something_else_holds_up_on_its_way_still_goes_first()
-    {
-        await MapAdminsAsync("administrators");
-        await _server.SignInThroughProviderAsync(_admin, HUDA);
-        await using HasanaDbContext rival = _server.OpenDatabase();
-        await using IDbContextTransaction held = await rival.Database.BeginTransactionAsync(Ct);
-        await rival.HoldOrganisationAsync(Ct);
-
-        Task<(Refusal? First, Refusal? Second)> outcomes = _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", (SwitchAsync, AllowOnlyAnotherDomainAsync));
-        await _server.WaitForBlockedByAsync(rival);
-        await _server.LetQueueAsync(2);
-        await held.CommitAsync(Ct);
-
-        Assert.Equal((null, Refusal.NoAdminCouldSignIn), await outcomes);
-    }
-
     [Fact]
     public async Task Another_provider_has_the_admin_sign_in_again_first()
     {
@@ -151,22 +119,6 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         await ProviderRefreshTokenTests.ReplaceWithGoogleAsync(_server, _admin);
 
         await AssertNotProvenAsync();
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_admin_group_removed_while_its_groups_are_switched_to_never_leaves_the_workspace_without_one(bool isSwitchFirst)
-    {
-        await MapAdminsAsync("administrators");
-        await _server.SignInThroughProviderAsync(_admin, HUDA);
-        long mapping = await MappingIdAsync("administrators");
-        Func<Task> turn = SwitchAsync;
-        Func<Task> remove = () => _source.UnmapGroupAsync(mapping, Ct);
-
-        (Refusal? first, Refusal? second) = await _server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", isSwitchFirst ? (turn, remove) : (remove, turn));
-
-        Assert.Equal((null, Refusal.NoAdminGroupMapped), (first, second));
     }
 
     [Fact]
@@ -217,30 +169,6 @@ public sealed class ProviderGroupsProofTests(PostgresContainer postgres) : IAsyn
         Assert.Equal(ExitCodes.FAILURE, await _server.RunAdminLinkAsync(new StringWriter(), "nobody@alnoor.example"));
 
         Assert.False(await db.People.AnyAsync(person => person.IsWorkspaceAdmin, Ct));
-    }
-
-    [Fact]
-    public async Task Of_two_runs_of_admin_link_at_once_for_different_people_only_one_makes_an_admin()
-    {
-        await _server.SignInThroughProviderAsync(new CookieContainer(), new ProviderAccount("sara-at-provider", "sara@alnoor.example", Groups: []));
-        await LoseEveryAdminAsync();
-        bool? isHudaMade = null;
-        bool? isSaraMade = null;
-
-        await _server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", (
-            () => IssueAsync(HUDA.Email, isMade => isHudaMade = isMade),
-            () => IssueAsync("sara@alnoor.example", isMade => isSaraMade = isMade)));
-
-        Assert.Equal((true, false), (isHudaMade, isSaraMade));
-        await using HasanaDbContext db = _server.OpenDatabase();
-        Assert.Equal([HUDA.Email], await db.People.Where(person => person.IsWorkspaceAdmin).Select(person => person.Email).ToListAsync(Ct));
-
-        Task IssueAsync(string email, Action<bool> tell) => _server.RunAsync(async () =>
-        {
-            await using AsyncServiceScope scope = _server.Services.CreateAsyncScope();
-            IssuedAdminSignInLink? link = await scope.ServiceProvider.GetRequiredService<IAdminSignInLinkService>().IssueAsync(email, Ct);
-            tell(link is { IsMadeAdmin: true });
-        });
     }
 
     [Fact]

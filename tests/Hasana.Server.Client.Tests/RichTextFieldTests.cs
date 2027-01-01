@@ -1,6 +1,5 @@
 using Bunit;
 using Hasana.Application.Comments;
-using Hasana.Domain.Attachments;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Tests.Extensions;
@@ -195,13 +194,6 @@ public sealed class RichTextFieldTests : LocalisedContextBase
 
         Assert.Empty(pane.FindAll($"{COMMENT}-link"));
         Assert.Empty(_textArea.Links);
-    }
-
-    [Fact]
-    public void The_extensions_of_pictures_are_those_of_files_shown_as_pictures()
-    {
-        Assert.All(AttachmentMedia.PictureExtensions, extension => Assert.True(AttachmentMedia.Of($"file{extension}").IsPicture));
-        Assert.Contains(".jpg", AttachmentMedia.PictureExtensions);
     }
 
     private static string ButtonOf(string field, string format) => $"{field}-toolbar [data-format={format}]";

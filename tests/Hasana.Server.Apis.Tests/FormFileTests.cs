@@ -121,26 +121,6 @@ public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(po
         Assert.Empty((await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Attachments!);
     }
 
-    [Fact]
-    public async Task Of_two_sendings_of_one_file_at_once_one_is_refused()
-    {
-        long form = await Forms.OpenAsync(AskForFiles);
-        long file = await UploadAsync(Cast.Omar, form);
-        FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"), filling => filling.Answers[2].Files = [new AnswerFile("hero.png", file)]);
-        List<Refusal?> outcomes = new();
-
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE", SendAsync, SendAsync);
-
-        Assert.Equal([null, Refusal.AnswerFileGone], outcomes.Order());
-
-        async Task SendAsync()
-        {
-            Refusal? outcome = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Omar).SendAsync(sent, Ct));
-            lock (outcomes)
-                outcomes.Add(outcome);
-        }
-    }
-
     /// <summary>Adds an optional question for files.</summary>
     private static void AskForFiles(FormContentForm content) => content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?"));
 

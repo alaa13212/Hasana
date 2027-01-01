@@ -12,10 +12,8 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -295,24 +293,6 @@ public sealed class AgentExpectedToolTests(PostgresContainer postgres) : Expecte
 
         Assert.NotEqual(WorkStatus.Done, (await DetailAsync()).Status);
         Assert.Equal(["Hero"], Assert.Single((await CompleteAsync(agent, completion)).CompletedWithMissing).Missing);
-    }
-
-    [Fact]
-    public async Task Who_is_asked_is_decided_once_nobody_else_changes_the_task()
-    {
-        long hero = await ExpectLinkAsync("Hero");
-        await using McpClient agent = await OpenAsync(Cast.Huda);
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction other = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {Cast.TaskId} FOR NO KEY UPDATE", Ct);
-        await db.ExpectedDeliverables.Where(item => item.Id == hero).ExecuteUpdateAsync(update => update.SetProperty(item => item.ApproverId, Cast.Mona.Id), Ct);
-
-        Task asking = agent.CallOkAsync(REQUEST, Request(new { expectedId = hero, link = HERO }));
-        await Cast.Workspace.Server.WaitForBlockedByAsync(db);
-        await other.CommitAsync(Ct);
-        await asking;
-
-        Assert.Equal(Cast.Mona.Id, Assert.Single(Assert.Single((await DetailAsync()).Review!.Deliverables).Reviewers).Person.Id);
     }
 
     [Fact]

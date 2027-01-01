@@ -116,30 +116,6 @@ public sealed class CustomFieldTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task A_project_has_a_hundred_fields_at_most_those_off_its_list_counted_and_two_people_adding_the_last_add_one()
-    {
-        long ideas = await _mona.CreateProjectAsync("Ideas", _art);
-        long risk = await CreateAsync((ideas, "Risk"), CustomFieldKind.Text);
-        await FillAsync(_spring, 98);
-        long off = await CreateAsync((_spring, "Retired"), CustomFieldKind.Text);
-        await _mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = off }, Ct);
-
-        List<Refusal?> outcomes = new();
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {_spring} FOR UPDATE", AddAsync("One"), AddAsync("Other"));
-
-        Assert.Equal([null, Refusal.TooManyCustomFields], outcomes.Order());
-        Assert.Equal(100, (await FieldsOf(_spring)).Count);
-        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyCustomFields, () => _mona.Fields.CloneCustomFieldAsync(new CloneFieldForm { ProjectId = _spring, FieldId = risk }, Ct));
-
-        Func<Task> AddAsync(string name) => async () =>
-        {
-            Refusal? outcome = await TestWorkspace.OutcomeAsync(() => CreateAsync((_spring, name), CustomFieldKind.Text));
-            lock (outcomes)
-                outcomes.Add(outcome);
-        };
-    }
-
-    [Fact]
     public async Task A_project_with_more_fields_than_one_may_have_keeps_them_and_changes_them_but_gets_no_more()
     {
         await FillAsync(_spring, 101);

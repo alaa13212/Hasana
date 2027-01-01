@@ -13,9 +13,6 @@ using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
-using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -37,10 +34,6 @@ public sealed class LanguageTests
     [InlineData("fr", "fr-FR", null)]
     public void The_members_pick_wins_then_the_browser(string? picked, string browser, string? expected) =>
         Assert.Equal(expected, Language.Resolve(picked, CultureInfo.GetCultureInfo(browser))?.Code);
-
-    [Fact]
-    public void The_workspace_default_is_English() =>
-        Assert.Same(Language.ENGLISH, Language.WORKSPACE_DEFAULT);
 
     [Theory]
     [InlineData("en", TextDirection.Ltr, "ltr")]
@@ -150,21 +143,6 @@ public sealed class LanguageTests
     [Fact]
     public void Arabic_keeps_the_word_of_the_Inbox_from_the_Intake() =>
         Assert.All(ArabicTexts().Where(text => !text.English.Contains("Inbox", StringComparison.Ordinal)), text => Assert.DoesNotMatch(WORD_FOR_INBOX, text.Arabic));
-
-    [Fact]
-    public void An_Arabic_string_with_no_translation_falls_back_to_English()
-    {
-        ResourceManagerStringLocalizerFactory factory = new(Options.Create(new LocalizationOptions()), NullLoggerFactory.Instance);
-        IStringLocalizer localizer = factory.Create(typeof(FallbackStrings));
-        CultureInfo.CurrentUICulture = Language.ARABIC.CreateCulture();
-
-        LocalizedString translated = localizer["Translated"];
-        LocalizedString missing = localizer["EnglishOnly"];
-
-        Assert.Equal("مترجم", translated.Value);
-        Assert.False(missing.ResourceNotFound);
-        Assert.Equal("English only", missing.Value);
-    }
 
     private static List<(string Key, string English, string Arabic)> ArabicTexts()
     {

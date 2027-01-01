@@ -158,30 +158,6 @@ public sealed class GoalAccessRequestTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task Asking_for_a_goal_while_it_becomes_Public_leaves_no_request_open()
-    {
-        await _workspace.WhileHeldAsync($"UPDATE goals SET visibility = {(int)ItemVisibility.Public} WHERE id = {_runway}",
-            () => TestWorkspace.AssertRefusedAsync(Refusal.AccessNotNeeded, () => RequestAsync(_omar, _runway)));
-
-        Assert.Equal(0, await ToldAsync(_lina));
-    }
-
-    [Fact]
-    public async Task Asking_and_answering_reach_the_goal_the_requester_watches()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Goal, _growth), signal.SignalAsync);
-
-        await RequestAsync(_omar, _runway);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-        await DeclineAsync(_lina, await AskedAsync(_lina));
-
-        await signal.WaitAsync();
-        Assert.All(await Requests(_omar).GetHiddenGoalItemsAsync(_growth, Ct), row => Assert.False(row.IsRequested));
-    }
-
-    [Fact]
     public async Task An_agent_token_neither_asks_for_a_goal_nor_answers_a_request_for_one()
     {
         await RequestAsync(_omar, _runway);

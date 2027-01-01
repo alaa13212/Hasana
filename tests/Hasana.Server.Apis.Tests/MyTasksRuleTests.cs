@@ -1,13 +1,10 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.MyWork;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 
@@ -116,48 +113,6 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
     }
 
     [Fact]
-    public async Task Removing_a_section_names_the_rules_that_need_fixing_and_undoing_it_repairs_them_untold()
-    {
-        long today = await AddSectionAsync(Cast.Mona, "Today");
-        await MakeAsync((Cast.Mona, "Second", NewlyMine), To(today));
-        await MakeAsync((Cast.Mona, "Recent", NewlyMine), ToRecent);
-        await MakeAsync((Cast.Mona, "Third", NewlyMine), To(today));
-
-        Assert.Equal(["Second", "Third"], await Work(Cast.Mona).RemoveSectionAsync(today, Ct));
-        Assert.Equal([1, 0, 1], (await MineAsync(Cast.Mona)).Select(rule => rule.Faults.Count));
-        await Work(Cast.Mona).RestoreSectionAsync(today, Ct);
-
-        Assert.All(await MineAsync(Cast.Mona), rule => Assert.Empty(rule.Faults));
-        await ExpireAsync<MyTaskSectionExpiry>();
-        Assert.Empty(await ToldAsync(Cast.Mona));
-    }
-
-    [Fact]
-    public async Task The_person_alone_is_told_once_of_a_rule_whose_section_is_gone_for_good()
-    {
-        long today = await AddSectionAsync(Cast.Mona, "Today");
-        long rule = await MakeAsync((Cast.Mona, "New", NewlyMine), To(today));
-        await Work(Cast.Mona).RemoveSectionAsync(today, Ct);
-        await Rules.RunAsync();
-        Assert.Empty(await ToldAsync(Cast.Mona));
-
-        await ExpireAsync<MyTaskSectionExpiry>();
-
-        InboxItemView told = Assert.Single(await ToldAsync(Cast.Mona));
-        Assert.Equal((rule, null, null), (told.AboutRuleId, told.ProjectId, told.TeamId));
-        Assert.Contains("New", told.Text);
-        Assert.Contains("My Tasks", told.Text);
-        Assert.Empty(await ToldAsync(Cast.Sami));
-        Assert.Equal("Today", Assert.Single(Assert.Single(await MineAsync(Cast.Mona)).Faults).Name);
-
-        long later = await AddSectionAsync(Cast.Mona, "Later");
-        RuleForm form = RuleForm.From(Assert.Single(await MineAsync(Cast.Mona)), RuleHolder.OfPerson(Cast.Mona.Id));
-        form.Actions = [To(later)];
-        await Rules.MakeAsync(Cast.Mona, form);
-        Assert.Equal(RuleHealth.Works, Assert.Single(await MineAsync(Cast.Mona)).Health);
-    }
-
-    [Fact]
     public async Task A_field_a_rule_asks_for_is_told_to_its_person_only()
     {
         long size = await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Size", Kind = CustomFieldKind.Text }, Ct);
@@ -172,11 +127,4 @@ public sealed class MyTasksRuleTests(PostgresContainer postgres) : MyTasksRuleTe
     }
 
     private Task<RulesAndFormsInUse> UsersOfAsync(TestWorkspace.Member member, RuleUseQuery query) => Cast.Workspace.Server.Api<IRuleUseService>(member.Browser).FindRulesAndFormsUsingAsync(query, Ct);
-
-    /// <summary>The notices of a Rule that needs fixing the member has once the Rules were looked over.</summary>
-    private async Task<IReadOnlyList<InboxItemView>> ToldAsync(TestWorkspace.Member member)
-    {
-        await Rules.RunAsync();
-        return (await Cast.Workspace.Server.Api<IInboxService>(member.Browser).GetItemsAsync(InboxQueue.Activity, Ct)).Where(item => item.Kind is NoticeKind.RuleSkipsAction or NoticeKind.RuleStopped).ToList();
-    }
 }

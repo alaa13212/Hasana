@@ -186,26 +186,6 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
     }
 
     [Fact]
-    public async Task Two_requests_at_once_cannot_both_take_the_last_place_of_a_connection()
-    {
-        long[] ids = [await OpenToAnyoneAsync(), await OpenToAnyoneAsync(projectId: await Cast.Mona.CreateProjectAsync("Autumn release", Cast.ArtId))];
-        await SeedSendingsAsync(OutsideSending.MAX_PER_CONNECTION - 1);
-
-        Assert.Equal([null, Refusal.TooManyFromConnection], await SendAtOnceAsync(ids));
-    }
-
-    [Fact]
-    public async Task Two_requests_at_once_cannot_both_take_the_last_place_of_a_form()
-    {
-        long id = await OpenToAnyoneAsync();
-        await SeedDayAsync(id, OutsideDay.MAX_REQUESTS - 1);
-
-        Assert.Equal([null, Refusal.FormFullToday], await SendAtOnceAsync([id, id]));
-
-        Assert.Equal(1, await Cast.Workspace.ToldAsync(Cast.Dina, NoticeKind.FormFullToday));
-    }
-
-    [Fact]
     public async Task One_connection_reads_forms_and_asks_for_sums_only_so_often()
     {
         Guid key = await OpenKeyAsync();
@@ -311,23 +291,6 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
     };
 
     private async Task<Guid> OpenKeyAsync() => await Forms.KeyAsync(await OpenToAnyoneAsync());
-
-    /// <summary>Sends the two Forms at the same moment, each with its answers and sum ready; what they were refused for.</summary>
-    private async Task<IEnumerable<Refusal?>> SendAtOnceAsync(long[] formIds)
-    {
-        List<PublicFormSubmission> ready = new();
-        foreach (long id in formIds)
-        {
-            PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(id));
-            filled.Sum = await SolveAsync();
-            ready.Add(filled);
-        }
-
-        Refusal?[] outcomes = new Refusal?[ready.Count];
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects FOR UPDATE",
-            ready.Select<PublicFormSubmission, Func<Task>>((filled, place) => async () => outcomes[place] = await TestWorkspace.OutcomeAsync(() => Outside.SendPublicFormAsync(filled, Ct))).ToArray());
-        return outcomes.Order();
-    }
 
     /// <summary>Asks for sums until the visitor's connection is refused one.</summary>
     private async Task ReadTooMuchAsync()

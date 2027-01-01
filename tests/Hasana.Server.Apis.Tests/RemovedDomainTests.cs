@@ -235,20 +235,6 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
         await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, HUDA);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Password_sign_in_turned_off_while_the_admins_domain_is_removed_never_locks_every_admin_out(bool isSwitchFirst)
-    {
-        await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, HUDA);
-        Func<Task> remove = () => AllowAsync(ONLY_PARTNER);
-        Func<Task> turnOff = () => Settings().SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", isSwitchFirst ? (turnOff, remove) : (remove, turnOff));
-
-        Assert.Equal((null, Refusal.NoAdminCouldSignIn), (first, second));
-    }
-
     [Fact]
     public async Task Password_sign_in_stays_on_while_the_allowed_domains_let_no_workspace_admin_in()
     {

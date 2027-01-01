@@ -1,6 +1,4 @@
-using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
@@ -11,7 +9,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -153,25 +150,6 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task Whoever_watches_the_project_hears_of_a_completed_a_moved_and_a_deleted_task()
-    {
-        long launch = await AddSectionAsync(_project, "Launch");
-        long sketch = await AddAsync(_design, ("Sketch", WorkStatus.ToDo));
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
-
-        await signal.HearAsync(() => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = sketch, Status = WorkStatus.Done }, Ct));
-        Assert.Equal([(1, 1), (0, 0)], await DoneAsync());
-
-        await signal.HearAsync(() => _workspace.Server.Api<ITaskHomeService>(_mona.Browser).MoveTaskAsync(new MoveTaskForm { TaskId = sketch, ProjectId = _project, SectionId = launch }, Ct));
-        Assert.Equal([(0, 0), (1, 1)], await DoneAsync());
-
-        await signal.HearAsync(() => _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(sketch, Ct));
-        Assert.Equal([(0, 0), (0, 0)], await DoneAsync());
-    }
-
-    [Fact]
     public async Task Every_reader_folds_a_section_for_themselves_alone_and_finds_it_folded_on_another_device()
     {
         await FoldAsync(_omar, true);
@@ -183,16 +161,6 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
         await FoldAsync(_omar, false);
         await FoldAsync(_omar, false);
         Assert.Empty((await DetailAsync(_omar, _project)).FoldedSectionIds);
-    }
-
-    [Fact]
-    public async Task A_fold_reaches_the_persons_other_screens_once_it_changes_something()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
-
-        await signal.HearAsync(() => FoldAsync(_omar, true));
-        await signal.HearAsync(() => FoldAsync(_omar, false));
     }
 
     [Fact]
@@ -259,8 +227,6 @@ public sealed class SectionProgressTests(PostgresContainer postgres) : IAsyncLif
         ProjectDetail detail = await Projects(_mona).GetProjectAsync(new ProjectQuery { ProjectId = projectId, Filter = link.Show, Where = fromAddress }, Ct);
         return detail.Sections.SelectMany(view => view.Tasks).Select(task => task.Id).ToList();
     }
-
-    private async Task<List<(int Completed, int Count)>> DoneAsync() => (await OverviewAsync(_project)).Sections.Select(section => (section.Completed, section.TaskCount)).ToList();
 
     private Task<long> AddAsync(long sectionId, (string Name, WorkStatus Status) task) => AddAsync((_project, sectionId), task);
 

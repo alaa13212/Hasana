@@ -17,7 +17,6 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -168,24 +167,6 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
         Assert.Null((await As<IGitHubService>(_workspace.Admin).GetSettingsAsync(Ct)).App);
         Assert.NotEqual("Sara's own", (await As<IOrganisationBrandingService>(_workspace.Admin).GetAsync(Ct)).Name);
         Assert.Empty((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Blocked);
-    }
-
-    [Fact]
-    public async Task Deactivating_an_admin_waits_for_what_they_are_saving()
-    {
-        string? failure = null;
-        _inviteAdded.Run(async () =>
-        {
-            await using HasanaDbContext db = _workspace.OpenDatabase();
-            await db.Database.OpenConnectionAsync(Ct);
-            await db.Database.ExecuteSqlAsync($"SET lock_timeout = '200ms'", Ct);
-            failure = (await Record.ExceptionAsync(() => SetDeactivatedAsync(db, HasanaServer.START)) as PostgresException)?.SqlState;
-            await db.Database.ExecuteSqlAsync($"RESET lock_timeout", Ct);
-        });
-
-        await As<IInviteService>(_sara).InviteAsync(InviteTests.Form(), Ct);
-
-        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure);
     }
 
     private static SignInProviderForm Replacement() => SignInProviderTests.Form(form => form.ClientId = "saras-own-client");

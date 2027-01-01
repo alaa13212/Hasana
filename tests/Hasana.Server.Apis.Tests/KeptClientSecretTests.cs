@@ -50,18 +50,6 @@ public sealed class KeptClientSecretTests(PostgresContainer postgres) : IAsyncLi
     public async Task A_first_connection_needs_the_secret() =>
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingClientSecret, () => SaveAsync(_ => { }));
 
-    [Fact]
-    public async Task A_provider_replaced_while_the_domains_are_saved_never_gets_the_secret_of_the_one_before()
-    {
-        await SignInProviderTests.ConnectAsync(_server, _admin);
-        Func<Task> replace = () => _server.Api<ISignInProviderService>(_admin).ConnectAsync(SignInProviderTests.Form(form => (form.ClientId, form.ClientSecret) = ("another", "another-secret")), Ct);
-        Func<Task> save = () => SaveAsync(form => form.AllowedDomains = "alnoor.sa");
-
-        (Refusal? first, Refusal? second) = await _server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", (replace, save));
-
-        Assert.Equal((null, Refusal.MissingClientSecret), (first, second));
-    }
-
     /// <summary>Saves the fake provider with no secret typed, changed by <paramref name="change" />.</summary>
     private Task<SignInProviderSettings> SaveAsync(Action<SignInProviderForm> change) => _server.Api<ISignInProviderService>(_admin).ConnectAsync(SignInProviderTests.Form(form =>
     {

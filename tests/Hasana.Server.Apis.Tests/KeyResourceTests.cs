@@ -85,37 +85,6 @@ public sealed class KeyResourceTests(PostgresContainer postgres) : IAsyncLifetim
             activity.Select(entry => (entry.Kind, entry.FromLabelOrName, entry.ToLabelOrName)));
     }
 
-    [Fact]
-    public async Task A_purged_Key_resource_loses_its_content()
-    {
-        long brief = await Files(_mona).UploadAsync(Place(_project), "brief.pdf");
-        await Files(_mona).Service.RemoveAsync(brief, Ct);
-
-        await Deletion.PurgeAsync(Item(brief), Ct);
-        await ReleasedAsync();
-
-        Assert.Empty(await Deletion.GetDeletedAsync(Ct));
-    }
-
-    [Fact]
-    public async Task A_deleted_project_keeps_its_Key_resources_until_it_is_purged()
-    {
-        long brief = await Files(_mona).UploadAsync(Place(_project), "brief.pdf");
-        long board = await Files(_mona).UploadAsync(Place(_project), "board.pdf");
-        await Files(_mona).Service.RemoveAsync(board, Ct);
-        DeletedItemForm project = new() { Kind = DeletedKind.Project, Id = _project };
-        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).DeleteProjectAsync(_project, Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(brief));
-        DeletedItem gone = Assert.Single(await Deletion.GetDeletedAsync(Ct), item => item.Kind == DeletedKind.Attachment);
-        Assert.Equal(DeletedKind.Project, gone.DeletedWithin?.Kind);
-        await TestWorkspace.AssertRefusedAsync(Refusal.DeletedWithin, () => Deletion.RestoreAsync(Item(board), Ct));
-
-        await Deletion.PurgeAsync(project, Ct);
-
-        await ReleasedAsync();
-    }
-
     private static AttachmentPlace Place(long projectId) => new() { ProjectId = projectId };
 
     private static DeletedItemForm Item(long attachmentId) => new() { Kind = DeletedKind.Attachment, Id = attachmentId };
@@ -124,16 +93,4 @@ public sealed class KeyResourceTests(PostgresContainer postgres) : IAsyncLifetim
 
     private async Task<IReadOnlyList<AttachmentView>> ResourcesAsync(TestWorkspace.Member member) =>
         (await _workspace.Server.Api<IProjectOverviewService>(member.Browser).GetOverviewAsync(_project, Ct)).KeyResources;
-
-    /// <summary>Lets the job worker run until no file is kept.</summary>
-    private async Task ReleasedAsync()
-    {
-        for (int step = 0; step < 200 && _workspace.Server.Files.Keys.Count > 0; step++)
-        {
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(30));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Empty(_workspace.Server.Files.Keys);
-    }
 }

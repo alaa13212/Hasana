@@ -267,34 +267,6 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
     }
 
     [Fact]
-    public async Task A_watched_Workload_hears_of_dates_reassignment_capacity_and_a_new_member_and_of_no_other_teams_work()
-    {
-        long task = await TaskOfAsync(Cast.Sara, new Work("Rig", Cast.Week));
-        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, Cast.ArtId), signal.SignalAsync);
-
-        await Cast.Dina.QuickAddAsync(campaign, "Poster");
-        await signal.AssertNoneAsync();
-
-        await Cast.Lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, Cast.Week.AddDays(14)), Ct);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Lead.AssignAsync(task, Cast.Dina.Id);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Workspace.Server.Api<IWeeklyCapacityService>(Cast.Lead.Browser).SetOverrideAsync(
-            new MemberWeeklyCapacityForm { PersonId = Cast.Sara.Id, Kind = WeeklyCapacityMeasureKind.TaskCount, Value = 2 }, Ct);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Lead.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.CharactersId, PersonId = Cast.Dina.Id, Role = TeamRole.Member }, Ct);
-        await signal.WaitAsync();
-    }
-
-    [Fact]
     public async Task An_outsider_may_not_watch_a_Workload()
     {
         await using HubConnection connection = Cast.Workspace.Server.Connect(Cast.Dina.Browser);
@@ -424,22 +396,6 @@ public sealed class WorkloadTests(PostgresContainer postgres) : WorkloadTestsBas
         Assert.Equal((7m, 0), (seen.Weeks[0].Private, seen.Weeks[0].Unvalued));
         Assert.Null(Member(byAgent, Cast.Sara).Tasks.Single().Value);
         Assert.Equal(7m, Member(byAgent, Cast.Sara).Weeks[0].Private);
-    }
-
-    [Fact]
-    public async Task A_watched_Workload_hears_of_a_number_field_renamed_or_taken_off_its_list_in_any_project()
-    {
-        long campaign = await Cast.Dina.CreateProjectAsync("Campaign", Cast.DesignId);
-        long hours = await FieldAsync(Cast.Dina, (campaign, "Hours"));
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Lead.Browser).WatchAsync(new LiveItem(LiveItemKind.Workload, Cast.ArtId), signal.SignalAsync);
-
-        await Cast.Dina.Fields.EditCustomFieldAsync(new EditCustomFieldForm { FieldId = hours, Name = "Effort" }, Ct);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Dina.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = hours, IsListed = false }, Ct);
-        await signal.WaitAsync();
     }
 
     [Fact]

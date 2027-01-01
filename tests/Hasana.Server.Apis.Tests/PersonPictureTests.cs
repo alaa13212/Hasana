@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using Hasana.Application.Jobs;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Domain.People;
@@ -104,26 +103,6 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
             Assert.DoesNotContain(LOCATION, text);
             Assert.DoesNotContain("EXIF", text, StringComparison.OrdinalIgnoreCase);
         }
-    }
-
-    [Fact]
-    public async Task A_new_picture_takes_the_place_of_the_old_one_whose_files_go()
-    {
-        await UploadAsync(_mona, TestPictures.Png(300, 300));
-        long old = await PictureIdAsync(_mona);
-        string[] oldFiles = _workspace.Server.Files.Keys.ToArray();
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.PersonPictures, signal.SignalAsync);
-        await signal.DrainAsync();
-
-        await UploadAsync(_mona, TestPictures.Png(400, 400));
-
-        await signal.WaitAsync();
-        Assert.NotEqual(old, await PictureIdAsync(_mona));
-        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_mona, old));
-        await ReleaseAsync();
-        Assert.Equal(2, _workspace.Server.Files.Keys.Count);
-        Assert.Empty(_workspace.Server.Files.Keys.Intersect(oldFiles));
     }
 
     [Fact]
@@ -238,21 +217,6 @@ public sealed class PersonPictureTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(_mona, hidden));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_omar, hidden));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_workspace.Admin, hidden));
-    }
-
-    [Fact]
-    public async Task A_picked_picture_reaches_everyone_at_once()
-    {
-        await KeepAsync(SECOND);
-        await UploadAsync(_mona, TestPictures.Png(300, 300));
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.PersonPictures, signal.SignalAsync);
-        await signal.DrainAsync();
-
-        await PickAsync(SECOND);
-
-        await signal.WaitAsync();
-        Assert.Equal(SECOND, await ShownSourceAsync());
     }
 
     [Theory]

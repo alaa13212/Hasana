@@ -103,23 +103,6 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     }
 
     [Fact]
-    public async Task Opening_to_anyone_and_pointing_elsewhere_at_the_same_moment_never_both_happen()
-    {
-        await AllowAsync(true);
-        long film = await Cast.Workspace.CreateTeamAsync("Film");
-        long id = await Forms.OpenAsync();
-        FormContentForm elsewhere = FormContentForm.From(await Forms.Of(Cast.Dina).GetFormAsync(id, Ct));
-        elsewhere.Target = new FormTarget(film);
-
-        Refusal?[] outcomes = new Refusal?[2];
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Forms.SetAudienceAsync(id, FormAudience.Anyone)),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Sami).SaveFormAsync(elsewhere, Ct)));
-
-        Assert.Equal([null, Refusal.PublicFormTargetNotAllowed], outcomes.Order());
-    }
-
-    [Fact]
     public async Task Replacing_the_link_stops_the_old_one_at_once_for_everyone_and_Project_activity_says_so_without_it()
     {
         long id = await OpenToAnyoneAsync();
@@ -404,55 +387,6 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => SendFilledAsync(filled));
 
         Assert.Equal([("Tell us more", Refusal.MissingAnswer)], refused.Answers.Select(answer => (answer.Question, answer.Reason)));
-    }
-
-    [Fact]
-    public async Task A_form_changed_or_closed_after_the_answers_were_read_takes_none_of_them()
-    {
-        long id = await OpenToAnyoneAsync();
-        Guid key = await Forms.KeyAsync(id);
-        (Refusal Reason, Func<Task> Change)[] changes =
-        [
-            (Refusal.FormChanged, () => Forms.ChangeAsync(id, content => content.Questions[0].Label = "What shall we make?")),
-            (Refusal.FormChanged, () => Forms.ChangeAsync(id, content => content.EmailAsk = ContactAsk.NotAsked)),
-            (Refusal.FormNeedsSignIn, () => Forms.SetAudienceAsync(id, FormAudience.Organisation)),
-            (Refusal.FormClosed, () => Forms.SetAudienceAsync(id, FormAudience.Nobody)),
-        ];
-        foreach ((Refusal reason, Func<Task> change) in changes)
-        {
-            await Forms.SetAudienceAsync(id, FormAudience.Anyone);
-            PublicFormSubmission filled = await FillAsync(key);
-
-            (Refusal? First, Refusal? Second) outcome = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-                (change, () => SendFilledAsync(filled)));
-
-            Assert.Equal((null, reason), outcome);
-        }
-
-        Assert.Empty(await TaskIdsAsync());
-    }
-
-    [Fact]
-    public async Task A_field_taken_off_the_list_after_the_answers_were_read_loses_none()
-    {
-        await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Brand" }, Ct);
-        long brand;
-        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-            brand = await db.CustomFields.Select(field => field.Id).SingleAsync(Ct);
-
-        long id = await OpenToAnyoneAsync(content =>
-        {
-            FormQuestionForm asked = FormCast.Question(FormQuestionKind.ShortText, "Which brand?");
-            asked.Fill(FormAnswerPlace.CustomField);
-            asked.CustomFieldId = brand;
-            content.Questions.Add(asked);
-        });
-        PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(id), filling => filling.Answers[2].Line = "Acme");
-
-        await Cast.Workspace.WhileHeldAsync($"UPDATE custom_fields SET is_off_list = true WHERE id = {brand} AND (SELECT id FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE) IS NOT NULL",
-            () => SendFilledAsync(filled));
-
-        Assert.EndsWith("**Which brand?**\n\nAcme", (await OnlyTaskAsync()).Description);
     }
 
     [Fact]

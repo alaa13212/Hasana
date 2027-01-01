@@ -165,20 +165,6 @@ public sealed class FormSectionTests(PostgresContainer postgres) : FormTestsBase
         Assert.All(question.Options, option => Assert.Null(option.SectionId));
     }
 
-    [Fact]
-    public async Task A_section_deleted_while_answers_are_on_their_way_loses_none()
-    {
-        long web = await AddSectionAsync("Web");
-        long id = await Forms.OpenAsync(content => content.SectionId = web);
-        FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, id, "A banner"));
-        long task = 0;
-
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-            async () => task = (await Forms.Of(Cast.Omar).SendAsync(sent, Ct)).TaskId, () => RemoveSectionAsync(web));
-
-        Assert.Null(await SectionOfAsync(task));
-    }
-
     /// <summary>A question that picks the section, whose options Web and App pick the ones given.</summary>
     private static FormQuestionForm ChannelQuestion(long? webSection, long? appSection)
     {

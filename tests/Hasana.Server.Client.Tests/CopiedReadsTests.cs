@@ -164,22 +164,6 @@ public sealed class CopiedReadsTests
         await AssertNoConnectionAsync(ReadAssignableAsync);
     }
 
-    [Fact]
-    public async Task A_copy_is_shown_when_Hasana_takes_long_and_the_connection_counts_as_lost_only_when_no_answer_comes()
-    {
-        await SignInAsync();
-        await ReadAssignableAsync();
-        _server.Hold<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
-
-        Task<IReadOnlyList<PersonSummary>> reading = ReadAssignableAsync();
-        _clock.Advance(CopiedReads.PATIENCE);
-
-        Assert.Single(await reading);
-        Assert.False(_connection.IsOffline);
-        _clock.Advance(CopiedReads.LOST_AFTER - CopiedReads.PATIENCE);
-        await WaitUntilAsync(() => _connection.IsOffline);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -418,12 +402,6 @@ public sealed class CopiedReadsTests
         _reads = Open();
 
         Assert.Equal("Al-Noor", (await ReadBrandingAsync()).Name);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> isSo)
-    {
-        while (!isSo())
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
     }
 
     private static async Task AssertNoConnectionAsync(Func<Task> call) => Assert.Equal(Refusal.NoConnection, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);

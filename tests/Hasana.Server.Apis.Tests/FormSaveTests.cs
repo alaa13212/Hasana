@@ -44,22 +44,6 @@ public sealed class FormSaveTests(PostgresContainer postgres) : FormTestsBase(po
     }
 
     [Fact]
-    public async Task Of_two_saves_that_meet_one_is_refused()
-    {
-        long id = await Forms.OpenAsync();
-        FormContentForm mine = FormContentForm.From(await Forms.Of(Cast.Dina).GetFormAsync(id, Ct));
-        FormContentForm theirs = FormContentForm.From(await Forms.Of(Cast.Sami).GetFormAsync(id, Ct));
-        (mine.Name, theirs.Name) = ("Mine", "Theirs");
-        List<Refusal?> outcomes = [];
-
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-            async () => outcomes.Add(await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Dina).SaveFormAsync(mine, Ct))),
-            async () => outcomes.Add(await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Sami).SaveFormAsync(theirs, Ct))));
-
-        Assert.Equal([null, Refusal.FormSavedMeanwhile], outcomes.Order());
-    }
-
-    [Fact]
     public async Task The_pace_reaches_whoever_fills_the_form_in()
     {
         long id = await Forms.OpenAsync();

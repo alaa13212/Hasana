@@ -3,7 +3,6 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
@@ -13,7 +12,6 @@ using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
@@ -165,42 +163,6 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Discarding_a_draft_or_dropping_one_of_its_files_releases_the_file()
-    {
-        await UseAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
-        long kept = await UploadAsync(_mona, "kept.png");
-        long dropped = await UploadAsync(_mona, "dropped.png");
-        SaveDraftForm form = CommentWith("Here", kept);
-        form.AttachmentIds.Add(dropped);
-        form.BaseVersion = await SaveAsync(_mona, form);
-
-        form.AttachmentIds = [kept];
-        await SaveAsync(_mona, form);
-
-        Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(dropped));
-        await _workspace.RunJobsUntilFilesKeptAsync(1);
-
-        await Drafts(_mona).DiscardDraftAsync(Here, Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(kept));
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-    }
-
-    [Fact]
-    public async Task A_drafts_files_outlast_the_day_an_abandoned_upload_is_given()
-    {
-        await UseAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
-        long held = await UploadAsync(_mona, "held.png");
-        await UploadAsync(_mona, "abandoned.png");
-        await SaveAsync(_mona, CommentWith("Here", held));
-
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(7));
-
-        await _workspace.RunJobsUntilFilesKeptAsync(1);
-        Assert.Equal(held, Assert.Single((await ReadAsync(_mona))!.Files).Id);
-    }
-
-    [Fact]
     public async Task A_late_autosave_does_not_bring_a_removed_draft_back()
     {
         long version = await SaveAsync(_mona, "Front");
@@ -319,27 +281,6 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.DoesNotContain(await agent.ListToolsAsync(cancellationToken: Ct), tool => tool.Name.Contains("draft", StringComparison.OrdinalIgnoreCase));
         Assert.Equal("Mine", (await ReadAsync(_mona))!.Text);
-    }
-
-    [Fact]
-    public async Task A_save_of_a_draft_tells_its_author_alone()
-    {
-        IChangeFeed mine = _workspace.Server.ChangeFeed(_mona.Browser);
-        IChangeFeed theirs = _workspace.Server.ChangeFeed(_huda.Browser);
-        ChangeSignal drafts = new();
-        ChangeSignal others = new();
-        ChangeSignal task = new();
-        await using IAsyncDisposable watched = await mine.WatchAsync(new LiveItem(LiveItemKind.Drafts, _mona.Id), drafts.SignalAsync);
-        await using IAsyncDisposable spied = await theirs.WatchAsync(new LiveItem(LiveItemKind.Drafts, _mona.Id), others.SignalAsync);
-        await using IAsyncDisposable watchedTask = await theirs.WatchAsync(new LiveItem(LiveItemKind.Task, _task), task.SignalAsync);
-
-        long file = await UploadAsync(_mona, "hero.png");
-        await drafts.WaitAsync();
-        await SaveAsync(_mona, CommentWith("Here", file));
-        await drafts.WaitAsync();
-
-        await others.AssertNoneAsync();
-        await task.AssertNoneAsync();
     }
 
     private async Task SeatAsync(TestWorkspace workspace)

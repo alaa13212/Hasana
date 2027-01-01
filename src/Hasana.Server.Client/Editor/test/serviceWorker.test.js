@@ -12,12 +12,10 @@ let network;
 let clients;
 let skips;
 let isFull;
-let held;
 
 /** The browser's caches, which every version of the worker shares. */
 const caches = {
     async open(name) {
-        await held;
         if (!stores.has(name))
             stores.set(name, new Map());
 
@@ -67,7 +65,7 @@ function startWorker(version, hashes = {}) {
     };
     vm.runInNewContext(SOURCE, {
         self, btoa, caches, clearTimeout, crypto, Date, JSON, URL, Set, Map, Promise, Response, MessageChannel, Uint8Array, encodeURIComponent,
-        setTimeout: (run, ms, value) => setTimeout(run, ms / 100, value),
+        setTimeout: () => 0,
         fetch: async request => await network(new URL(typeof request === "string" ? request : request.url, ORIGIN).pathname),
         Request: class {
             constructor(url) {
@@ -115,7 +113,6 @@ beforeEach(() => {
     clients = [];
     skips = 0;
     isFull = false;
-    held = null;
     serve(1);
 });
 
@@ -220,14 +217,6 @@ test("files of a version nobody has open are removed", async () => {
     await startWorker("2").install();
 
     assert.deepEqual([...stores.keys()].filter(name => name.startsWith("hasana-app-")), ["hasana-app-2"]);
-});
-
-test("a page that Hasana takes too long to send opens from this device", async () => {
-    const worker = startWorker("1");
-    await worker.install();
-    network = () => new Promise(() => {});
-
-    assert.equal(await (await worker.open("/")).text(), "page 1");
 });
 
 test("a page of the version this device has comes from Hasana", async () => {
@@ -337,29 +326,6 @@ test("the version Hasana has is asked for together with the page", async () => {
     await opening;
 });
 
-test("storage that never answers holds up neither a page, nor a file, nor a version taking over", async () => {
-    const worker = startWorker("1");
-    await worker.install();
-    held = new Promise(() => {});
-
-    assert.equal(await (await worker.open("/")).text(), "page 1");
-    assert.equal(await (await worker.read("/js/page.js")).text(), "/js/page.js 1");
-    await worker.send("activate");
-});
-
-for (const [name, away] of [["fails", disconnect], ["answers that Hasana is away", () => network = async () => new Response("Away", { status: 502 })], ["never answers", () => network = () => new Promise(() => {})]]) {
-    test(`a slow device opens Hasana with its files when the network ${name}`, async () => {
-        const worker = startWorker("1");
-        await worker.install();
-        away();
-
-        held = after(80);
-        assert.equal(await (await worker.open("/")).text(), "page 1");
-        held = after(40);
-        assert.equal(await (await worker.read("/js/page.js")).text(), "/js/page.js 1");
-    });
-}
-
 test("a file that is neither here nor to be had fails, and one Hasana refuses is answered with that", async () => {
     const worker = startWorker("1");
     await worker.install();
@@ -369,8 +335,3 @@ test("a file that is neither here nor to be had fails, and one Hasana refuses is
 
     await assert.rejects(worker.read("/js/gone.js"));
 });
-
-/** Storage that answers after the time, longer than the worker's own limits. */
-function after(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}

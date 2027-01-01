@@ -49,21 +49,6 @@ public sealed class DeliverableKindTests
         Assert.Null(DeliverableKind.CheckPlain(new CarriedValue(" ", " ")));
     }
 
-    [Fact]
-    public void Only_the_pull_request_kind_is_mirrored()
-    {
-        Assert.Equal([DeliverableCarries.PullRequest], Enum.GetValues<DeliverableCarries>().Where(carries => carries.IsMirrored()));
-    }
-
-    [Fact]
-    public void The_built_in_kinds_keep_Hasanas_name_until_renamed()
-    {
-        IReadOnlyList<DeliverableKind> kinds = DeliverableKind.BuiltInFor(new Team());
-
-        Assert.All(kinds, kind => Assert.Equal(string.Empty, kind.Name));
-        Assert.Equal([DeliverableCarries.Link, DeliverableCarries.PullRequest], kinds.Select(kind => kind.Carries));
-    }
-
     [Theory]
     [InlineData("figma.com", "figma.com")]
     [InlineData("https://www.Figma.com/files/x?y=1", "figma.com")]

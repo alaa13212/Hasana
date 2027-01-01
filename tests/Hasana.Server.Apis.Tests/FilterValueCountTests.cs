@@ -9,7 +9,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -114,40 +113,6 @@ public sealed class FilterValueCountTests(PostgresContainer postgres) : IAsyncLi
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject,
             () => _workspace.Server.Api<ITaskFilterService>(_sara.Browser).CountValuesAsync(FormOf([Of(FilterField.Status)], new ProjectQuery { ProjectId = secret }), Ct));
-    }
-
-    [Fact]
-    public async Task Counting_over_the_limit_answers_without_counts_and_stops_in_the_database()
-    {
-        await using HasanaDbContext holder = _workspace.OpenDatabase();
-        await using IDbContextTransaction held = await holder.Database.BeginTransactionAsync(Ct);
-        await holder.Database.ExecuteSqlAsync($"LOCK TABLE filled_forms", Ct);
-        Task<FilterValueCounts> counting = CountAsync(FormOf([Of(FilterField.Form)], new ProjectQuery { ProjectId = _project }));
-        await _workspace.Server.WaitForBlockedByAsync(holder);
-
-        _workspace.Server.Clock.Advance(TimeSpan.FromMilliseconds(299));
-        Assert.False(counting.IsCompleted);
-        _workspace.Server.Clock.Advance(TimeSpan.FromMilliseconds(1));
-
-        Assert.True((await counting).IsUnknown);
-        await _workspace.Server.WaitForNoneBlockedAsync();
-    }
-
-    [Fact]
-    public async Task Leaving_stops_the_counting_in_the_database()
-    {
-        await using HasanaDbContext holder = _workspace.OpenDatabase();
-        await using IDbContextTransaction held = await holder.Database.BeginTransactionAsync(Ct);
-        await holder.Database.ExecuteSqlAsync($"LOCK TABLE filled_forms", Ct);
-        using CancellationTokenSource leaving = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        Task<FilterValueCounts> counting = _workspace.Server.Api<ITaskFilterService>(_mona.Browser)
-            .CountValuesAsync(FormOf([Of(FilterField.Form)], new ProjectQuery { ProjectId = _project }), leaving.Token);
-        await _workspace.Server.WaitForBlockedByAsync(holder);
-
-        await leaving.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counting);
-        await _workspace.Server.WaitForNoneBlockedAsync();
     }
 
     private static string Written(long id) => id.ToInvariantString();

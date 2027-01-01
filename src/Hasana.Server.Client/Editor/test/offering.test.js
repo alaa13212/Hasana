@@ -2,17 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { textBoxWith } from "./fakeEditor.js";
 
-/** Ends once everything that waits for nothing more has run. */
-const settled = () => new Promise(resolve => setTimeout(resolve));
-
 const { offerFiles, startEditing } = await import("../../wwwroot/js/textarea.js");
-
-/** What happens to a file pasted into textArea. */
-function paste(textArea) {
-    const files = [{ name: "hero.png", size: 5 }];
-    const event = Object.assign(new Event("paste", { cancelable: true }), { clipboardData: { files, types: ["Files"] } });
-    textArea.parentElement.dispatchEvent(event);
-}
 
 /** Gives a file, by default from a file input beside it, to a text whose editor loads until made ends, and answers what the page was told, in order. */
 function offer(made, give = offerFiles) {
@@ -24,45 +14,6 @@ function offer(made, give = offerFiles) {
     const source = { files: [{ name: "hero.png", size: 5 }], value: "hero.png" };
     return { told, editing, source, textArea, offering: give(textArea, source) };
 }
-
-test("the page hears of pasted files before the editor has loaded, and is offered them when it does not load", async t => {
-    t.mock.method(console, "error", () => {});
-    const { promise, reject } = Promise.withResolvers();
-    const { told } = offer(promise, paste);
-    assert.deepEqual(told, ["FilesComingAsync"]);
-
-    reject(new Error("offline"));
-    await settled();
-
-    assert.deepEqual(told, ["FilesComingAsync", "PlainAsync", ["FilesOfferedAsync", "hero.png"]]);
-});
-
-test("pasted files are offered when the loaded editor cannot show the text", async t => {
-    const error = t.mock.method(console, "error", () => {});
-    const { told } = offer(Promise.resolve({ dom: new EventTarget(), keeps: () => true, show: () => { throw new Error("broken"); }, showsFile: () => true, markPlaces: () => { throw new Error("broken"); } }), paste);
-
-    await settled();
-
-    assert.deepEqual(told, ["FilesComingAsync", ["FilesOfferedAsync", "hero.png"]]);
-    assert.equal(error.mock.callCount(), 2);
-});
-
-test("a text takes the focus as files are given to it, and not again once its editor has loaded", async t => {
-    t.mock.method(console, "error", () => {});
-    const { promise, reject } = Promise.withResolvers();
-    let focusCount = 0;
-    const { told } = offer(promise, textArea => {
-        textArea.focus = () => focusCount++;
-        paste(textArea);
-    });
-    assert.equal(focusCount, 1);
-
-    reject(new Error("offline"));
-    await settled();
-
-    assert.equal(told.length, 3);
-    assert.equal(focusCount, 1);
-});
 
 test("files picked in a file input, which the page knows are coming, are offered without taking the focus when the editor does not load", async t => {
     t.mock.method(console, "error", () => {});

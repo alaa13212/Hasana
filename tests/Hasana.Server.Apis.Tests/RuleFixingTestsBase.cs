@@ -7,7 +7,6 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Projects;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -30,13 +29,6 @@ public abstract class RuleFixingTestsBase(PostgresContainer postgres) : RuleActi
     private protected async Task<IEnumerable<(long, bool)>> StoppingAsync(TestWorkspace.Member member, RuleUseQuery query) => (await UsersOfAsync(member, query)).Rules.Select(rule => (rule.Id, rule.HasToStop));
 
     private protected Task RemoveSectionAsync(long sectionId) => Cast.Mona.Projects.RemoveSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = sectionId }, Ct);
-
-    /// <summary>Has Mona remove the section and lets the time to undo that pass.</summary>
-    private protected async Task RemoveSectionForGoodAsync(long sectionId)
-    {
-        await RemoveSectionAsync(sectionId);
-        await ExpireAsync<RemovedSectionExpiry>();
-    }
 
     private protected Task SeatAsync(TestWorkspace.Member member, long teamId) => SeatAsync(member, (teamId, TeamRole.Member));
 

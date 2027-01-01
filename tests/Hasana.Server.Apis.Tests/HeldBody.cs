@@ -9,8 +9,6 @@ internal sealed class HeldBody : MemoryStream
     /// <summary>Completes when the server first reads the body.</summary>
     public Task Asked => _asked.Task;
 
-    public void End() => _ended.TrySetResult();
-
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         _asked.TrySetResult();

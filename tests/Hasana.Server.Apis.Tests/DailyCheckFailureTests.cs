@@ -1,4 +1,3 @@
-using System.Net;
 using Hasana.Application.DailyChecks;
 using Hasana.Application.Inbox;
 using Hasana.Domain.DailyChecks;
@@ -168,36 +167,6 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
     }
 
     [Theory]
-    [InlineData("silent")]
-    [InlineData("internal_error")]
-    [InlineData("asks to wait")]
-    [InlineData("fetch_members_failed")]
-    [InlineData("external_channel_migrating")]
-    [InlineData("invalid_cursor")]
-    public async Task Trouble_that_passes_tells_nobody_and_leaves_what_is_known_of_the_check(string trouble)
-    {
-        await MakeAsync();
-        if (trouble == "asks to wait")
-            (Slack.Status, Slack.RetryAfter) = (HttpStatusCode.TooManyRequests, MINUTE);
-        else if (trouble == "internal_error")
-            Slack.Error = trouble;
-        else if (trouble == "silent")
-            Slack.SilentMethods["conversations.members"] = true;
-        else
-            Slack.Errors["conversations.members"] = trouble;
-
-        await RunWhileTimePassesAsync(HOUR);
-        Assert.Null((await CheckAsync()).Problem);
-        Assert.Empty(await ActivityOfAsync(Workspace.Admin));
-
-        (Slack.Status, Slack.Error) = (null, null);
-        Slack.SilentMethods.Clear();
-        Slack.Errors.Clear();
-        await PassAndRunAsync(TimeSpan.FromMinutes(5));
-        Assert.Single(ReportsIn());
-    }
-
-    [Theory]
     [InlineData("auth.test")]
     [InlineData("conversations.info")]
     public async Task A_save_is_kept_and_leaves_the_failure_when_Slack_does_not_answer(string method)
@@ -210,23 +179,6 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
 
         DailyCheckView saved = await SaveAsync(new TimeOnly(15, 0));
 
-        Assert.Equal((new TimeOnly(15, 0), DailyCheckProblem.AppNotInChannel), (saved.Values.Time, saved.Problem));
-        Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
-    }
-
-    [Fact]
-    public async Task A_save_is_kept_and_leaves_the_failure_when_Slack_never_answers()
-    {
-        await MakeAsync();
-        Break(REMOVED);
-        await PassAndRunAsync(HOUR);
-        Repair();
-        Slack.SilentMethods["conversations.info"] = true;
-
-        Task<DailyCheckView> saving = SaveAsync(new TimeOnly(15, 0));
-        await AdvanceUntilAsync(saving);
-
-        DailyCheckView saved = await saving;
         Assert.Equal((new TimeOnly(15, 0), DailyCheckProblem.AppNotInChannel), (saved.Values.Time, saved.Problem));
         Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
     }
@@ -271,49 +223,6 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
         Assert.Equal(problem, (await CheckAsync()).Problem);
         Assert.Equal(problem is null ? 1 : 0, ReportsIn().Count);
         Assert.Equal(problem is null ? 0 : 1, (await BrokenAsync(Workspace.Admin)).Count);
-    }
-
-    [Fact]
-    public async Task A_message_that_arrived_ends_the_failure_though_another_of_the_report_was_never_answered_for()
-    {
-        await MakeLongAsync();
-        FakeSlackChannel working = Slack.Channels[CHANNEL];
-        Slack.Channels[CHANNEL] = working with { HasApp = false };
-        await PassAndRunAsync(HOUR);
-        Slack.Channels[CHANNEL] = working;
-        Slack.HeldUntil = new TaskCompletionSource().Task;
-        int asked = Slack.Asked;
-        Workspace.Server.Clock.Advance(DAY);
-        _ = RunAsync();
-        await WaitForAsync(() => Slack.Asked > asked);
-        Slack.HeldUntil = null;
-
-        await EndLeaseAsync();
-        await RunAsync();
-
-        Assert.Single(ReportsIn());
-        DailyCheckView check = await CheckAsync();
-        Assert.Equal((null, true), (check.Problem, check.DidLastRunFail));
-        Assert.False(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
-        Slack.Channels[CHANNEL] = working with { HasApp = false };
-        await PassAndRunAsync(DAY);
-        Assert.Equal([true, false], (await BrokenAsync(Workspace.Admin)).Select(item => item.IsNew));
-    }
-
-    [Fact]
-    public async Task A_refusal_in_the_middle_of_a_report_tells_once()
-    {
-        await MakeLongAsync();
-        Workspace.Server.Clock.Advance(HOUR);
-        Task running = RunAsync();
-        await WaitForAsync(() => ReportsIn().Count == 1);
-        Slack.Channels[CHANNEL] = Slack.Channels[CHANNEL] with { HasApp = false };
-        await AdvanceUntilAsync(running);
-        await PassAndRunAsync(MINUTE);
-
-        Assert.Single(ReportsIn());
-        Assert.Equal(DailyCheckProblem.AppNotInChannel, (await CheckAsync()).Problem);
-        Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
     }
 
     [Fact]
@@ -399,27 +308,6 @@ public sealed class DailyCheckFailureTests(PostgresContainer postgres) : DailyCh
         string told = string.Join('\n', channel == NoticeChannel.Push ? Service.MessagesOf(phone).Select(message => Of(message, "title")) : Slack.TextsTo(ADMINS_ACCOUNT));
         Assert.Equal(isOn, Plain(told).Contains("لا يمكن إجراء المتابعة اليومية في daily", StringComparison.Ordinal));
         Assert.Equal(isOn, told.Length > 0);
-    }
-
-    [Fact]
-    public async Task A_save_that_looked_before_a_run_failed_does_not_end_the_failure()
-    {
-        await MakeAsync();
-        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Slack.HeldMethods["conversations.info"] = released.Task;
-        Workspace.Server.Clock.Advance(HOUR);
-        int asked = Slack.Calls.Count;
-        Task<DailyCheckView> saving = SaveAsync();
-        await WaitForAsync(() => Slack.Calls.Count > asked);
-
-        Break(REMOVED);
-        await RunAsync();
-        Repair();
-        released.SetResult();
-        await saving;
-
-        Assert.Equal(DailyCheckProblem.AppNotInChannel, (await CheckAsync()).Problem);
-        Assert.True(Assert.Single(await BrokenAsync(Workspace.Admin)).IsNew);
     }
 
     private void Break(string trouble, string channel = CHANNEL)

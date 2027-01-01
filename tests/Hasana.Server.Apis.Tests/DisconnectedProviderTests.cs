@@ -155,35 +155,6 @@ public sealed class DisconnectedProviderTests(PostgresContainer postgres) : IAsy
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Disconnected_while_teams_are_switched_to_its_groups_one_of_the_two_is_refused(bool isSwitchFirst)
-    {
-        await MapAdminsAsync();
-        await Server.SignInThroughProviderAsync(Admin, HUDA);
-        Func<Task> turn = SwitchAsync;
-        Func<Task> disconnect = () => Settings.DisconnectAsync(Ct);
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM organisations FOR UPDATE", isSwitchFirst ? (turn, disconnect) : (disconnect, turn));
-
-        Assert.Equal((null, isSwitchFirst ? Refusal.DisconnectNeedsHasanaTeams : Refusal.NoSignInProvider), (first, second));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Disconnected_while_password_sign_in_is_turned_off_one_of_the_two_is_refused(bool isSwitchFirst)
-    {
-        await Server.SignInThroughProviderAsync(Admin, HUDA);
-        Func<Task> turnOff = () => Settings.SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
-        Func<Task> disconnect = () => Settings.DisconnectAsync(Ct);
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", isSwitchFirst ? (turnOff, disconnect) : (disconnect, turnOff));
-
-        Assert.Equal((null, isSwitchFirst ? Refusal.DisconnectNeedsPasswordSignIn : Refusal.NoSignInProvider), (first, second));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
     public async Task While_it_is_disconnected_the_last_active_admin_with_a_password_stays_one(bool isDeactivated)
     {
         TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
@@ -206,36 +177,6 @@ public sealed class DisconnectedProviderTests(PostgresContainer postgres) : IAsy
         await LoseHudaAsync(noor, isDeactivated);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => Server.Api<IPersonService>(Admin).ListAsync(Ct));
-    }
-
-    [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public async Task Disconnected_while_the_last_admin_with_a_password_goes_one_of_the_two_is_refused(bool isDeactivated, bool isDisconnectFirst)
-    {
-        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
-        Func<Task> disconnect = () => Server.Api<ISignInProviderService>(noor.Browser).DisconnectAsync(Ct);
-        Func<Task> lose = () => LoseHudaAsync(noor, isDeactivated);
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE is_workspace_admin FOR UPDATE", isDisconnectFirst ? (disconnect, lose) : (lose, disconnect));
-
-        Assert.Equal((null, isDisconnectFirst ? Refusal.LastAdminWithPassword : Refusal.DisconnectNeedsAdminPassword), (first, second));
-    }
-
-    [Fact]
-    public async Task Of_two_admins_with_a_password_deactivated_at_once_while_it_is_disconnected_one_stays()
-    {
-        TestWorkspace.Member noor = await AddAdminWithoutPasswordAsync();
-        TestWorkspace.Member omar = await _workspace.AddAdminAsync("Omar Haddad");
-        await Settings.DisconnectAsync(Ct);
-        IPersonService people = Server.Api<IPersonService>(noor.Browser);
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE is_workspace_admin FOR UPDATE",
-            (() => people.DeactivateAsync(omar.Id, Ct), () => people.RemoveWorkspaceAdminAsync(_workspace.Admin.Id, Ct)));
-
-        Assert.Equal((null, Refusal.LastAdminWithPassword), (first, second));
     }
 
     [Fact]

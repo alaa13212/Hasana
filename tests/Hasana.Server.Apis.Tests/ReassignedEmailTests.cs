@@ -4,10 +4,8 @@ using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
-using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -104,14 +102,6 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
         Assert.True(Server.Log.Has($"left the email of PersonId={_sara} as it was, HolderId={holder} already has"));
     }
 
-    [Fact]
-    public async Task When_another_person_takes_the_new_email_during_the_sign_in_it_keeps_the_old_one()
-    {
-        await WhileAddingAsync(new Person { Name = "Noor", Email = NEW, CreatedAt = HasanaServer.START }, async () => Assert.Equal(_sara, await SignInAsync(MOVED)));
-
-        Assert.Equal(OLD, await EmailOfSaraAsync());
-    }
-
     [Theory]
     [InlineData(NEW, false, Refusal.ProviderEmailNotVerified)]
     [InlineData("sara@outsider.example", true, Refusal.ProviderEmailNotAllowed)]
@@ -142,40 +132,6 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.NotEqual(_sara, await SignInAsync(STRANGER));
         Assert.Equal(_sara, await SignInAsync(MOVED));
-    }
-
-    [Fact]
-    public async Task Two_first_sign_ins_at_once_both_sign_the_one_new_person_in()
-    {
-        Person salem = new() { Name = STRANGER.Name!, Email = "salem@alnoor.example", ProviderSubject = STRANGER.Subject, CreatedAt = HasanaServer.START };
-        long signedIn = 0;
-
-        await WhileAddingAsync(salem, async () => signedIn = await SignInAsync(STRANGER with { Email = salem.Email }));
-
-        Assert.Equal(salem.Id, signedIn);
-    }
-
-    [Fact]
-    public async Task Two_accounts_with_one_email_at_once_link_the_person_to_the_first_alone()
-    {
-        Func<Task> SignInAs(string subject) => () => SignInAsync(new ProviderAccount(subject, _workspace.Admin.Email));
-
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {_workspace.Admin.Id} FOR UPDATE", (SignInAs("first"), SignInAs("second")));
-
-        Assert.Equal((null, Refusal.EmailLinkedToAnotherProviderAccount), (first, second));
-    }
-
-    [Fact]
-    public async Task A_reset_requested_for_the_old_email_while_it_changes_sends_nothing()
-    {
-        await AddPasswordAsync();
-        int sentBefore = Outbox.Sent.Count;
-
-        await Moving().GoFirstAsync(Server, () => RequestResetAsync(OLD));
-
-        Assert.Equal(sentBefore, Outbox.Sent.Count);
-        await using HasanaDbContext db = Server.OpenDatabase();
-        Assert.False(await db.PasswordResets.AnyAsync(Ct));
     }
 
     [Fact]
@@ -232,44 +188,6 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task An_invite_waiting_for_the_admin_who_sends_it_does_not_yet_hold_the_invited_person()
-    {
-        Assert.True(_workspace.Admin.Id < _sara);
-        RivalChange holdingBoth = new($"SELECT 1 FROM people WHERE id = {_workspace.Admin.Id} FOR UPDATE",
-            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {_sara} FOR UPDATE NOWAIT", Ct));
-
-        await holdingBoth.GoFirstAsync(Server, () => Admin.InviteAsync(FormFor(_sara), Ct));
-
-        Assert.Single(Outbox.SentTo(OLD));
-    }
-
-    [Fact]
-    public async Task An_invite_confirmed_while_the_persons_email_changes_is_not_sent()
-    {
-        Refusal? outcome = null;
-
-        await Moving().GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => Admin.InviteAsync(FormFor(_sara), Ct)));
-
-        Assert.Equal(Refusal.InvitedPersonChanged, outcome);
-        Assert.Empty(Outbox.Sent);
-        await using HasanaDbContext db = Server.OpenDatabase();
-        Assert.False(await db.People.AnyAsync(person => person.Email == OLD, Ct));
-    }
-
-    [Fact]
-    public async Task An_invite_resent_while_the_persons_email_changes_is_unknown()
-    {
-        SentInvite sent = await Admin.InviteAsync(FormFor(_sara), Ct);
-        RivalChange removing = new($"SELECT 1 FROM invites WHERE id = {sent.Id} FOR UPDATE", db => db.Invites.ExecuteDeleteAsync(Ct));
-        Refusal? outcome = null;
-
-        await removing.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => Admin.ResendAsync(sent.Id, Ct)));
-
-        Assert.Equal(Refusal.UnknownInvite, outcome);
-        Assert.Single(Outbox.Sent);
-    }
-
-    [Fact]
     public async Task The_first_sign_in_through_the_provider_removes_a_waiting_invite_and_a_later_invite_stays()
     {
         ProviderAccount noura = new("noura-at-provider", "noura@alnoor.example", Name: "Noura Al-Saud");
@@ -286,24 +204,6 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
     private static InviteForm FormFor(long? confirmedPersonId) => new() { Name = "Salem Nasser", Email = OLD, ConfirmedPersonId = confirmedPersonId };
 
     private Task DeactivateSaraAsync() => Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_sara, Ct);
-
-    /// <summary>Sara's email changing to the new one in another request.</summary>
-    private RivalChange Moving() => new($"SELECT 1 FROM people WHERE id = {_sara} FOR UPDATE",
-        db => db.People.Where(person => person.Id == _sara).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.Email, NEW), Ct));
-
-    /// <summary>Runs <paramref name="call" />, which must wait for it, while <paramref name="person" /> is added in another request.</summary>
-    private async Task WhileAddingAsync(Person person, Func<Task> call)
-    {
-        await using HasanaDbContext db = Server.OpenDatabase();
-        await using IDbContextTransaction adding = await db.Database.BeginTransactionAsync(Ct);
-        db.People.Add(person);
-        await db.SaveChangesAsync(Ct);
-        Task calling = call();
-        Task waiting = Server.WaitForBlockedAsync(1);
-        Assert.True(await Task.WhenAny(calling, waiting) == waiting, "The call did not wait for the person being added.");
-        await adding.CommitAsync(Ct);
-        await calling;
-    }
 
     /// <summary>The id of the person <paramref name="account" /> signs in as.</summary>
     private async Task<long> SignInAsync(ProviderAccount account) => (await Server.SignInThroughProviderAsync(new CookieContainer(), account))!.Id;

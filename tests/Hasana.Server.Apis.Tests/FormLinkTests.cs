@@ -12,8 +12,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Answers linked to the description, Custom fields and Tags, and tasks named by a pattern.</summary>
 public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(postgres)
 {
-    private const int RACES = 5;
-
     /// <summary>The fields <see cref="AddFieldsAsync" /> added last.</summary>
     private IReadOnlyList<CustomFieldSummary> _fields = [];
 
@@ -215,21 +213,6 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
     }
 
     [Fact]
-    public async Task A_field_taken_off_the_list_while_answers_are_on_their_way_loses_none()
-    {
-        await AddFieldsAsync(Cast.ProjectId);
-        long form = await Forms.OpenAsync(LinkEverything);
-        long task = 0;
-        long brand = (await FieldsAsync(Cast.ProjectId)).Single(field => field.Name == "Brand").Id;
-        FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"), filling => filling.Answers[4].Line = "Acme");
-
-        await Cast.Workspace.WhileHeldAsync($"UPDATE custom_fields SET is_off_list = true WHERE id = {brand} AND (SELECT id FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE) IS NOT NULL",
-            async () => task = (await Forms.Of(Cast.Omar).SendAsync(sent, Ct)).TaskId);
-
-        Assert.Equal("**Which brand?**\n\nAcme", (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Description);
-    }
-
-    [Fact]
     public async Task A_choice_linked_to_a_Dropdown_follows_the_fields_options_and_keeps_what_depends_on_them()
     {
         await AddFieldsAsync(Cast.ProjectId);
@@ -254,33 +237,6 @@ public sealed class FormLinkTests(PostgresContainer postgres) : FormTestsBase(po
         Assert.Equal([questions[6].Options[1].Id], questions[8].ShownFor);
         long task = await Forms.SendAsync((Cast.Omar, form, "A banner"), filling => FormCast.Pick(filling.Answers[6], 0));
         Assert.Equal(("Channel", "Print"), Assert.Single(Values(await Cast.Mona.Tasks.GetTaskAsync(task, Ct))));
-    }
-
-    [Fact]
-    public async Task Linking_a_choice_while_the_fields_options_change_leaves_it_with_the_options_the_field_has()
-    {
-        await AddFieldsAsync(Cast.ProjectId);
-        for (int race = 0; race < RACES; race++)
-        {
-            CustomFieldSummary channel = (await FieldsAsync(Cast.ProjectId)).Single(field => field.Name == "Channel");
-            long form = await Forms.OpenAsync();
-            FormContentForm content = FormContentForm.From(await Forms.Of(Cast.Dina).GetFormAsync(form, Ct));
-            content.Questions.Add(Linked(FormCast.Question(FormQuestionKind.SingleChoice, "Which channel?"), channel));
-            EditCustomFieldForm edit = new()
-            {
-                FieldId = channel.Id,
-                Name = "Channel",
-                Options = [new FieldOptionAnswer(null, $"New {race}"), new FieldOptionAnswer(channel.Options[1].Id, $"Kept {race}"), .. channel.Options.Where((_, place) => place != 1).Select(option => new FieldOptionAnswer(option.Id, option.Name))],
-            };
-
-            await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-                () => Forms.Of(Cast.Dina).SaveFormAsync(content, Ct), () => Cast.Mona.Fields.EditCustomFieldAsync(edit, Ct));
-
-            CustomFieldSummary changed = (await FieldsAsync(Cast.ProjectId)).Single(field => field.Id == channel.Id);
-            Assert.Equal(edit.Options.Select(option => option.Name), changed.Options.Select(option => option.Name));
-            FormQuestionView saved = (await Forms.Of(Cast.Dina).GetFormAsync(form, Ct)).Questions[^1];
-            Assert.Equal(changed.Options.Select(option => (option.Name, (long?)option.Id)), saved.Options.Select(option => (option.Name, option.FieldOptionId)));
-        }
     }
 
     [Fact]

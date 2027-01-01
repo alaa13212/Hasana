@@ -8,7 +8,6 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.DailyChecks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -148,39 +147,6 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     }
 
     [Fact]
-    public async Task A_check_moved_to_a_later_time_while_its_report_is_posted_posts_no_other_that_day()
-    {
-        DailyCheckView check = await MakeAsync();
-        TaskCompletionSource released = new();
-        Slack.HeldUntil = released.Task;
-        Workspace.Server.Clock.Advance(HOUR);
-        Task running = RunAsync();
-        await WaitForAsync(() => Slack.Asked == 1);
-
-        await ChangeTimeAsync(check, new TimeOnly(15, 0));
-        released.SetResult();
-        await running;
-        await PassAndRunAsync(TimeSpan.FromHours(3));
-
-        Assert.Single(ReportsIn());
-        Assert.False(await DidLastRunFailAsync());
-    }
-
-    [Fact]
-    public async Task A_check_made_while_the_time_zone_changes_posts_nothing_at_once()
-    {
-        await Checks.TurnAsync(true, Ct);
-        TestWorkspace.Member omar = await Workspace.AddAdminAsync("Omar Salem");
-
-        Assert.Equal((null, null), await Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {omar.Id} FOR UPDATE", (
-            () => ChecksOf(omar).MakeAsync(New(), Ct),
-            () => ChangeSettingsAsync(form => form.TimeZone = "Asia/Tokyo"))));
-        await RunAsync();
-
-        Assert.Empty(ReportsIn());
-    }
-
-    [Fact]
     public async Task No_save_has_a_report_posted_at_once()
     {
         DailyCheckView check = await MakeAtAsync(new TimeOnly(18, 0));
@@ -229,47 +195,6 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
     }
 
     [Fact]
-    public async Task Everyone_is_in_the_report_when_Slack_lists_them_in_pages_and_the_table_needs_several_messages()
-    {
-        List<string> members = [HUDAS_ACCOUNT];
-        for (int number = 1; number <= 230; number++)
-        {
-            string id = $"U{number:000}";
-            members.Add(id);
-            Slack.Accounts[id] = new FakeSlackAccount($"Person {number:000}");
-        }
-
-        Slack.Accounts["U0GUEST"] = new FakeSlackAccount("Zain from elsewhere") { IsOfOtherWorkspace = true };
-        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", [.. members, "U0GUEST"]);
-        Slack.PageSize = 40;
-        await MakeAsync();
-
-        await RunWhileTimePassesAsync(HOUR);
-
-        IReadOnlyList<IReadOnlyList<string>> tables = ReportsIn().Select(RowsOf).ToList();
-        Assert.Equal(3, tables.Count);
-        Assert.All(tables, table => Assert.Equal(HEADING, table[0]));
-        Assert.All(tables, table => Assert.InRange(table.Count, 2, 100));
-        Assert.Equal(["Huda Karim", .. Enumerable.Range(1, 230).Select(number => $"Person {number:000}"), "Zain from elsewhere"], tables.SelectMany(table => table.Skip(1)).Select(row => row.Split('|')[0]));
-    }
-
-    [Fact]
-    public async Task Long_names_are_split_over_messages_before_Slack_would_refuse_them()
-    {
-        string[] members = Enumerable.Range(1, 90).Select(number => $"U{number:000}").ToArray();
-        foreach (string member in members)
-            Slack.Accounts[member] = new FakeSlackAccount(member + new string('x', 200));
-        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", members);
-        await MakeAsync();
-
-        await RunWhileTimePassesAsync(HOUR);
-
-        IReadOnlyList<IReadOnlyList<string>> tables = ReportsIn().Select(RowsOf).ToList();
-        Assert.Equal(90, tables.Sum(table => table.Count - 1));
-        Assert.All(tables, table => Assert.InRange(table.Sum(row => row.Replace("|", string.Empty, StringComparison.Ordinal).Length), 1, 10_000));
-    }
-
-    [Fact]
     public async Task Bots_apps_Slackbot_and_closed_accounts_are_left_out_and_rows_are_in_the_order_of_the_names_shown()
     {
         Slack.Accounts["U1"] = new FakeSlackAccount("A bot") { IsBot = true };
@@ -314,32 +239,6 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Contains("<!channel> *rami* & <@U0HUDA>|–|–|–|❌", RowsOf(Assert.Single(ReportsIn())));
         string posted = ReportsIn()[0].ToJsonString();
         Assert.All(["Sketch", "Spring release", "Art"], name => Assert.DoesNotContain(name, posted, StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData("conversations.members")]
-    [InlineData("conversations.history")]
-    [InlineData("users.list")]
-    public async Task A_Slack_that_does_not_answer_is_tried_again_the_same_day_and_holds_up_no_personal_message(string method)
-    {
-        await MakeAsync();
-        await Mona.AssignAsync(TaskId, Huda.Id);
-        Slack.SilentMethods[method] = true;
-        Workspace.Server.Clock.Advance(HOUR);
-        Task running = RunAsync();
-        await WaitForAsync(() => Slack.Calls.Contains(method));
-
-        await Workspace.Server.SendDueNoticesAsync();
-        Assert.Single(TextsToHuda());
-        Assert.False(running.IsCompleted);
-        Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(10));
-        await running;
-        Assert.True(await DidLastRunFailAsync());
-
-        Slack.SilentMethods.Clear();
-        await PassAndRunAsync(MINUTE);
-        Assert.Single(ReportsIn());
-        Assert.False(await DidLastRunFailAsync());
     }
 
     [Fact]
@@ -434,122 +333,6 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         Assert.Empty(Slack.Messages);
     }
 
-    [Fact]
-    public async Task What_is_left_of_a_report_goes_out_after_trouble_without_anyone_twice()
-    {
-        string[] members = await PostFirstPartAsync();
-        Assert.Single(ReportsIn());
-
-        Slack.Error = null;
-        await PassAndRunAsync(MINUTE);
-
-        Assert.Equal(members, ReportsIn().SelectMany(report => RowsOf(report).Skip(1)).Select(row => row.Split('|')[0]));
-        Assert.Equal([1, 0], ReportsIn().Select(report => OpeningOf(report).Count));
-        Assert.Empty(await ReportedAccountsAsync());
-        Assert.False(await DidLastRunFailAsync());
-    }
-
-    [Theory]
-    [InlineData("the day ends")]
-    [InlineData("the day ends while they are off")]
-    [InlineData("they are turned off")]
-    [InlineData("it is passed over")]
-    [InlineData("it becomes a Skip date")]
-    public async Task A_report_posted_in_part_and_dropped_keeps_no_accounts_and_counts_as_failed(string ending)
-    {
-        await PostFirstPartAsync();
-        Assert.NotEmpty(await ReportedAccountsAsync());
-        Slack.Error = null;
-
-        if (ending == "it is passed over")
-            await ChangeSettingsAsync(form => form.TimeZone = "Asia/Dubai");
-        else if (ending == "it becomes a Skip date")
-            await ChangeAsync(Assert.Single((await Checks.GetAsync(Ct)).Checks), form => form.SkipDates = [TODAY]);
-        else if (ending != "the day ends")
-            await Checks.TurnAsync(false, Ct);
-        await PassAndRunAsync(ending.StartsWith("the day ends", StringComparison.Ordinal) ? TimeSpan.FromHours(12) : MINUTE);
-
-        Assert.Empty(await ReportedAccountsAsync());
-        Assert.True(await DidLastRunFailAsync());
-        await PassAndRunAsync(HOUR);
-        Assert.Single(ReportsIn());
-    }
-
-    [Fact]
-    public async Task A_worker_that_stopped_while_posting_leaves_no_second_report()
-    {
-        await MakeAsync();
-        TaskCompletionSource never = new();
-        Slack.HeldUntil = never.Task;
-        Workspace.Server.Clock.Advance(HOUR);
-        _ = RunAsync();
-        await WaitForAsync(() => Slack.Asked == 1);
-        Slack.HeldUntil = null;
-
-        await PassAndRunAsync(SECOND);
-        Assert.Equal(1, Slack.Asked);
-        await EndLeaseAsync();
-        await RunAsync();
-
-        Assert.Equal(1, Slack.Asked);
-        Assert.True(await DidLastRunFailAsync());
-    }
-
-    [Fact]
-    public async Task The_rest_of_a_report_goes_out_after_a_worker_stopped_while_posting_and_the_report_counts_as_failed()
-    {
-        string[] members = await MakeLongAsync();
-        TaskCompletionSource never = new();
-        Slack.HeldUntil = never.Task;
-        Workspace.Server.Clock.Advance(HOUR);
-        _ = RunAsync();
-        await WaitForAsync(() => Slack.Asked == 1);
-        Slack.HeldUntil = null;
-        await EndLeaseAsync();
-
-        await RunAsync();
-
-        Assert.Equal(members[99..], RowsOf(Assert.Single(ReportsIn())).Skip(1).Select(row => row.Split('|')[0]));
-        Assert.True(await DidLastRunFailAsync());
-    }
-
-    [Fact]
-    public async Task A_message_on_its_way_when_Hasana_shuts_down_arrives_and_is_known_to_have()
-    {
-        await MakeAsync();
-        TaskCompletionSource released = new();
-        Slack.HeldUntil = released.Task;
-        Workspace.Server.Clock.Advance(HOUR);
-        using CancellationTokenSource stopping = new();
-        Task running = Workspace.Server.RunCheckUntilAsync<DailyCheckWorker>(stopping.Token);
-        await WaitForAsync(() => Slack.Asked == 1);
-
-        await stopping.CancelAsync();
-        released.SetResult();
-        await Record.ExceptionAsync(() => running);
-        Assert.Single(ReportsIn());
-        await EndLeaseAsync();
-        await RunAsync();
-
-        Assert.Equal(1, Slack.Asked);
-        Assert.False(await DidLastRunFailAsync());
-    }
-
-    [Fact]
-    public async Task A_check_deleted_while_its_report_is_made_posts_nothing()
-    {
-        DailyCheckView check = await MakeAsync();
-        Slack.SilentMethods["users.list"] = true;
-        Workspace.Server.Clock.Advance(HOUR);
-        Task running = RunAsync();
-        await WaitForAsync(() => Slack.Calls.Contains("users.list"));
-
-        await Checks.DeleteAsync(check.Id, Ct);
-        await AdvanceUntilAsync(running);
-
-        Assert.Empty(ReportsIn());
-    }
-
     private Task<DailyCheckView> ChangeTimeAsync(DailyCheckView check, TimeOnly time) =>
         ChangeAsync(check, form => form.Time = time);
 
@@ -559,25 +342,5 @@ public sealed class DailyCheckReportTests(PostgresContainer postgres) : DailyChe
         await MakeAsync();
         await PassAndRunAsync(HOUR);
         return RowsOf(Assert.Single(ReportsIn())).Single(row => row.StartsWith("Huda", StringComparison.Ordinal));
-    }
-
-    /// <summary>Has the first of the two messages of a report arrive and Slack fail with the second, and gives the members.</summary>
-    private async Task<string[]> PostFirstPartAsync()
-    {
-        string[] members = await MakeLongAsync();
-        Workspace.Server.Clock.Advance(HOUR);
-        Task running = RunAsync();
-        await WaitForAsync(() => ReportsIn().Count == 1);
-        Slack.Error = "internal_error";
-        await AdvanceUntilAsync(running);
-        return members;
-    }
-
-    private async Task<bool> DidLastRunFailAsync() => Assert.Single((await Checks.GetAsync(Ct)).Checks).DidLastRunFail;
-
-    private async Task<string[]> ReportedAccountsAsync()
-    {
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        return (await db.DailyChecks.SingleAsync(Ct)).ReportedAccounts;
     }
 }

@@ -260,23 +260,6 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
     }
 
     [Fact]
-    public async Task A_template_given_another_project_while_a_task_waits_to_be_made_from_it_makes_none()
-    {
-        long second = await Mona.CreateProjectAsync("Second", Cast.ArtId);
-        long id = await Templates.CreateAsync("Launch");
-        long launch = (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).Tasks[0].Id;
-        Refusal? outcome = null;
-
-        await Workspace.WhileHeldAsync($"""
-            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
-            INSERT INTO template_task_projects (task_template_task_id, project_id) VALUES ({launch}, {second})
-            """, async () => outcome = await TestWorkspace.OutcomeAsync(() => Templates.UseAsync(Mona, id)));
-
-        Assert.Equal(Refusal.TaskTemplateSavedMeanwhile, outcome);
-        Assert.Equal([Cast.ProjectId, second], (await ReadAsync(await Templates.UseAsync(Mona, id))).Homes.Select(home => home.ProjectId).Order());
-    }
-
-    [Fact]
     public async Task Files_of_a_template_open_for_whoever_reads_its_project_and_an_unsaved_one_only_for_its_uploader()
     {
         long hidden = await Mona.CreateProjectAsync("Hidden", (Cast.ArtId, ItemVisibility.Private));

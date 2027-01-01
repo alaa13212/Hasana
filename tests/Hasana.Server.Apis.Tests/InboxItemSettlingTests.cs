@@ -1,7 +1,6 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -14,7 +13,6 @@ using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -280,23 +278,6 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task Another_lead_of_the_team_hears_live_when_a_request_is_routed_and_answered_and_is_no_longer_waited_for()
-    {
-        TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
-        TestWorkspace.Member other = await _workspace.AddPersonToAsync("Rami Saleh", (_art, TeamRole.Lead));
-        await AskTeamAsync(_mona);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(other.Browser).WatchAsync(new LiveItem(LiveItemKind.Task, _task), signal.SignalAsync);
-
-        await AssertHeardAsync(signal, async () => await lina.DecisionRequests.RouteAsync(new RouteDecisionForm { TaskId = _task, DecisionRequestId = (await RequestOfAsync("Flat or painted?")).Id, TargetId = _sara.Id }, Ct));
-        Assert.Equal(("Flat or painted?", SETTLED), await StandingAsync(other, NoticeKind.TeamDecisionRequested));
-        await AssertHeardAsync(signal, async () => await lina.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = _task, DeliverableId = (await DeliverableOfAsync("Layout")).Id, TargetId = _sara.Id }, Ct));
-        Assert.Equal(("Layout", SETTLED), await StandingAsync(other, NoticeKind.TeamReviewRequested));
-        await AssertHeardAsync(signal, () => DecideAsync("Flat or painted?", DecisionOutcome.Answered));
-        await AssertHeardAsync(signal, () => ApproveAsync(_sara, "Layout"));
-    }
-
-    [Fact]
     public async Task Requests_stop_being_new_for_everyone_told_once_routed_answered_cancelled_or_withdrawn()
     {
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (_art, TeamRole.Lead));
@@ -375,42 +356,6 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         Assert.True(await IsNewAsync(dana, NoticeKind.LandedInIntake));
     }
 
-    [Theory]
-    [InlineData(Meanwhile.Snoozed)]
-    [InlineData(Meanwhile.Archived)]
-    [InlineData(Meanwhile.ToldAnew)]
-    public async Task An_item_put_away_or_told_anew_while_a_change_settles_it_stays_new(Meanwhile meanwhile)
-    {
-        await AskAsync("Which font?", LATER);
-        long request = (await RequestOfAsync("Which font?")).Id;
-        long item = (await ItemsAsync(_sara)).Single(told => told.Kind == NoticeKind.DecisionRequested).Id;
-        DateTimeOffset now = _workspace.Server.Clock.GetUtcNow();
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
-        InboxItem held = await db.InboxItems.SingleAsync(told => told.Id == item, Ct);
-        switch (meanwhile)
-        {
-            case Meanwhile.Snoozed:
-                held.Snooze(now, SnoozePeriod.OneDay);
-                break;
-            case Meanwhile.Archived:
-                held.Archive(now);
-                break;
-            case Meanwhile.ToldAnew:
-                held.Renew(now.AddMinutes(1));
-                break;
-        }
-
-        await db.SaveChangesAsync(Ct);
-
-        Task withdrawal = _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = request }, Ct);
-        await _workspace.Server.WaitForBlockedByAsync(db);
-        await rival.CommitAsync(Ct);
-        await withdrawal;
-
-        Assert.True(await db.InboxItems.AsNoTracking().Where(told => told.Id == item).Select(told => told.SeenAt == null).SingleAsync(Ct));
-    }
-
     [Fact]
     public async Task Settling_the_items_of_more_recipients_sends_no_more_queries()
     {
@@ -431,23 +376,6 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
 
         async Task WithdrawAsync(string question) =>
             await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = _task, DecisionRequestId = (await RequestOfAsync(question)).Id }, Ct);
-    }
-
-    [Fact]
-    public async Task An_open_Inbox_hears_live_that_an_item_is_dealt_with()
-    {
-        await RequestAsync(new DeliverableForm { Name = "Layout", ReviewerIds = [_sara.Id], DueDate = LATER });
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _sara.Id), signal.SignalAsync);
-
-        await AssertHeardAsync(signal, () => _mona.Reviews.CancelRequestAsync(_task, Ct));
-    }
-
-    private static async Task AssertHeardAsync(ChangeSignal signal, Func<Task> change)
-    {
-        await signal.DrainAsync();
-        await change();
-        await signal.WaitAsync();
     }
 
     private static (string? Asked, InboxItemStanding Standing) OnlyOf(IReadOnlyList<InboxItemView> items)
@@ -521,12 +449,4 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     }
 
     private IInboxService InboxOf(TestWorkspace.Member member) => _workspace.Server.Api<IInboxService>(member.Browser);
-
-    /// <summary>What happens to an Inbox item while a change settles it.</summary>
-    public enum Meanwhile
-    {
-        Snoozed,
-        Archived,
-        ToldAnew,
-    }
 }

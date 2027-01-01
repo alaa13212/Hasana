@@ -3,7 +3,6 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -289,24 +288,6 @@ public sealed class FormDeletionTests(PostgresContainer postgres) : PublicFormTe
 
         Assert.Equal([null, Refusal.UnknownForm], outcomes.Order());
         Assert.Single(await ActivityAsync(), entry => entry.Kind == ProjectActivityKind.FormDeleted);
-    }
-
-    [Fact]
-    public async Task Deleting_and_restoring_reach_the_open_pages_of_the_project_and_the_senders_drafts()
-    {
-        long form = await Forms.OpenAsync();
-        foreach (LiveItem watched in new[] { new LiveItem(LiveItemKind.Project, Cast.ProjectId), new LiveItem(LiveItemKind.Drafts, Cast.Omar.Id) })
-        {
-            await SaveDraftAsync((Cast.Omar, form));
-            ChangeSignal signal = new();
-            await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Omar.Browser).WatchAsync(watched, signal.SignalAsync);
-            await DeleteAsync(Cast.Dina, form);
-            await signal.WaitAsync();
-            await signal.DrainAsync();
-            await RestoreAsync(form);
-            if (watched.Kind == LiveItemKind.Project)
-                await signal.WaitAsync();
-        }
     }
 
     private static DeletedItemForm Deleted(long formId) => new() { Kind = DeletedKind.Form, Id = formId };

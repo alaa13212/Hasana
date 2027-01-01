@@ -38,9 +38,6 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>What GitHub answers a call about the app on a repository, named as <c>owner/name</c>, with instead.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Barred { get; } = new();
 
-    /// <summary>Whether the app's installation is suspended.</summary>
-    public bool IsSuspended { get; set; }
-
     /// <summary>Whether GitHub answers every call with a server error.</summary>
     public bool IsDown { get; set; }
 
@@ -62,14 +59,6 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>The signature GitHub sends with a delivery of <paramref name="body" /> signed with <paramref name="secret" />.</summary>
     public static string Sign(byte[] body, string secret = WEBHOOK_SECRET) =>
         "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body));
-
-    /// <summary>Keeps back the answer to the next query not yet held, as it stood when asked, until the source is completed.</summary>
-    public TaskCompletionSource Hold()
-    {
-        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _holds.Enqueue(hold);
-        return hold;
-    }
 
     /// <summary>The pull request of <paramref name="repository" /> of <c>Alnoor</c> with <paramref name="number" />, created open with nobody asked when new.</summary>
     public FakePullRequest Pull(int number, string repository = "Site") =>
@@ -98,7 +87,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
             ["app-manifests", MANIFEST_CODE, "conversions"] => Json(new JsonObject { ["id"] = APP_ID, ["slug"] = SLUG, ["pem"] = PrivateKey, ["webhook_secret"] = WEBHOOK_SECRET }),
             ["repos", var owner, var name, "installation"] when Barred.TryGetValue($"{owner}/{name}", out HttpStatusCode status) => new HttpResponseMessage(status),
             ["repos", var owner, var name, "installation"] => Uninstalled.ContainsKey($"{owner}/{name}") ? new HttpResponseMessage(HttpStatusCode.NotFound) : Json(new JsonObject { ["id"] = 1 }),
-            ["app", "installations", _, "access_tokens"] => IsSuspended ? new HttpResponseMessage(HttpStatusCode.Forbidden) : Json(new JsonObject { ["token"] = "an-installation-token" }),
+            ["app", "installations", _, "access_tokens"] => Json(new JsonObject { ["token"] = "an-installation-token" }),
             ["graphql"] => await HeldAsync(Json(Answer(JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["variables"]!.AsObject())), cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
@@ -122,7 +111,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
         for (int index = 0; variables[$"o{index}"] is { } owner; index++)
         {
             string key = $"{owner.GetValue<string>()}/{variables[$"r{index}"]!.GetValue<string>()}#{variables[$"n{index}"]!.GetValue<int>().ToString(CultureInfo.InvariantCulture)}";
-            JsonObject? found = _pulls.TryGetValue(key, out FakePullRequest? pull) && !pull.IsMissing ? pull.ToJson() : null;
+            JsonObject? found = _pulls.TryGetValue(key, out FakePullRequest? pull) ? pull.ToJson() : null;
             data[$"p{index}"] = new JsonObject { ["pullRequest"] = found };
             if (found is null)
                 errors.Add((JsonNode)new JsonObject { ["type"] = "NOT_FOUND", ["path"] = new JsonArray($"p{index}", "pullRequest") });

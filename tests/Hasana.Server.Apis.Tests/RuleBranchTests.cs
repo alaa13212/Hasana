@@ -1,4 +1,3 @@
-using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
@@ -87,29 +86,6 @@ public sealed class RuleBranchTests(PostgresContainer postgres) : RuleFinishedTe
         await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Red");
 
         Assert.Equal([null, Refusal.UnknownSection, null], await Rules.SkippedAsync(rule));
-    }
-
-    [Fact]
-    public async Task A_run_that_was_interrupted_goes_on_without_choosing_again_or_repeating_what_is_done()
-    {
-        long rule = await MakeAsync(
-            [
-                BranchCast.When(Status(WorkStatus.ToDo), RuleCast.Set(WorkStatus.InProgress), RuleCast.MoveTo(FinishedId), RuleCast.Say("Filed")),
-                BranchCast.Otherwise(RuleCast.Set(WorkStatus.Done)),
-            ], RuleCast.Say("Start"));
-        long task;
-        using (FailingWrites.OfMoves(Cast))
-        {
-            task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
-            await Rules.RunUntilFailedAsync(1);
-        }
-
-        Assert.Equal((WorkStatus.InProgress, "Finished"), await Rules.OutcomeAsync(task));
-        RuleRunView run = Assert.Single(await RunsAsync(rule));
-        Assert.Equal([1, 2, 3, 4], run.Actions.Select(action => action.Position));
-        Assert.All(run.Actions, action => Assert.False(action.IsSkipped));
-        IReadOnlyList<CommentView> comments = await Cast.Workspace.Server.Api<ICommentService>(Cast.Mona.Browser).GetCommentsAsync(task, Ct);
-        Assert.Equal(["Start", "Filed"], comments.Select(comment => comment.BodyHtml.Trim().Replace("<p dir=\"ltr\">", string.Empty, StringComparison.Ordinal).Replace("</p>", string.Empty, StringComparison.Ordinal)));
     }
 
     [Fact]

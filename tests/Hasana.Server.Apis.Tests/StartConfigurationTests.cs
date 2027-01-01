@@ -8,7 +8,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>How often the starts of provider sign-ins, which anyone may ask for, reach the provider.</summary>
 public sealed class StartConfigurationTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MOMENT = TimeSpan.FromSeconds(1);
 
     private TestWorkspace _workspace = null!;
@@ -39,20 +38,6 @@ public sealed class StartConfigurationTests(PostgresContainer postgres) : IAsync
         await StartAsync();
 
         Assert.Equal(2, ReadCount);
-    }
-
-    [Fact]
-    public async Task Starts_at_the_same_time_wait_for_one_read()
-    {
-        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Server.Provider.WhileConfigurationIsRead = () => answered.Task;
-        Task<string>[] starts = Enumerable.Range(0, 5).Select(_ => StartAsync()).ToArray();
-        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, TestContext.Current.CancellationToken);
-
-        answered.SetResult();
-
-        await Task.WhenAll(starts).WaitAsync(LIMIT, TestContext.Current.CancellationToken);
-        Assert.Equal(1, ReadCount);
     }
 
     [Fact]

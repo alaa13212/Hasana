@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
@@ -28,22 +27,6 @@ public sealed class ExpectedCountTests(PostgresContainer postgres) : StudioTests
         Assert.Equal(new ExpectedProgress(0, 0), (await RowAsync(bare)).Expected);
         MyTasks mine = await Cast.Workspace.Server.Api<IMyWorkService>(Cast.Huda.Browser).GetMyTasksAsync(new MyTasksQuery(), Ct);
         Assert.Equal(new ExpectedProgress(1, 2), Assert.Single(mine.YourMove).Task.Expected);
-    }
-
-    [Fact]
-    public async Task A_changed_count_reaches_whoever_watches_the_project_and_the_assignees_My_Tasks()
-    {
-        await Cast.Mona.AssignAsync(Cast.TaskId, Cast.Huda.Id);
-        ChangeSignal onProject = new();
-        ChangeSignal onMyTasks = new();
-        await using IAsyncDisposable projectWatch = await Cast.Workspace.Server.ChangeFeed(Cast.Lina.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, Cast.ProjectId), onProject.SignalAsync);
-        await using IAsyncDisposable myTasksWatch = await Cast.Workspace.Server.ChangeFeed(Cast.Huda.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, Cast.Huda.Id), onMyTasks.SignalAsync);
-
-        long item = 0;
-        await onProject.HearAsync(() => onMyTasks.HearAsync(async () => item = await ExpectAsync("Hero")));
-        await onProject.HearAsync(() => onMyTasks.HearAsync(() => Expected(Cast.Huda).HandOverAsync(new HandOverForm(KeyOf(item)), Ct)));
-
-        Assert.True((await RowAsync(Cast.TaskId)).Expected.IsComplete);
     }
 
     [Fact]

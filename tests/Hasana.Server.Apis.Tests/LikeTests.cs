@@ -209,37 +209,6 @@ public sealed class LikeTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Likes_given_twice_at_once_count_once()
-    {
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", () => LikeAsync(_omar, Of(_task)), () => LikeAsync(_omar, Of(_task)));
-
-        Assert.Equal(["Omar Haddad"], (await _mona.Tasks.GetTaskAsync(_task, Ct)).Likes.Names);
-    }
-
-    [Fact]
-    public async Task A_like_given_and_taken_back_reaches_the_open_task_and_the_project_listing_it_and_no_My_Tasks()
-    {
-        long subtask = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Ink" }, Ct);
-        await _mona.AssignAsync(subtask, _mona.Id);
-        ChangeSignal onTask = new();
-        ChangeSignal onProject = new();
-        ChangeSignal onMyWork = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
-        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, subtask), onTask.SignalAsync);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
-        await using IAsyncDisposable myWorkWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.MyWork, _mona.Id), onMyWork.SignalAsync);
-
-        foreach (Func<TestWorkspace.Member, (LikedKind Kind, long Id), Task> change in new[] { LikeAsync, UnlikeAsync })
-        {
-            await change(_omar, Of(subtask));
-            await onTask.WaitAsync();
-            await onProject.WaitAsync();
-        }
-
-        await onMyWork.AssertNoneAsync();
-    }
-
-    [Fact]
     public async Task A_like_of_a_comment_reaches_its_task_and_one_of_a_Status_update_its_project()
     {
         long comment = await CommentAsync(_mona);

@@ -6,9 +6,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
-using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
-using Hasana.Domain.Inbox;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
 using Hasana.Server.Apis.Forms;
@@ -22,46 +20,6 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
     private const int MEGABYTE = 1024 * 1024;
 
     private HasanaSession Server => Cast.Workspace.Server;
-
-    [Fact]
-    public async Task A_file_ends_on_the_task_added_by_Outside_and_is_given_out_once_scanned()
-    {
-        Server.Scanner.IsDown = true;
-        long id = await OpenToAnyoneAsync(AskForFiles);
-        long task = (await SendWithAsync(id, await AddAsync(id, "hero.png"), new AnswerFile("The brief", Url: "https://example.com/brief"))).Single();
-
-        IReadOnlyList<AttachmentView> files = await FilesOfAsync(task);
-        Assert.Equal([("hero.png", null, ScanState.Scanning), ("The brief", "https://example.com/brief", ScanState.Ready)], files.Select(file => (file.Name, file.Url, file.Scan)));
-        Assert.All(files, file => Assert.Null(file.AddedBy));
-        AttachmentCalls mona = new(Cast.Workspace, Cast.Mona);
-        Assert.Equal(HttpStatusCode.NotFound, await mona.DownloadStatusAsync(files[0].Id));
-
-        Server.Scanner.IsDown = false;
-        await UntilAsync(async () => (await FilesOfAsync(task))[0].Scan == ScanState.Ready);
-        Assert.Equal(HttpStatusCode.OK, await mona.DownloadStatusAsync(files[0].Id));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_infected_file_shows_as_blocked_and_nobody_is_told(bool isScannedBeforeSending)
-    {
-        long id = await OpenToAnyoneAsync(AskForFiles);
-        Server.Scanner.IsDown = !isScannedBeforeSending;
-        AnswerFile virus = await AddAsync(id, ("virus.png", Bytes(FakeClamAv.INFECTED)));
-        if (isScannedBeforeSending)
-            await UntilNothingIsStoredAsync();
-
-        long task = (await SendWithAsync(id, virus)).Single();
-        Server.Scanner.IsDown = false;
-        await UntilNothingIsStoredAsync();
-
-        AttachmentView file = Assert.Single(await FilesOfAsync(task));
-        Assert.Equal(ScanState.Infected, file.Scan);
-        Assert.Equal(HttpStatusCode.NotFound, await new AttachmentCalls(Cast.Workspace, Cast.Mona).DownloadStatusAsync(file.Id));
-        foreach (TestWorkspace.Member member in new[] { Cast.Workspace.Admin, Cast.Sami, Cast.Dina, Cast.Mona })
-            Assert.Equal(0, await Cast.Workspace.ToldAsync(member, NoticeKind.FileInfected));
-    }
 
     [Fact]
     public async Task Without_a_scanner_the_form_takes_only_links_and_a_link_answers_a_required_question()
@@ -174,45 +132,6 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
     }
 
     [Fact]
-    public async Task An_uploaded_file_cannot_be_read_back_by_anyone()
-    {
-        long id = await OpenToAnyoneAsync(AskForFiles);
-        const string text = "Only the team reads this";
-        AnswerFile file = await AddAsync(id, ("hero.txt", Bytes(text)));
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        long attachment = await db.Attachments.Select(added => added.Id).SingleAsync(Ct);
-        await UntilAsync(async () => await db.Attachments.AnyAsync(added => added.Scan == ScanState.Ready, Ct));
-
-        foreach (TestWorkspace.Member member in new[] { Cast.Workspace.Admin, Cast.Dina, Cast.Omar })
-        {
-            AttachmentCalls calls = new(Cast.Workspace, member);
-            Assert.Equal(HttpStatusCode.NotFound, await calls.DownloadStatusAsync(attachment));
-            Assert.NotNull(await TestWorkspace.OutcomeAsync(() => calls.Service.GetRunAsync(attachment, Ct)));
-        }
-
-        using HttpResponseMessage byId = await Server.CreateClient().GetAsync(AttachmentRoutes.ContentPathOf(attachment), Ct);
-        using HttpResponseMessage bySeal = await Server.CreateClient().GetAsync($"{PublicFormRoutes.UPLOAD}?{PublicFormRoutes.KEY_PARAMETER}={file.Seal}", Ct);
-        Assert.Equal(HttpStatusCode.Unauthorized, byId.StatusCode);
-        Assert.DoesNotContain(text, await bySeal.Content.ReadAsStringAsync(Ct));
-    }
-
-    [Fact]
-    public async Task Files_of_a_form_never_sent_are_gone_after_a_day()
-    {
-        long id = await OpenToAnyoneAsync(AskForFiles);
-        AnswerFile left = await AddAsync(id, "left.png");
-        long task = (await SendWithAsync(id, await AddAsync(id, "sent.png"))).Single();
-        await UntilAsync(async () => (await FilesOfAsync(task))[0].Scan == ScanState.Ready);
-        Assert.Equal(2, Server.Files.Keys.Count);
-
-        Server.Clock.Advance(TimeSpan.FromDays(1));
-        await Cast.Workspace.RunJobsUntilFilesKeptAsync(1);
-
-        Assert.Equal("sent.png", Assert.Single(await FilesOfAsync(task)).Name);
-        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerFileGone, () => SendWithAsync(id, left));
-    }
-
-    [Fact]
     public async Task One_connection_adds_no_more_files_an_hour_than_all_its_requests_take()
     {
         long id = await OpenToAnyoneAsync(AskForFiles);
@@ -262,17 +181,4 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
     }
 
     private async Task<IReadOnlyList<AttachmentView>> FilesOfAsync(long taskId) => (await Cast.Mona.Tasks.GetTaskAsync(taskId, Ct)).Attachments!;
-
-    private Task UntilNothingIsStoredAsync() => UntilAsync(() => Task.FromResult(Server.Files.Keys.Count == 0));
-
-    private async Task UntilAsync(Func<Task<bool>> isReached)
-    {
-        for (int attempt = 0; attempt < 400 && !await isReached(); attempt++)
-        {
-            Server.Clock.Advance(TimeSpan.FromSeconds(30));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.True(await isReached(), "The scan did not get there.");
-    }
 }

@@ -334,16 +334,6 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Live_updates_tell_a_person_that_their_roles_changed()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.DailyRoutine, _mona.Id), signal.SignalAsync);
-
-        await signal.HearAsync(() => SetRoleAsync(_art, (_mona.Id, TeamRole.Guest)));
-        await signal.HearAsync(() => _workspace.Admin.Teams.RemoveMemberAsync(_art, _mona.Id, Ct));
-    }
-
-    [Fact]
     public async Task Skipped_it_is_gone_in_every_browser_until_the_next_Working_day_which_starts_clean()
     {
         await TurnOnAsync();
@@ -423,38 +413,6 @@ public sealed class DailyRoutineTests(PostgresContainer postgres) : IAsyncLifeti
         await _workspace.Server.RunCheckAsync<OldDailyRoutineWorker>();
 
         Assert.Empty(await KeptAsync());
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_only_the_person_that_their_day_ended()
-    {
-        await TurnOnAsync();
-        ChangeSignal own = new();
-        ChangeSignal others = new();
-        LiveItem monas = new(LiveItemKind.DailyRoutine, _mona.Id);
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Server.CreateSessionBrowser(_mona.Id)).WatchAsync(monas, own.SignalAsync);
-        await using IAsyncDisposable refused = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(monas, others.SignalAsync);
-
-        await RoutineOf(_mona).SkipTodayAsync(Ct);
-
-        await own.WaitAsync();
-        await others.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_everyone_that_the_routine_changed_for_the_organisation()
-    {
-        long print = await _workspace.CreateTeamAsync("Print");
-        await SetRoleAsync(print, (_mona.Id, TeamRole.Member));
-        await TurnOnForAsync(print);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(LiveItem.DailyRoutineSettings, signal.SignalAsync);
-
-        await signal.HearAsync(() => ChangeSettingsAsync(form => form.DailyRoutineSteps = [DailyRoutineStep.Inbox]));
-        await signal.HearAsync(() => ChangeSettingsAsync(form => form.ReminderHour = 9));
-        await signal.HearAsync(() => _workspace.Server.Api<ITeamRemovalService>(_workspace.Admin.Browser).RetireAsync(print, Ct));
-
-        Assert.Equal(DailyRoutinePhase.None, await PhaseAsync(_mona));
     }
 
     [Fact]

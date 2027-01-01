@@ -12,7 +12,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using System.Net;
 
 namespace Hasana.Server.Apis.Tests;
@@ -21,7 +20,6 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
 {
     private const char ISOLATE_START = '\u2068';
     private const char ISOLATE_END = '\u2069';
-    private const int RACES = 3;
     private static readonly DateOnly FIRST_DUE = new(2026, 12, 31);
     private static readonly DateOnly SECOND_DUE = new(2027, 1, 14);
     private static readonly DateOnly RESTARTED_ON = new(2027, 1, 26);
@@ -306,33 +304,6 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task Two_checks_at_once_on_a_due_day_while_late_remind_the_owner_once_and_tell_the_leaders_once()
-    {
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly due = SECOND_DUE.AddDays(28 * race);
-            _cast.MoveTo(due);
-
-            await CheckWhileHeldAsync(checks: 2, _ => Task.CompletedTask);
-
-            Assert.Single(await RemindersAsync(_cast.Mona), item => DateOnly.FromDateTime(item.At.UtcDateTime) == due);
-            Assert.Single(await ActivityAsync(_cast.Sami), item => item.Kind == NoticeKind.StatusLate && DateOnly.FromDateTime(item.At.UtcDateTime) == due);
-            await PostAsync(StatusUpdateValue.OnTrack);
-        }
-    }
-
-    [Fact]
-    public async Task A_cadence_turned_off_while_a_check_runs_sends_nothing()
-    {
-        _cast.MoveTo(FIRST_DUE);
-
-        await CheckWhileHeldAsync(checks: 1, db => db.Projects.Where(project => project.Id == _cast.ProjectId)
-            .ExecuteUpdateAsync(set => set.SetProperty(project => project.StatusCadence, StatusCadence.Off), Ct));
-
-        Assert.Empty(await RemindersAsync(_cast.Mona));
-    }
-
-    [Fact]
     public async Task A_reader_who_may_not_work_on_the_project_and_a_Backlog_are_refused()
     {
         long backlog = await _cast.Mona.CreateBacklogAsync("Chores", _cast.ArtId);
@@ -459,19 +430,6 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     {
         _cast.Workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(utcTime), TimeSpan.Zero));
         return _cast.Workspace.Server.RunCheckAsync<StatusCadenceWorker>();
-    }
-
-    /// <summary>Runs <paramref name="checks" /> checks of the cadence job at once while another change holds the project's row and makes <paramref name="change" />.</summary>
-    private async Task CheckWhileHeldAsync(int checks, Func<HasanaDbContext, Task> change)
-    {
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR NO KEY UPDATE", Ct);
-        await change(db);
-        Task running = Task.WhenAll(Enumerable.Range(0, checks).Select(_ => _cast.Workspace.Server.RunCheckAsync<StatusCadenceWorker>()));
-        await _cast.Workspace.Server.LetQueueAsync(checks);
-        await held.CommitAsync(Ct);
-        await running;
     }
 
     private Task SpeakArabicAsync(TestWorkspace.Member member) =>

@@ -29,9 +29,6 @@ internal sealed class FakePullRequest(int number, string repository)
 
     public int Additions { get; set; } = 128;
 
-    /// <summary>Whether the repository has no such pull request any more.</summary>
-    public bool IsMissing { get; set; }
-
     /// <summary>When it was merged or closed, answered once it is.</summary>
     public DateTimeOffset ClosedAt { get; set; } = HasanaServer.START;
 

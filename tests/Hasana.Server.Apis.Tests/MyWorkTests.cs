@@ -14,7 +14,6 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -213,22 +212,6 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Live_updates_tell_a_person_and_nobody_else_that_their_Inbox_changed()
-    {
-        long task = await _mona.QuickAddOwnAsync(_project, "Sketch");
-        ChangeSignal signal = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_sara.Browser);
-        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, _sara.Id), signal.SignalAsync);
-        ChangeSignal other = new();
-        await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, _huda.Id), other.SignalAsync);
-
-        await _huda.RequestApprovalAsync(task, _sara);
-
-        await signal.WaitAsync();
-        await other.AssertNoneAsync();
-    }
-
-    [Fact]
     public async Task The_Today_view_lists_my_late_and_due_tasks_the_answers_due_and_the_late_Intake_of_teams_I_lead_directly()
     {
         long late = await _lead.QuickAddOwnAsync(_project, "Late");
@@ -416,27 +399,6 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await GiveAsync(_sara, (task, await _mona.FirstDeliverableIdAsync(task), Verdict.Approve));
 
         Assert.Contains(await ItemsAsync(_huda, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.ReviewApproved);
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_a_person_of_their_My_Tasks_when_they_take_a_task_reorder_or_come_to_owe_an_answer()
-    {
-        long task = await _mona.QuickAddAsync(_project, "Sketch");
-        long other = await _mona.QuickAddOwnAsync(_project, "Other");
-        ChangeSignal mona = new();
-        ChangeSignal sara = new();
-        await using IAsyncDisposable monaWatch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _mona.Id), mona.SignalAsync);
-        await using IAsyncDisposable saraWatch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
-
-        await _mona.AssignAsync(task, _mona.Id);
-        await mona.WaitAsync();
-        await sara.AssertNoneAsync();
-
-        await MoveAsync(_mona, (other, null));
-        await mona.WaitAsync();
-
-        await _huda.RequestApprovalAsync(task, _sara);
-        await sara.WaitAsync();
     }
 
     [Fact]

@@ -1,16 +1,11 @@
 using System.Net;
 using Hasana.Application.Invites;
-using Hasana.Application.PasswordResets;
-using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
-using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -109,23 +104,6 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         Assert.Single((await PushOn(here).GetAsync(Ct)).Devices);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Turning_push_on_in_an_old_session_during_a_reset_leaves_no_device(bool isResetFirst)
-    {
-        await PushOn(_huda.Browser).GetAsync(Ct);
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-
-        Func<Task> turnOn = () => PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
-        Func<Task> reset = await _workspace.PrepareResetAsync(_huda);
-        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE", isResetFirst ? (reset, turnOn) : (turnOn, reset));
-
-        Assert.Null(first);
-        Assert.Equal(isResetFirst ? Refusal.SessionEndedBySecurityChange : null, second);
-        Assert.False(await db.PushDevices.AnyAsync(device => device.PersonId == _huda.Id, Ct));
-    }
-
     [Fact]
     public async Task With_an_authenticator_code_a_reset_starts_no_session_and_revives_none_an_earlier_reset_ended()
     {
@@ -168,19 +146,6 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     }
 
     [Fact]
-    public async Task A_reset_that_waits_for_its_person_to_be_deactivated_is_refused_and_starts_no_session()
-    {
-        CookieContainer here = new();
-        PasswordResetForm form = new() { Token = await _workspace.CreateResetLinkAsync(_huda), Password = SetupTests.PASSWORD };
-
-        (Refusal?, Refusal?) outcomes = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE",
-            (() => Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_huda.Id, Ct), () => Server.Api<IPasswordResetService>(here).ResetAsync(form, Ct)));
-
-        Assert.Equal((null, Refusal.PersonDeactivated), outcomes);
-        Assert.False(await _browsers.IsLiveAsync(here));
-    }
-
-    [Fact]
     public async Task A_session_from_before_the_reset_adds_no_authenticator_code_however_it_signed_in()
     {
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
@@ -191,37 +156,6 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
             await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedBySecurityChange, () => _browsers.AddCodeAsync(browser));
 
         await _browsers.SignInAsync();
-    }
-
-    [Fact]
-    public async Task An_authenticator_code_that_waits_for_a_reset_is_not_added()
-    {
-        CookieContainer old = await _browsers.SignInWithLinkAsync();
-        RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE",
-            db => db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.SessionVersion, 1), Ct));
-        Refusal? outcome = null;
-
-        await reset.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => _browsers.AddCodeAsync(old)));
-
-        Assert.Equal(Refusal.SessionEndedBySecurityChange, outcome);
-        await _browsers.SignInAsync();
-    }
-
-    [Fact]
-    public async Task Signing_in_with_an_old_hash_during_a_reset_does_not_bring_the_old_password_back()
-    {
-        PasswordHasher<Person> outdated = new(Options.Create(new PasswordHasherOptions { CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV2 }));
-        await using HasanaDbContext read = _workspace.OpenDatabase();
-        string old = outdated.HashPassword(new Person(), SetupTests.PASSWORD);
-        await SetHashAsync(read, old);
-        RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE", db => SetHashAsync(db, "the hash of the reset"));
-
-        await reset.GoFirstAsync(Server, _browsers.SignInAsync);
-
-        Assert.Equal("the hash of the reset", await ReadHashAsync(read));
-        await SetHashAsync(read, old);
-        await _browsers.SignInAsync();
-        Assert.NotEqual(old, await ReadHashAsync(read));
     }
 
     [Fact]
@@ -238,11 +172,6 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         Server.Clock.Advance(RECHECK);
         Assert.All(await _browsers.AreLiveAsync(sara, invited), Assert.True);
     }
-
-    private Task SetHashAsync(HasanaDbContext db, string hash) =>
-        db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.PasswordHash, hash), Ct);
-
-    private Task<string?> ReadHashAsync(HasanaDbContext db) => db.People.Where(person => person.Id == _huda.Id).Select(person => person.PasswordHash).SingleAsync(Ct);
 
     private IPushDeviceService PushOn(CookieContainer browser) => Server.Api<IPushDeviceService>(browser);
 

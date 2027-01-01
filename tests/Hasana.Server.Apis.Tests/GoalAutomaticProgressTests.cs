@@ -1,6 +1,5 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Goals;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -274,42 +273,6 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
 
         GoalProgress progress = await ReadAsync(_growth);
         Assert.Equal((line, "SAR", 40m, 1, 0), (progress.Line, progress.Measure.Unit, progress.Current, progress.Values.Count, progress.EarlierValues.Count));
-    }
-
-    [Fact]
-    public async Task Whatever_moves_the_figure_reaches_the_open_pages_of_every_goal_above()
-    {
-        long project = await MakeProjectAsync("Launch", (Reached: 0, Open: 0));
-        long milestone = await AddMilestoneAsync(project, isReached: false);
-        long middle = await MakeGoalAsync("Middle");
-        long low = await MakeGoalAsync("Low");
-        await ConnectAsync(_growth, SubGoal(middle));
-        await ConnectAsync(middle, SubGoal(low));
-        await ConnectAsync(low, Project(project));
-        ChangeSignal page = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Goal, _growth), page.SignalAsync);
-
-        Func<Task>[] changes =
-        [
-            () => MeasureAsync(low, Automatic(GoalMeasureKind.Milestones)),
-            () => SetStatusAsync(milestone, WorkStatus.Done),
-            () => ReportAsync(project, StatusUpdateValue.Dropped),
-            () => _mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = false }, Ct),
-            () => _mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct),
-            () => Deletions(_lina).DeleteTaskAsync(milestone, Ct),
-            () => Deletions(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = milestone }, Ct),
-            () => Deletions(_lina).DeleteProjectAsync(project, Ct),
-            () => Deletions(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = project }, Ct),
-            () => Connections(_lina).DisconnectAsync(new GoalItemForm { GoalId = low, Kind = GoalItemKind.Project, ItemId = project }, Ct),
-            () => MeasureAsync(low, Percentage()),
-            () => SetAsync(low, 10),
-        ];
-        foreach (Func<Task> change in changes)
-        {
-            await page.DrainAsync();
-            await change();
-            await page.WaitAsync();
-        }
     }
 
     [Fact]

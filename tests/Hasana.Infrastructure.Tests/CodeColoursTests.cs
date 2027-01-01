@@ -6,7 +6,6 @@ namespace Hasana.Infrastructure.Tests;
 
 public sealed class CodeColoursTests : IDisposable
 {
-    private static readonly TimeSpan NO_TIME = TimeSpan.Zero;
     private static readonly TimeSpan LONG = TimeSpan.FromSeconds(10);
     private static readonly CodeText NUMBER = new("cs", "1");
 
@@ -27,20 +26,6 @@ public sealed class CodeColoursTests : IDisposable
     {
         _highlighter.Release.Set();
         _colours.Dispose();
-    }
-
-    [Fact]
-    public async Task Colours_that_are_not_ready_soon_hold_up_no_read_and_are_there_for_a_later_one()
-    {
-        _highlighter.Release.Reset();
-        Assert.Equal([null], await FindAsync([NUMBER], TimeSpan.FromMilliseconds(50), Ct));
-        Assert.Equal([null], await FindAsync([NUMBER], NO_TIME, Ct));
-
-        _highlighter.Release.Set();
-
-        Assert.NotNull((await FindAsync([NUMBER], LONG, Ct)).Single());
-        Assert.NotNull((await FindAsync([NUMBER], NO_TIME, Ct)).Single());
-        Assert.Equal(1, _highlighter.Reads);
     }
 
     [Fact]

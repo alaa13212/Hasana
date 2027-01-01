@@ -22,7 +22,6 @@ using Hasana.Infrastructure.Shifting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Hasana.Domain.Visibility;
 using Hasana.Application.Jobs;
@@ -173,21 +172,6 @@ internal sealed class TestWorkspace : IAsyncDisposable
         await db.SaveChangesAsync(Ct);
     }
 
-    /// <summary>Waits until that many calls wait for a lock in this workspace's database, which must be its own.</summary>
-    public Task WaitForBlockedAsync(int count) => Server.WaitForBlockedAsync(count);
-
-    /// <summary>Starts <paramref name="changes" /> at once while another transaction holds the rows <paramref name="holding" /> locks until they queue for them, in either order.</summary>
-    public async Task WhileHeldAsync(FormattableString holding, params Func<Task>[] changes)
-    {
-        await using HasanaDbContext db = OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync(holding, Ct);
-        Task running = Task.WhenAll(changes.Select(change => Task.Run(change, Ct)));
-        await Server.LetQueueAsync(changes.Length);
-        await held.CommitAsync(Ct);
-        await running;
-    }
-
     /// <summary>How many items of <paramref name="kind" /> <paramref name="member" /> has across every Inbox queue.</summary>
     public async Task<int> ToldAsync(Member member, NoticeKind kind)
     {
@@ -216,18 +200,6 @@ internal sealed class TestWorkspace : IAsyncDisposable
             await using HasanaDbContext db = OpenDatabase();
             return !await db.DateChanges.AnyAsync(Ct) && !await db.AssignmentChanges.AnyAsync(Ct) && !await db.StatusChanges.AnyAsync(Ct) && !await db.MergeChanges.AnyAsync(Ct);
         }, "The expiry job did not run.");
-    }
-
-    /// <summary>Lets the job worker run until only <paramref name="count" /> files are kept.</summary>
-    public async Task RunJobsUntilFilesKeptAsync(int count)
-    {
-        for (int attempt = 0; attempt < 400 && Server.Files.Keys.Count > count; attempt++)
-        {
-            Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Equal(count, Server.Files.Keys.Count);
     }
 
     /// <summary>Makes <paramref name="member" /> a Follower of a task straight in the database.</summary>

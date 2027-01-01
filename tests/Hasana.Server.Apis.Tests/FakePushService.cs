@@ -10,8 +10,8 @@ using System.Text.Json.Nodes;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>
-///     The push services answering Hasana's messages in-process: they check who signed each message, and take it, answer it as the test says, or
-///     never answer.
+///     The push services answering Hasana's messages in-process: they check who signed each message, and take it or answer it as the
+///     test says.
 /// </summary>
 internal sealed class FakePushService : HttpMessageHandler
 {
@@ -26,12 +26,6 @@ internal sealed class FakePushService : HttpMessageHandler
 
     /// <summary>How long a refusal asks to wait.</summary>
     public TimeSpan? RetryAfter { get; set; }
-
-    /// <summary>Whether no message is ever answered.</summary>
-    public bool IsSilent { get; set; }
-
-    /// <summary>The one device whose messages are answered while <see cref="IsSilent" />; null for none.</summary>
-    public FakePushDevice? AnsweredDevice { get; set; }
 
     /// <summary>How many messages reached the services, taken or not.</summary>
     public int Asked => Volatile.Read(ref _asked);
@@ -49,8 +43,6 @@ internal sealed class FakePushService : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _asked);
-        if (IsSilent && AnsweredDevice?.Address != request.RequestUri!.OriginalString)
-            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
         if (Refusal is { } status && (RefusedDevice is null || RefusedDevice.Address == request.RequestUri!.OriginalString))
         {
             HttpResponseMessage refusal = new(status);

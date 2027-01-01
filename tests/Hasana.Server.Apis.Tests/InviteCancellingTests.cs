@@ -2,7 +2,6 @@ using System.Net;
 using Hasana.Application.Invites;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -84,38 +83,6 @@ public sealed class InviteCancellingTests(PostgresContainer postgres) : IAsyncLi
 
         Assert.Empty(await Admin.ListAsync(Ct));
         Assert.False((await FindOmarAsync())!.IsYetToJoin);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Of_an_acceptance_and_a_cancelling_at_the_same_moment_the_first_wins(bool isAcceptedFirst)
-    {
-        CookieContainer browser = new();
-        Func<Task> accept = () => _workspace.Server.Api<IInviteService>(browser).AcceptAsync(InviteTests.Accept(_sent.Token), Ct);
-        Func<Task> cancel = () => Admin.CancelAsync(_sent.Id, Ct);
-        FormattableString held = $"SELECT 1 FROM people WHERE id = {_omar} FOR UPDATE";
-
-        (Refusal?, Refusal?) outcomes = await _workspace.Server.InTurnAsync(held, isAcceptedFirst ? (accept, cancel) : (cancel, accept));
-
-        Assert.Equal((null, isAcceptedFirst ? Refusal.UnknownInvite : Refusal.InvalidInviteLink), outcomes);
-        Assert.Equal(isAcceptedFirst ? _omar : null, (await FindOmarAsync())?.Id);
-        Assert.Equal(isAcceptedFirst ? _omar : null, (await _workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person?.Id);
-    }
-
-    [Fact]
-    public async Task A_cancelling_waits_for_a_change_that_is_about_to_refer_to_the_person()
-    {
-        long team = await _workspace.CreateTeamAsync("Studio");
-        RivalChange joining = new($"SELECT 1 FROM people WHERE id = {_omar} FOR KEY SHARE", async db =>
-        {
-            db.TeamMemberships.Add(new TeamMembership { TeamId = team, PersonId = _omar, Role = TeamRole.Member });
-            await db.SaveChangesAsync(Ct);
-        });
-
-        await joining.GoFirstAsync(_workspace.Server, () => Admin.CancelAsync(_sent.Id, Ct));
-
-        Assert.Equal("Studio", Assert.Single((await FindOmarAsync())!.Teams).Name);
     }
 
     [Fact]

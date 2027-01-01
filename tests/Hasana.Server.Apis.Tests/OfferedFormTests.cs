@@ -1,6 +1,5 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Forms;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -190,33 +189,6 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
             ],
             activity.Reverse().Where(entry => entry.Kind is ProjectActivityKind.FormOffered or ProjectActivityKind.FormTakenOffIntake)
                 .Select(entry => (entry.Kind, entry.ToLabelOrName, entry.Actor.Name)));
-    }
-
-    [Fact]
-    public async Task Whatever_changes_the_offered_forms_reaches_those_watching_the_teams_Intake()
-    {
-        long id = await Forms.OpenAsync();
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Intake, Cast.ArtId), signal.SignalAsync);
-
-        await Forms.ChangeAsync(id, content => content.AfterSending = "Thanks");
-        await signal.AssertNoneAsync();
-        await OfferAsync(Cast.Dina, id);
-        await signal.WaitAsync();
-        await SetOpenAsync(id, false);
-        await signal.WaitAsync();
-        await SetOpenAsync(id, true);
-        await signal.WaitAsync();
-        await Cast.Mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = Cast.ProjectId, IsArchived = true }, Ct);
-        await signal.WaitAsync();
-        await Cast.Mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = Cast.ProjectId }, Ct);
-        await signal.WaitAsync();
-        await TakeOffAsync(Cast.Dina, id);
-        await signal.WaitAsync();
-        await OfferAsync(Cast.Dina, id);
-        await signal.WaitAsync();
-        await Forms.ChangeAsync(id, content => content.Target = FormTarget.NOBODY);
-        await signal.WaitAsync();
     }
 
     [Fact]

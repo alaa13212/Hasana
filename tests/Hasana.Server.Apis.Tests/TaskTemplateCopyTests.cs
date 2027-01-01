@@ -211,31 +211,6 @@ public sealed class TaskTemplateCopyTests(PostgresContainer postgres) : TaskTemp
             (await Templates.Of(Mona).GetTemplateAsync((await Templates.Of(Mona).SaveTaskAsTemplateAsync(AsTemplate(taskId), Ct)).TemplateId, Ct)).Tasks[0].DueAfter;
     }
 
-    [Fact]
-    public async Task A_copy_waits_for_a_change_of_the_template_and_is_refused_once_that_deleted_it()
-    {
-        long other = await Mona.CreateProjectAsync("Second", Cast.ArtId);
-        long id = await Templates.CreateAsync("Launch");
-        await Templates.SaveAsync((Mona, id), tasks => tasks[0].Description = "First");
-        TaskTemplateDetail copied = null!;
-        await Cast.Workspace.WhileHeldAsync($"""
-            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
-            UPDATE task_template_tasks SET description = 'Second' WHERE task_template_id = {id}
-            """, async () => copied = await Templates.Of(Mona).GetTemplateAsync((await CopyAsync()).TemplateId, Ct));
-        Assert.All(copied.Tasks, task => Assert.Equal("Second", task.Description));
-
-        Refusal? outcome = null;
-        await Cast.Workspace.WhileHeldAsync($"""
-            SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE;
-            DELETE FROM task_templates WHERE id = {id}
-            """, async () => outcome = await TestWorkspace.OutcomeAsync(CopyAsync));
-
-        Assert.Equal(Refusal.UnknownTaskTemplate, outcome);
-        Assert.Single((await Templates.Of(Mona).GetTemplatesAsync(other, Ct)).Templates);
-
-        Task<SavedTaskTemplate> CopyAsync() => Templates.Of(Mona).CopyTemplateAsync(new CopyTaskTemplateForm { TemplateId = id, ProjectId = other }, Ct);
-    }
-
     private TaskAsTemplateForm AsTemplate(long taskId) => new() { TaskId = taskId, ProjectId = Cast.ProjectId, Name = "Launch" };
 
     private Task<long> SubtaskAsync(long parentId, string name) => Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);

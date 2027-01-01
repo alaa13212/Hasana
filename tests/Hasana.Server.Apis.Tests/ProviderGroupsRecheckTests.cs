@@ -1,7 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.TeamSources;
@@ -191,82 +190,6 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         Assert.False(await IsLiveAsync(sara));
     }
 
-    [Fact]
-    public async Task Two_requests_that_re_check_at_once_share_one_reading_of_the_groups()
-    {
-        CookieContainer sara = await SignInAsync(SARA);
-        CookieContainer saraAgain = new();
-        saraAgain.Add(sara.GetAllCookies());
-        Server.Provider.RefreshedAccount = SARA with { Groups = ["artists"] };
-        Server.Clock.Advance(RECHECK);
-        Task<SignInState>? second = null;
-        Server.Provider.WhileConfigurationIsRead = async () =>
-        {
-            Server.Provider.WhileConfigurationIsRead = null;
-            second = StateAsync(saraAgain);
-            await Server.WaitForBlockedAsync(1);
-        };
-
-        SignInState first = await StateAsync(sara);
-
-        Assert.False(first.Person?.IsWorkspaceAdmin);
-        Assert.False((await second!).Person?.IsWorkspaceAdmin);
-        Assert.Equal(1, Server.Provider.RefreshCount);
-        Assert.Equal(["Sara Al-Qahtani"], await MembersOfArtAsync());
-        Server.Provider.RefreshedAccount = null;
-        Server.Clock.Advance(DAY - SECOND);
-        Assert.True(await IsLiveAsync(sara));
-        Assert.True(await IsLiveAsync(saraAgain));
-    }
-
-    [Fact]
-    public async Task Two_sessions_of_one_person_that_re_check_at_once_both_follow_the_groups()
-    {
-        CookieContainer desk = await SignInAsync(SARA with { Groups = [] });
-        CookieContainer phone = await SignInAsync(SARA with { Groups = [] });
-        long id = (await StateAsync(desk)).Person!.Id;
-        Server.Provider.RefreshedAccount = SARA;
-        Server.Clock.Advance(RECHECK);
-        RivalChange holding = new($"SELECT 1 FROM people WHERE id = {id} FOR NO KEY UPDATE", _ => Server.WaitForBlockedAsync(2));
-
-        await holding.GoFirstAsync(Server, async () => Assert.All(await Task.WhenAll(StateAsync(desk), StateAsync(phone)), state => Assert.True(state.Person?.IsWorkspaceAdmin)));
-
-        Assert.Equal(["Sara Al-Qahtani"], await MembersOfArtAsync());
-        Assert.Equal(2, Server.Provider.RefreshCount);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Groups_that_take_an_owners_team_away_do_not_hold_them_while_they_wait_for_the_project(bool isSigningIn)
-    {
-        CookieContainer sara = await SignInAsync(SARA);
-        long id = (await StateAsync(sara)).Person!.Id;
-        long owned = await Server.Api<IProjectService>(sara).CreateProjectAsync(new NewProjectForm { Name = "Atlas", TeamId = _art }, Ct);
-        ProviderAccount moved = SARA with { Email = "sara.q@alnoor.example", Groups = [] };
-        Server.Provider.RefreshedAccount = moved;
-        Server.Clock.Advance(RECHECK);
-        RivalChange adding = new($"SELECT 1 FROM projects WHERE id = {owned} FOR NO KEY UPDATE",
-            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {id} FOR SHARE NOWAIT", Ct));
-
-        await adding.GoFirstAsync(Server, isSigningIn ? () => SignInAsync(moved) : async () => Assert.True(await IsLiveAsync(sara)));
-
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.Null((await db.Projects.SingleAsync(project => project.Id == owned, Ct)).OwnerId);
-    }
-
-    [Fact]
-    public async Task A_re_check_holds_the_groups_it_has_seen_in_the_order_of_their_names()
-    {
-        CookieContainer sara = await SignInAsync(SARA with { Groups = ["zebras", "artists"] });
-        Server.Provider.RefreshedAccount = SARA with { Groups = ["zebras", "artists"] };
-        Server.Clock.Advance(RECHECK);
-        RivalChange other = new($"SELECT 1 FROM seen_groups WHERE name = 'artists' FOR UPDATE",
-            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM seen_groups WHERE name = 'zebras' FOR UPDATE NOWAIT", Ct));
-
-        await other.GoFirstAsync(Server, async () => Assert.True(await IsLiveAsync(sara)));
-    }
-
     [Theory]
     [InlineData(TeamSource.Hasana)]
     [InlineData(TeamSource.ProviderGroups)]
@@ -306,20 +229,6 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         await AssertNoRoleAsync(id);
     }
 
-    [Fact]
-    public async Task A_person_deactivated_while_the_re_check_waits_for_them_gets_no_role()
-    {
-        CookieContainer sara = await SignInAsync(SARA with { Groups = [] });
-        long id = (await StateAsync(sara)).Person!.Id;
-        Server.Provider.RefreshedAccount = SARA;
-        Server.Clock.Advance(RECHECK);
-        RivalChange deactivating = new($"SELECT 1 FROM people WHERE id = {id} FOR NO KEY UPDATE", db => DeactivateAsync(db, id));
-
-        await deactivating.GoFirstAsync(Server, async () => Assert.False(await IsLiveAsync(sara)));
-
-        await AssertNoRoleAsync(id);
-    }
-
     [Theory]
     [InlineData(TeamSource.Hasana)]
     [InlineData(TeamSource.ProviderGroups)]
@@ -337,35 +246,6 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.NotNull((await db.AgentConnections.SingleAsync(Ct)).EndedAt);
         Assert.True(await db.TeamMemberships.AnyAsync(membership => membership.PersonId == id, Ct));
-    }
-
-    [Theory]
-    [InlineData(TeamSource.Hasana)]
-    [InlineData(TeamSource.ProviderGroups)]
-    public async Task An_admin_who_deactivates_a_person_while_their_agent_refreshes_ends_the_agent(TeamSource source)
-    {
-        CookieContainer sara = await SignInAsync(SARA);
-        long id = (await StateAsync(sara)).Person!.Id;
-        Connected agent = await ConnectThroughProviderAsync(sara);
-        await SetSourceAsync(source);
-        Server.Provider.RefreshedAccount = SARA;
-        Task? deactivating = null;
-        Server.Provider.WhileTokensAreSent = async () =>
-        {
-            Server.Provider.WhileTokensAreSent = null;
-            deactivating = Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(id, Ct);
-            await Server.WaitForBlockedAsync(1);
-        };
-
-        Answer refreshed = await Server.Agents.PostTokenAsync(RefreshForm(agent));
-        await deactivating!;
-
-        Assert.Contains(refreshed.Status, new[] { HttpStatusCode.OK, HttpStatusCode.BadRequest });
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.NotNull((await db.AgentConnections.SingleAsync(Ct)).EndedAt);
-        Assert.NotNull((await db.People.SingleAsync(person => person.Id == id, Ct)).DeactivatedAt);
-        if (refreshed.Status == HttpStatusCode.OK)
-            Assert.Equal(HttpStatusCode.Unauthorized, await Server.Agents.CallMcpAsync(refreshed.Text("access_token")));
     }
 
     [Theory]

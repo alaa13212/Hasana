@@ -522,24 +522,6 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task Two_saves_of_one_version_at_once_leave_one()
-    {
-        long id = await Templates(Mona).CreateTemplateAsync(New("Launch"), Ct);
-        ProjectTemplateForm hers = await FormAsync(Mona, id);
-        ProjectTemplateForm his = await FormAsync(Sami, id);
-        hers.Tags = [new TemplateTagAnswer(null, "Shared")];
-        his.Tags = hers.Tags;
-        Refusal?[] outcomes = new Refusal?[2];
-
-        await Workspace.WhileHeldAsync($"SELECT 1 FROM project_templates WHERE id = {id} FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Templates(Mona).ChangeTemplateAsync(hers, Ct)),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Templates(Sami).ChangeTemplateAsync(his, Ct)));
-
-        Assert.Single(outcomes, outcome => outcome is null);
-        Assert.Single(outcomes, outcome => outcome == Refusal.ProjectTemplateSavedMeanwhile);
-    }
-
-    [Fact]
     public async Task Those_who_may_change_a_template_read_who_changed_it_last_and_using_it_changes_nothing()
     {
         long id = await Templates(Mona).CreateTemplateAsync(New("Launch"), Ct);

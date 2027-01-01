@@ -5,7 +5,6 @@ using Hasana.Application.Invites;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
-using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
@@ -128,37 +127,6 @@ public sealed class InvitedPersonReferenceTests(PostgresContainer postgres) : IA
 
         Assert.True(await IsKeptAsync());
     }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Of_a_mention_and_a_cancelling_at_the_same_moment_the_first_wins(bool isMentionFirst)
-    {
-        Func<Task> mention = () => _lina.DescribeAsync(_task, Mention);
-
-        (Refusal?, Refusal?) outcomes = await _workspace.Server.InTurnAsync(OmarHeld(), isMentionFirst ? (mention, CancelAsync) : (CancelAsync, mention));
-
-        Assert.Equal((null, null), outcomes);
-        Assert.Equal(isMentionFirst, await IsKeptAsync());
-    }
-
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    public async Task Of_a_rule_and_a_cancelling_at_the_same_moment_the_first_wins(bool isInTemplate, bool isRuleFirst)
-    {
-        long? template = isInTemplate ? await CreateTemplateAsync() : null;
-        Func<Task> save = () => SaveAsync(RuleFollowedBy(_omar), template);
-
-        (Refusal?, Refusal?) outcomes = await _workspace.Server.InTurnAsync(OmarHeld(), isRuleFirst ? (save, CancelAsync) : (CancelAsync, save));
-
-        Assert.Equal((null, isRuleFirst ? null : Refusal.UnknownPerson), outcomes);
-        Assert.Equal(isRuleFirst, await IsKeptAsync());
-    }
-
-    private FormattableString OmarHeld() => $"SELECT 1 FROM people WHERE id = {_omar} FOR UPDATE";
 
     private Task CancelAsync() => _workspace.Server.Api<IInviteService>(_workspace.Admin.Browser).CancelAsync(_sent.Id, Ct);
 

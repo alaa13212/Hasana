@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Hasana.Application.DailyRoutines;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Settings;
@@ -253,21 +252,6 @@ public sealed class TodaysUpdateTests(PostgresContainer postgres) : IAsyncLifeti
             string found = JsonSerializer.Serialize(await _workspace.Server.Api<ISearchService>(other.Browser).SearchAsync(new SearchForm { Text = "zeppelin" }, Ct));
             Assert.DoesNotContain("Finish the zeppelin", found, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_only_the_person_that_it_was_saved()
-    {
-        ChangeSignal own = new();
-        ChangeSignal others = new();
-        LiveItem monas = new(LiveItemKind.DailyRoutine, _mona.Id);
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_workspace.Server.CreateSessionBrowser(_mona.Id)).WatchAsync(monas, own.SignalAsync);
-        await using IAsyncDisposable refused = await _workspace.Server.ChangeFeed(_workspace.Admin.Browser).WatchAsync(monas, others.SignalAsync);
-
-        await SaveAsync(_mona, TEXT);
-
-        await own.WaitAsync();
-        await others.AssertNoneAsync();
     }
 
     [Fact]

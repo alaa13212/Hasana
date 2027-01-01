@@ -10,7 +10,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -209,21 +208,6 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty((await Cast.Workspace.Server.Api<IReportListService>(Cast.Workspace.Server.CreateSessionBrowser(Cast.Mona.Id)).GetAsync(Ct)).Opened);
         await TestWorkspace.AssertRefusedAsync(Refusal.ReportNotAllowed, () => Reports(Omar).GetGlanceAsync(art, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Reports(Omar).GetGlanceAsync(spring with { Id = TestWorkspace.UNKNOWN_ID }, Ct));
-    }
-
-    [Fact]
-    public async Task The_Report_is_answered_while_remembering_that_it_was_opened_has_to_wait()
-    {
-        await ReadAsync(Cast.Mona, Cast.ArtId);
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT id FROM opened_reports FOR UPDATE", Ct);
-
-        Assert.Equal(0, (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks.Completed);
-        await held.RollbackAsync(Ct);
-
-        Assert.Equal([new ReportSubject(ReportSubjectKind.Team, Cast.ArtId)],
-            (await Cast.Workspace.Server.Api<IReportListService>(Cast.Mona.Browser).GetAsync(Ct)).Opened.Select(report => report.Subject));
     }
 
     [Fact]

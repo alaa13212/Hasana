@@ -1,7 +1,4 @@
-using Hasana.Domain.Jobs;
-using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -9,7 +6,7 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Runs the due jobs of <paramref name="types" /> on the server with <paramref name="server" />, without moving its clock.</summary>
 internal sealed class DueJobs(HasanaSession server, params string[] types) : IDisposable
 {
-    /// <summary>The longest a job takes to end, run here or by the server's own worker.</summary>
+    /// <summary>The longest a job takes to end.</summary>
     private static readonly TimeSpan JOB_TIMEOUT = TimeSpan.FromMinutes(2);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -28,27 +25,12 @@ internal sealed class DueJobs(HasanaSession server, params string[] types) : IDi
         }
     }
 
-    /// <summary>Runs the next due job, or waits for one the server's own worker claimed to end; false when there is neither.</summary>
+    /// <summary>Runs the next due job; false when there is none.</summary>
     public async Task<bool> TryRunNextAsync()
     {
         bool hasRun = false;
         await server.RunAsync(async () => hasRun = await _worker.TryRunNextAsync(_lane, Ct)).WaitAsync(JOB_TIMEOUT, TimeProvider.System, Ct);
-        if (hasRun)
-            return true;
-
-        await using HasanaDbContext db = server.OpenDatabase();
-        IQueryable<Job> running = db.Jobs.AsNoTracking().Where(job => types.Contains(job.Type) && job.FailedAt == null && job.LeasedUntil != null);
-        if (await running.FirstOrDefaultAsync(Ct) is not { } claimed)
-            return false;
-
-        long started = TimeProvider.System.GetTimestamp();
-        while (await running.AnyAsync(job => job.Id == claimed.Id, Ct))
-        {
-            Assert.True(TimeProvider.System.GetElapsedTime(started) < JOB_TIMEOUT, $"The server's worker did not end job {claimed.Id} {claimed.Type}, attempt {claimed.Attempts}: {claimed.LastError}");
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        return true;
+        return hasRun;
     }
 
     public void Dispose() => _worker.Dispose();

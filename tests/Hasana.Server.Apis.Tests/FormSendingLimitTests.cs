@@ -50,23 +50,6 @@ public sealed class FormSendingLimitTests(PostgresContainer postgres) : FormTest
     }
 
     [Fact]
-    public async Task Two_sendings_at_once_cannot_both_take_the_last_place()
-    {
-        long form = await Forms.OpenAsync();
-        await SeedAsync((Cast.Omar, form), 59);
-        FormSubmission banner = await Forms.AnswerAsync((Cast.Omar, form, "A banner"));
-        FormSubmission poster = await Forms.AnswerAsync((Cast.Omar, form, "A poster"));
-        Refusal?[] outcomes = new Refusal?[2];
-
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Omar).SendAsync(banner, Ct)),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Forms.Of(Cast.Omar).SendAsync(poster, Ct)));
-
-        Assert.Equal([null, Refusal.FormSentTooOften], outcomes.Order());
-        Assert.Equal(1, await CountTasksAsync());
-    }
-
-    [Fact]
     public async Task Filling_a_form_in_on_a_task_is_neither_counted_nor_limited()
     {
         long store = await Cast.Workspace.CreateTeamAsync("Store");

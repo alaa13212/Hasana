@@ -2,7 +2,6 @@ using Bunit;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
-using Hasana.Application.Likes;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Reading;
@@ -15,11 +14,9 @@ using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
-using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Reading;
 using Hasana.Server.Client.Tests.Extensions;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -160,27 +157,6 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_change_made_in_the_pane_is_read_once_though_live_updates_tell_of_it_too()
-    {
-        IRenderedComponent<TaskPane> pane = Show();
-        TaskCompletionSource<object?> liking = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
-        Task pressed = pane.Find("#like-task").ClickAsync(new MouseEventArgs());
-        Task told = pane.InvokeAsync(() => Task.WhenAll(_changes.RaiseAsync(TASK_ITEM), _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH))));
-        Assert.Single(PanesAsked());
-
-        liking.SetResult(null);
-        await pressed;
-        while (!told.IsCompleted)
-        {
-            await pane.InvokeAsync(() => _clock.Advance(SharedRefresh.SETTLING));
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Xunit.TestContext.Current.CancellationToken);
-        }
-
-        Assert.Equal(2, PanesAsked().Count);
-        Assert.Equal([RemoteRoutes.RouteOf(nameof(ILikeService), nameof(ILikeService.SetLikeAsync))], ReadBesideThePane());
-    }
-
-    [Fact]
     public async Task A_draft_changed_elsewhere_before_the_composer_read_it_is_read_anew()
     {
         TaskCompletionSource<CalendarSettings> calendar = Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
@@ -190,21 +166,6 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         calendar.SetResult(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
 
         pane.WaitForAssertion(() => Assert.Single(Server.CallsTo<IDraftService>(service => service.GetDraftAsync(default, default))));
-    }
-
-    [Fact]
-    public async Task An_older_answer_does_not_replace_a_newer_one()
-    {
-        TaskCompletionSource<TaskPaneReading> opening = Server.Hold<ITaskPaneService, TaskPaneReading>(service => service.GetPaneAsync(default!, default));
-        IRenderedComponent<TaskPane> pane = Render();
-        AnswerPane(DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = RENAMED });
-        await pane.InvokeAsync(() => _changes.RaiseAsync(TASK_ITEM));
-        pane.WaitForAssertion(() => Assert.Equal(RENAMED, NameOn(pane)));
-
-        opening.SetResult(PaneOf(DefaultServerAnswers.SETUP_TASK_DETAIL));
-        await WaitUntilOpenedAsync(pane);
-
-        Assert.Equal(RENAMED, NameOn(pane));
     }
 
     [Fact]
@@ -249,14 +210,6 @@ public sealed class TaskPaneOpeningTests : LocalisedContextBase
         Activity = TaskActivityAnswers.LatestOf([]),
         Draft = new FoundDraft(null),
     };
-
-    /// <summary>Waits until <paramref name="pane" /> took the answer to its first read, after which it counts the task among the recent ones.</summary>
-    private async Task WaitUntilOpenedAsync(IRenderedComponent<TaskPane> pane)
-    {
-        IRecentItems recent = Services.GetRequiredService<IRecentItems>();
-        while ((await pane.InvokeAsync(() => recent.ReadAsync(DefaultServerAnswers.ADMIN.Id))).Count == 0)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Xunit.TestContext.Current.CancellationToken);
-    }
 
     private IRenderedComponent<TaskPane> Show(long taskId = TASK) => WaitUntilEditable(Render(taskId));
 

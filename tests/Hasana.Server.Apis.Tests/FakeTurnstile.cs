@@ -22,9 +22,6 @@ internal sealed class FakeTurnstile : HttpMessageHandler
     /// <summary>Whether it refuses every secret.</summary>
     public bool ShouldRefuseKeys { get; set; }
 
-    /// <summary>Whether it takes calls and never answers.</summary>
-    public bool IsSilent { get; set; }
-
     /// <summary>Whether it answers every call with a server error that is no JSON.</summary>
     public bool IsDown { get; set; }
 
@@ -46,9 +43,6 @@ internal sealed class FakeTurnstile : HttpMessageHandler
         _asked.Enqueue(asked);
         if (WhileAsked is { } happening)
             await happening();
-
-        if (IsSilent)
-            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
 
         if (IsDown)
             return new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>Bad gateway</html>") };

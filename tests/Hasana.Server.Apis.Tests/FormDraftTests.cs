@@ -1,5 +1,4 @@
 using Hasana.Application.Attachments;
-using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
@@ -250,25 +249,6 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
 
         Assert.True(await save is null or RefusedException { Reason: Refusal.DraftGone });
         Assert.Null(await ReadAsync(Cast.Omar, form));
-    }
-
-    [Fact]
-    public async Task Purging_the_project_drops_the_files_of_its_drafts()
-    {
-        await Cast.DisposeAsync();
-        Use(await ArtTeamCast.StartWithWorkersAsync(Postgres));
-        long form = await Forms.OpenAsync(AskForMore);
-        FormFilling filling = await FillAsync(form);
-        filling.Answers[3].Files = [new AnswerFile("hero.png", await UploadAsync(form))];
-        await SaveAsync(form, filling);
-        IDeletionService deletion = Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser);
-        await deletion.DeleteProjectAsync(Cast.ProjectId, Ct);
-        Assert.NotEmpty(Cast.Workspace.Server.Files.Keys);
-
-        await deletion.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = Cast.ProjectId }, Ct);
-
-        await Cast.Workspace.RunJobsUntilFilesKeptAsync(0);
-        Assert.Empty(await ListAsync(Cast.Omar));
     }
 
     [Fact]

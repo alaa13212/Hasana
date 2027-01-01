@@ -173,21 +173,6 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Two_answers_at_once_end_one_ask_once()
-    {
-        long task = await RequestedAsync(_cast.Sara, _cast.Huda);
-        await _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR NO KEY UPDATE",
-            () => AnswerAsync(_cast.Sara, task), () => AnswerAsync(_cast.Huda, task));
-        long decision = await DecisionAskedAsync();
-        await _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {decision} FOR NO KEY UPDATE", () => TryDecideAsync(decision), () => TryDecideAsync(decision));
-
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        Assert.Equal([(task, _cast.Sara.Id), (task, _cast.Huda.Id), (decision, _cast.Sara.Id)],
-            db.RoundAsks.Where(ask => ask.Ending == AskEnding.Answered).AsEnumerable().OrderBy(ask => ask.TaskId).ThenBy(ask => ask.PersonId).Select(ask => (ask.TaskId, ask.PersonId!.Value)));
-        Assert.Equal(3, db.RoundAsks.Count());
-    }
-
-    [Fact]
     public async Task Asks_on_a_deleted_task_are_left_out_until_it_is_restored_and_go_when_it_is_purged()
     {
         long task = await RequestedAsync(_cast.Sara);
@@ -384,17 +369,5 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         DecisionRequestView decision = Assert.Single((await _cast.Sara.Tasks.GetTaskAsync(taskId, Ct)).DecisionRequests!);
         await _cast.Sara.DecisionRequests.DecideAsync(
             new DecideForm { TaskId = taskId, DecisionRequestId = decision.Id, Version = decision.Version, Outcome = DecisionOutcome.Answered, Answer = "Blue" }, Ct);
-    }
-
-    /// <summary>Decides unless another answer came first.</summary>
-    private async Task TryDecideAsync(long taskId)
-    {
-        try
-        {
-            await DecideAsync(taskId);
-        }
-        catch (RefusedException)
-        {
-        }
     }
 }

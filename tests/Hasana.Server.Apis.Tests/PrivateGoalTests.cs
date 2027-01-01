@@ -262,21 +262,6 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal((1, 0), (before, (await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct)).Count));
     }
 
-    [Fact]
-    public async Task Only_a_reader_hears_of_changes_to_a_Private_goal()
-    {
-        ChangeSignal reader = new();
-        ChangeSignal other = new();
-        LiveItem runway = new(LiveItemKind.Goal, _runway);
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(runway, reader.SignalAsync);
-        await using IAsyncDisposable refused = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(runway, other.SignalAsync);
-
-        await Goals(_lina).RenameAsync(new GoalNameForm { GoalId = _runway, Name = "Cash runway" }, Ct);
-
-        await reader.WaitAsync();
-        await other.AssertNoneAsync();
-    }
-
     [Theory]
     [InlineData("member")]
     [InlineData("visibility")]

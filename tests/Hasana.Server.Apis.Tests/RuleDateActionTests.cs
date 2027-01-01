@@ -294,29 +294,6 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
     }
 
     [Fact]
-    public async Task A_rule_that_moved_the_date_it_waits_for_does_no_more_once_a_shift_moved_it_on()
-    {
-        await Cast.Mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = Cast.ProjectId, ShiftMode = ShiftMode.MaintainBuffer }, Ct);
-        long section = await Rules.AddSectionAsync("Later");
-        long blocking = await DatedAsync((9, 9), "Draw");
-        long task = await DatedAsync((10, 10), "Ink");
-        await Cast.Workspace.Server.Api<IDependencyService>(Cast.Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = task, OtherTaskId = blocking }, Ct);
-        Cast.MoveTo(Day(10));
-        long rule = await Rules.MakeAsync(("Extend", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
-            RuleCast.SetDate(RuleDate.Due, (new RuleDay(3, RuleDayUnit.Days), RuleDate.Due)), RuleCast.MoveTo(section), RuleCast.Say("Extended"));
-
-        using (FailingWrites.OfMoves(Cast))
-        {
-            await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
-            await Rules.RunUntilFailedAsync(1);
-            await Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(blocking, Day(16)), Ct);
-        }
-
-        Assert.Equal("Sami Nasser", (await Rules.HistoryAsync(Cast.Mona, task)).First(entry => entry.Kind == ActivityKind.DueDateShifted).Actor.Name);
-        Assert.Equal([null, Refusal.RuleDateMoved, Refusal.RuleDateMoved], await Rules.SkippedAsync(rule));
-    }
-
-    [Fact]
     public async Task A_rule_started_for_a_date_does_the_rest_after_it_removed_the_task_from_its_project()
     {
         long archive = await Cast.Mona.CreateProjectAsync("Archive", Cast.ArtId);

@@ -9,8 +9,6 @@ internal sealed class DeadlockCount : DbCommandInterceptor
 {
     private int _count;
 
-    public int Count => _count;
-
     public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
     {
         if (eventData.Exception is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })

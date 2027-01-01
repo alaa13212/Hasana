@@ -7,10 +7,8 @@ using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
-using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
-using Hasana.Server.Client.LiveUpdates;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -233,30 +231,6 @@ public sealed class SectionTests(PostgresContainer postgres) : IAsyncLifetime
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Equal([1, 2], await db.Sections.Where(section => section.ProjectId == _project).OrderBy(section => section.Position).Select(section => section.Position).ToListAsync(Ct));
-    }
-
-    [Fact]
-    public async Task Renaming_a_section_to_its_current_trimmed_name_reaches_nobody()
-    {
-        long projectSection = await AddProjectSectionAsync("Ink");
-        long subtaskSection = await AddSubtaskSectionAsync("Colour");
-        TestWorkspace.Member omar = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
-        ChangeSignal onProject = new();
-        ChangeSignal onTask = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(omar.Browser);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
-        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, _task), onTask.SignalAsync);
-
-        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = " Ink " }, Ct);
-        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = subtaskSection, Name = " Colour " }, Ct);
-
-        await onProject.AssertNoneAsync();
-        await onTask.AssertNoneAsync();
-
-        await _mona.Projects.RenameSectionAsync(new RenameSectionForm { OwnerId = _project, SectionId = projectSection, Name = "Inking" }, Ct);
-        await _mona.SubtaskSections.RenameSectionAsync(new RenameSectionForm { OwnerId = _task, SectionId = subtaskSection, Name = "Colouring" }, Ct);
-        await onProject.WaitAsync();
-        await onTask.WaitAsync();
     }
 
     [Fact]

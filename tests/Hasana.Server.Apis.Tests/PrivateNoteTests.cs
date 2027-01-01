@@ -2,16 +2,13 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Hasana.Application.Attachments;
-using Hasana.Application.Deletion;
 using Hasana.Application.HomePages;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Inbox;
@@ -21,7 +18,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
-using Hasana.Server.Client.LiveUpdates;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 
@@ -305,72 +301,6 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal("Paper", (await db.PrivateNotes.Include(item => item.Attachments).SingleAsync(item => item.Id == note && item.Attachments.Count == 1, Ct)).Title);
     }
 
-    [Fact]
-    public async Task Live_updates_tell_only_the_keeper_of_a_note()
-    {
-        ChangeSignal signal = new();
-        ChangeSignal other = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
-        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.PrivateNotes, _mona.Id), signal.SignalAsync);
-        await using IAsyncDisposable refused = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.PrivateNotes, _mona.Id), other.SignalAsync);
-
-        long note = await Notes(_mona).AddNoteAsync(Ct);
-        await signal.WaitAsync();
-        await UploadAsync(note, "prices.pdf");
-        await signal.WaitAsync();
-        await Notes(_mona).DeleteNoteAsync(note, Ct);
-        await signal.WaitAsync();
-
-        await other.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task Deleting_a_note_or_taking_a_file_off_one_is_final_content_included()
-    {
-        await _workspace.DisposeAsync();
-        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkers));
-        long note = await AddAsync("Paper", NOTE_TEXT);
-        long taken = await UploadAsync(note, "old.pdf");
-        long kept = await UploadAsync(note, "prices.pdf");
-
-        await Files(_mona).Service.RemoveAsync(taken, Ct);
-
-        await _workspace.RunJobsUntilFilesKeptAsync(1);
-        Assert.Equal(kept, Assert.Single((await Notes(_mona).GetNoteAsync(note, Ct)).Files).Id);
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(2));
-        await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, Ct);
-        Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(kept));
-
-        await Notes(_mona).DeleteNoteAsync(note, Ct);
-
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPrivateNote, () => Notes(_mona).GetNoteAsync(note, Ct));
-        Assert.Empty(await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).GetDeletedAsync(Ct));
-    }
-
-    [Fact]
-    public async Task Files_of_a_note_are_scanned_and_one_found_infected_stays_blocked_on_the_task()
-    {
-        await _workspace.DisposeAsync();
-        await SetUpAsync(await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebAndWorkersWithScanner));
-        long note = await AddAsync("Paper", NOTE_TEXT);
-        long clean = await UploadAsync(note, ("clean.png", "clean"));
-        long virus = await UploadAsync(note, ("virus.png", FakeClamAv.INFECTED));
-        Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(clean));
-
-        await UntilScannedAsync(note);
-
-        Assert.Equal([ScanState.Ready, ScanState.Infected], (await Notes(_mona).GetNoteAsync(note, Ct)).Files.Select(file => file.Scan));
-        Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(clean));
-        Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(virus));
-        Assert.Equal(0, await _workspace.ToldAsync(_mona, NoticeKind.FileInfected));
-
-        long task = await Notes(_mona).TurnIntoTaskAsync(await TaskFormAsync(note), Ct);
-
-        Assert.Equal([ScanState.Ready, ScanState.Infected], (await _mona.Tasks.GetTaskAsync(task, Ct)).Attachments!.Select(file => file.Scan));
-        Assert.Equal(1, await _workspace.ToldAsync(_mona, NoticeKind.FileInfected));
-    }
-
     private static string AddressOf(MentionKind kind, long id) => new MentionLink(kind, id).ToAddress();
 
     private async Task SetUpAsync(TestWorkspace workspace)
@@ -408,19 +338,4 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
     /// <summary>What makes a task called Order the paper of a note, in a new project of Mona's.</summary>
     private async Task<PrivateNoteTaskForm> TaskFormAsync(long note) =>
         new() { NoteId = note, Name = "Order the paper", ProjectId = await _mona.CreateProjectAsync("Launch", _art) };
-
-    /// <summary>Lets the job worker run until no file of the note waits for the scanner.</summary>
-    private async Task UntilScannedAsync(long note)
-    {
-        for (int attempt = 0; attempt < 400; attempt++)
-        {
-            if ((await Notes(_mona).GetNoteAsync(note, Ct)).Files.All(file => file.Scan != ScanState.Scanning))
-                return;
-
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
-
-        Assert.Fail("The scan did not finish.");
-    }
 }

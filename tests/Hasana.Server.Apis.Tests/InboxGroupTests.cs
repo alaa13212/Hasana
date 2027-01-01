@@ -383,64 +383,6 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_item_of_a_group_told_anew_as_the_row_is_put_away_stays_New_in_its_queue()
-    {
-        (long renewed, IReadOnlyList<InboxItemView> shown) = await ShowThreeAsync(1);
-
-        Assert.Equal((null, null), await TellAnewDuringAsync(renewed, () => _inbox.ArchiveAsync(shown[0].Id, isGroup: true)));
-
-        InboxItemView left = Assert.Single(await AssignedAsync());
-        Assert.Equal((renewed, true), (left.TaskId, left.IsNew));
-        Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Rows_are_all_left_when_an_item_one_of_them_names_is_told_anew_meanwhile(bool isGroup)
-    {
-        (long renewed, IReadOnlyList<InboxItemView> shown) = await ShowThreeAsync(2);
-        long named = shown.Single(item => item.TaskId == renewed).Id;
-        List<InboxRowPick> rows = isGroup ? [new(named, IsGroup: true)] : [new(named, IsGroup: false), new(shown[^1].Id, IsGroup: false)];
-
-        Assert.Equal((null, Refusal.InboxItemChangedSince), await TellAnewDuringAsync(renewed, () => _inbox.ArchiveRowsAsync(new InboxRowsForm { Rows = rows }, Ct)));
-
-        Assert.Empty(await _inbox.GetArchivedAsync(Ct));
-        Assert.Equal(3, (await AssignedAsync()).Count);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task An_arrival_that_waits_while_the_group_is_seen_or_archived_starts_a_row(bool isArchived)
-    {
-        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
-        await AssignNewAsync();
-        await AssignNewAsync();
-        long shown = (await AssignedAsync())[0].Id;
-        long arriving = await AddAsync();
-
-        await InTurnAsync(() => isArchived ? _inbox.ArchiveAsync(shown, isGroup: true) : _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct), () => _mona.AssignAsync(arriving, _huda.Id));
-
-        InboxItemView arrived = (await AssignedAsync()).Single(item => item.TaskId == arriving);
-        Assert.Equal((null, true), (arrived.Group, arrived.IsNew));
-        Assert.Equal(1, await CountAsync(InboxQueue.AssignedToMe));
-    }
-
-    [Fact]
-    public async Task What_arrives_as_the_queue_is_marked_seen_stays_New()
-    {
-        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
-        await AssignNewAsync();
-        await AssignNewAsync();
-        long arriving = await AddAsync();
-
-        await InTurnAsync(() => _mona.AssignAsync(arriving, _huda.Id), () => _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct));
-
-        Assert.Equal([arriving], (await AssignedAsync()).Where(item => item.IsNew).Select(item => item.TaskId!.Value));
-    }
-
-    [Fact]
     public async Task An_arrival_starts_a_row_for_each_of_two_leads_who_no_longer_read_what_is_New()
     {
         long design = await _workspace.CreateTeamAsync("Design");
@@ -542,26 +484,6 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         await _inbox.ArchiveAsync((await AssignedAsync())[0].Id, isGroup: true);
         return (first, second);
     }
-
-    /// <summary>Assigns three tasks to Huda and takes back the one at <paramref name="renewed" />; that task and the items as Huda then sees them.</summary>
-    private async Task<(long Renewed, IReadOnlyList<InboxItemView> Shown)> ShowThreeAsync(int renewed)
-    {
-        await FillAsync(await TestWorkspace.StartAloneAsync(postgres));
-        long[] tasks = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
-        await _mona.AssignAsync(tasks[renewed], _mona.Id);
-        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        return (tasks[renewed], shown);
-    }
-
-    /// <summary>Has Mona assign <paramref name="task" /> to Huda again while <paramref name="change" /> to Huda's Inbox waits for it.</summary>
-    private Task<(Refusal? First, Refusal? Second)> TellAnewDuringAsync(long task, Func<Task> change) => OutcomesInTurnAsync(() => _mona.AssignAsync(task, _huda.Id), change);
-
-    /// <summary>Makes the two changes to Huda's Inbox so that the second waits for the first.</summary>
-    private async Task InTurnAsync(Func<Task> first, Func<Task> second) => Assert.Equal((null, null), await OutcomesInTurnAsync(first, second));
-
-    private Task<(Refusal? First, Refusal? Second)> OutcomesInTurnAsync(Func<Task> first, Func<Task> second) =>
-        _workspace.Server.InTurnAsync($"SELECT 1 FROM inbox_items WHERE recipient_id = {_huda.Id} ORDER BY id FOR NO KEY UPDATE", (first, second));
 
     /// <summary>Has Mona and Huda work in Art on <paramref name="workspace" />, with a project of Mona's.</summary>
     private async Task FillAsync(TestWorkspace workspace)

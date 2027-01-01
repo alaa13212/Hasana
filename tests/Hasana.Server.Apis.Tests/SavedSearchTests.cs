@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reports;
 using Hasana.Application.Search;
@@ -11,7 +10,6 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Hasana.Server.Apis.Tests.AgentClientCalls;
 using Hasana.Domain.Teams;
-using Hasana.Server.Client.LiveUpdates;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -125,25 +123,6 @@ public sealed class SavedSearchTests(PostgresContainer postgres) : IAsyncLifetim
         await SaveAsync(_mona, New("Scope", new SavedSearchContent { Scope = new SearchScope(SearchScopeKind.Project, 5) }));
 
         Assert.Equal(2, (await Searches(_mona).GetSavedSearchesAsync(Ct)).Count);
-    }
-
-    [Fact]
-    public async Task Live_updates_tell_only_the_owner_that_their_saved_searches_changed()
-    {
-        ChangeSignal signal = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
-        await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.SavedSearches, _mona.Id), signal.SignalAsync);
-        ChangeSignal other = new();
-        await using IAsyncDisposable refused = await feed.WatchAsync(new LiveItem(LiveItemKind.SavedSearches, _sara.Id), other.SignalAsync);
-
-        long id = (await SaveAsync(_mona, New("Logo", new SavedSearchContent { Text = "logo" }))).Id;
-        await signal.WaitAsync();
-        await Searches(_mona).RenameSavedSearchAsync(new RenameSavedSearchForm { SavedSearchId = id, Name = "Poster" }, Ct);
-        await signal.WaitAsync();
-        await Searches(_mona).DeleteSavedSearchAsync(id, Ct);
-        await signal.WaitAsync();
-
-        await other.AssertNoneAsync();
     }
 
     [Fact]

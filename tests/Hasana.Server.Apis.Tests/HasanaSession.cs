@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using Hasana.Application.Jobs;
 using Hasana.Application.PasswordResets;
-using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
@@ -14,7 +13,6 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
@@ -24,12 +22,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>A test's handle to a <see cref="HasanaServer" /> with its own clock, cached API clients and disposal hook.</summary>
 internal sealed class HasanaSession : IAsyncDisposable
 {
-    /// <summary>The longest a call takes to come to the lock it is held up at.</summary>
-    private static readonly TimeSpan TURN_TIMEOUT = TimeSpan.FromSeconds(20);
-
-    /// <summary>The longest <see cref="LetQueueAsync" /> waits.</summary>
-    private static readonly TimeSpan QUEUE_PATIENCE = TimeSpan.FromSeconds(1);
-
     private readonly HasanaServer _server;
     private readonly Func<ValueTask>? _onDispose;
     private readonly ConcurrentDictionary<(CookieContainer Cookies, DelegatingHandler? Language), IServiceScope> _clients = new();
@@ -124,9 +116,6 @@ internal sealed class HasanaSession : IAsyncDisposable
         }
     }
 
-    /// <summary>Has this test read the rows of others too from now on, so that PostgreSQL finds them as it does in an install.</summary>
-    public void ReadAll() => _test.Rows.IsReadingAll = true;
-
     /// <summary>Counts the rows that <paramref name="added" /> finds among the test's own, as SQL of the test itself added them: the table of each and its id.</summary>
     public async Task OwnAsync(FormattableString added, CancellationToken cancellationToken)
     {
@@ -196,9 +185,6 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, which runs <paramref name="onSessionEnded" /> when its session has ended.</summary>
     public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => _server.ChangeFeed(new Listener(cookies, _test) { OnSessionEnded = onSessionEnded ?? (() => { }) });
 
-    /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
-    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network) => _server.ChangeFeedThrough(new Listener(cookies, _test), network);
-
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> behind a proxy that lets no transport through.</summary>
     public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => _server.ChangeFeedWithoutTransport(new Listener(cookies, _test));
 
@@ -211,51 +197,6 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Direct access to the database backing this session.</summary>
     public HasanaDbContext OpenDatabase() => new(_database);
 
-    /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock.</summary>
-    public Task WaitForBlockedAsync(int count) => WaitUntilBlockedAsync(blocked => blocked >= count, TestContext.Current.CancellationToken);
-
-    /// <summary>Waits until <paramref name="count" /> calls of this test wait for the open transaction of <paramref name="holder" /> to end, themselves or through others that wait for it.</summary>
-    public async Task WaitForBlockedByAsync(HasanaDbContext holder, int count = 1)
-    {
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        int holderId = await holder.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync(cancellationToken);
-        await using HasanaDbContext db = OpenDatabase();
-        await PollUntilAsync(async () => await CountAsync() >= count, cancellationToken);
-
-        Task<int> CountAsync()
-        {
-            int[] connections = [.. _test.Connections.Keys];
-            return db.Database.SqlQuery<int>(
-                $"""
-                 WITH RECURSIVE waits AS MATERIALIZED (
-                     SELECT pid, unnest(pg_blocking_pids(pid)) AS blocker FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-                 ), held_up (pid) AS (
-                     SELECT pid FROM waits WHERE blocker = {holderId}
-                     UNION
-                     SELECT waits.pid FROM waits INNER JOIN held_up ON waits.blocker = held_up.pid
-                 )
-                 SELECT count(*)::int AS "Value" FROM held_up WHERE pid = ANY({connections})
-                 """).SingleAsync(cancellationToken);
-        }
-    }
-
-    /// <summary>Waits until <paramref name="count" /> calls of this test wait for a lock, for a second at most, as some may end or wait for another before they reach one.</summary>
-    public async Task LetQueueAsync(int count)
-    {
-        using CancellationTokenSource patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        patience.CancelAfter(QUEUE_PATIENCE);
-        try
-        {
-            await WaitUntilBlockedAsync(blocked => blocked >= count, patience.Token);
-        }
-        catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
-        {
-        }
-    }
-
-    /// <summary>Waits until no call of this test waits for a lock.</summary>
-    public Task WaitForNoneBlockedAsync() => WaitUntilBlockedAsync(blocked => blocked == 0, TestContext.Current.CancellationToken);
-
     /// <summary>How many transactions the calls of this test hold open without a statement running.</summary>
     public async Task<int> CountIdleTransactionsAsync()
     {
@@ -263,20 +204,6 @@ internal sealed class HasanaSession : IAsyncDisposable
         await using HasanaDbContext db = OpenDatabase();
         return await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE pid = ANY({connections}) AND state LIKE 'idle in transaction%'")
             .SingleAsync(TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>Sends the two calls while <paramref name="stall" /> holds up the first and the first the second; what each was refused for.</summary>
-    public async Task<(Refusal? First, Refusal? Second)> InTurnAsync(FormattableString stall, (Func<Task> First, Func<Task> Second) calls)
-    {
-        await using HasanaDbContext db = OpenDatabase();
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
-        await db.Database.ExecuteSqlAsync(stall, TestContext.Current.CancellationToken);
-        Task<Refusal?> first = TestWorkspace.OutcomeAsync(calls.First);
-        await WaitForBlockedByAsync(db).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
-        Task<Refusal?> second = TestWorkspace.OutcomeAsync(calls.Second);
-        await WaitForBlockedByAsync(db, 2).WaitAsync(TURN_TIMEOUT, TestContext.Current.CancellationToken);
-        await transaction.CommitAsync(TestContext.Current.CancellationToken);
-        return (await first, await second);
     }
 
     /// <summary>Signs <paramref name="account" /> in through the fake provider using this session's clock.</summary>
@@ -336,30 +263,6 @@ internal sealed class HasanaSession : IAsyncDisposable
         if (_onDispose is not null)
             await _onDispose();
     }
-
-    private async Task WaitUntilBlockedAsync(Func<int, bool> isEnough, CancellationToken cancellationToken)
-    {
-        await using HasanaDbContext db = OpenDatabase();
-        await PollUntilAsync(async () => isEnough(await BlockedAmong(db, [.. _test.Connections.Keys]).SingleAsync(cancellationToken)), cancellationToken);
-    }
-
-    private static async Task PollUntilAsync(Func<Task<bool>> isReached, CancellationToken cancellationToken)
-    {
-        while (!await isReached())
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, cancellationToken);
-    }
-
-    /// <summary>How many of <paramref name="connections" />, those of one test, wait for a lock, but for a wait for a table that no connection of the test keeps up, itself or through others.</summary>
-    private static IQueryable<int> BlockedAmong(HasanaDbContext db, int[] connections) =>
-        db.Database.SqlQuery<int>(
-            $"""
-             WITH RECURSIVE waits (pid, is_for_table, blocker) AS (
-                 SELECT pid, wait_event = 'relation', unnest(pg_blocking_pids(pid)) FROM pg_stat_activity WHERE pid = ANY({connections}) AND wait_event_type = 'Lock'
-                 UNION
-                 SELECT pid, is_for_table, unnest(pg_blocking_pids(blocker)) FROM waits WHERE blocker <> ALL({connections})
-             )
-             SELECT count(DISTINCT pid)::int AS "Value" FROM waits WHERE NOT is_for_table OR blocker = ANY({connections})
-             """);
 
     private DelegatingHandler[] ForTest() => [new CallingTest.Handler(_test)];
 

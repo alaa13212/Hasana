@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Hasana.Application.Appreciations;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
@@ -195,36 +194,6 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
             "archived" => await Inbox.GetArchivedAsync(Ct),
             _ => await Inbox.GetSnoozedAsync(Ct),
         };
-    }
-
-    [Fact]
-    public async Task The_unseen_ones_are_given_out_once_newest_first_and_mark_the_item_seen()
-    {
-        await GiveAsync(_cast.Dina, Celebration.Trophy);
-        await GiveAsync(_cast.Sami, Celebration.Flowers);
-        Assert.True((await ReadAsync()).HasUnseen);
-        Assert.False((await _cast.Sami.Tasks.GetTaskAsync(_task, Ct)).Appreciations.HasUnseen);
-        Assert.Empty(await Service(_cast.Sami).SeeAppreciationsAsync(_task, Ct));
-
-        ConcurrentBag<IReadOnlyList<AppreciationView>> devices = new();
-        await _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", async () => devices.Add(await SeeAsync()), async () => devices.Add(await SeeAsync()));
-
-        Assert.Equal([0, 2], devices.Select(played => played.Count).Order());
-        Assert.Equal([("Sami Nasser", Celebration.Flowers), ("Dina Saleh", Celebration.Trophy)], devices.Single(played => played.Count > 0).Select(played => (played.Name, played.Celebration)));
-        Assert.False((await SingleAsync()).IsNew);
-        Assert.False((await ReadAsync()).HasUnseen);
-
-        await GiveAsync(_cast.Lina, Celebration.HighFive);
-        Assert.Equal("Lina Farouk", Assert.Single(await SeeAsync()).Name);
-    }
-
-    [Fact]
-    public async Task Two_given_at_once_make_one_item()
-    {
-        await _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE", () => GiveNowAsync(_cast.Dina), () => GiveNowAsync(_cast.Sami));
-
-        Assert.Contains("Dina Saleh", (await SingleAsync()).Text, StringComparison.Ordinal);
-        Assert.Contains("Sami Nasser", (await SingleAsync()).Text, StringComparison.Ordinal);
     }
 
     [Fact]

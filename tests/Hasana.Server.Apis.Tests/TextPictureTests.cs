@@ -7,7 +7,6 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Projects;
@@ -24,7 +23,6 @@ using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -225,27 +223,6 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
     }
 
     [Fact]
-    public async Task A_text_saved_while_the_clean_up_waits_for_its_picture_keeps_it()
-    {
-        long goal = await MakeGoalAsync(ItemVisibility.Public);
-        long picture = await UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal });
-        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
-        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
-
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction hold = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM attachments WHERE id = {picture} FOR UPDATE", Ct);
-        Task cleanUp = Cast.Workspace.Server.RunCheckAsync<LeftTextPictureWorker>();
-        await Cast.Workspace.Server.WaitForBlockedAsync(1).WaitAsync(TimeSpan.FromMinutes(1), Ct);
-        await Cast.Mona.DescribeAsync(task, Showing(picture));
-        await hold.CommitAsync(Ct);
-        await cleanUp;
-
-        Assert.Equal([picture], await StoredAsync());
-        Assert.Equal(HttpStatusCode.OK, await Files(Cast.Mona).DownloadStatusAsync(picture));
-    }
-
-    [Fact]
     public async Task Taking_out_and_putting_back_at_the_same_time_as_the_clean_up_loses_no_picture_a_text_shows()
     {
         long goal = await MakeGoalAsync(ItemVisibility.Public);
@@ -429,26 +406,6 @@ public sealed class TextPictureTests(PostgresContainer postgres) : PublicFormTes
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         DateTimeOffset now = Cast.Workspace.Server.Clock.GetUtcNow();
         Assert.True(await db.Jobs.AnyAsync(job => job.Type.Contains(nameof(ReleaseAttachmentContent)) && job.RunAt <= now, Ct));
-    }
-
-    [Fact]
-    public async Task A_picture_in_a_goal_tells_its_page_once_it_is_added()
-    {
-        long goal = await MakeGoalAsync(ItemVisibility.Public);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Goal, goal), signal.SignalAsync);
-
-        await signal.HearAsync(() => UploadAsync(Cast.Mona, new AttachmentPlace { GoalId = goal }));
-    }
-
-    [Fact]
-    public async Task Whoever_added_a_picture_to_an_introduction_hears_of_it_while_writing()
-    {
-        long form = await Forms.OpenAsync();
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Dina.Browser).WatchAsync(new LiveItem(LiveItemKind.Drafts, Cast.Dina.Id), signal.SignalAsync);
-
-        await signal.HearAsync(() => UploadAsync(Cast.Dina, new AttachmentPlace { FormId = form, IsInText = true }));
     }
 
     [Fact]

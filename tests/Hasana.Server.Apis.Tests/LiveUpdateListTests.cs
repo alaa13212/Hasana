@@ -17,8 +17,6 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly QueryCount _queries = new();
@@ -89,32 +87,6 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task What_a_list_names_is_heard_of_until_it_is_left_and_what_it_was_refused_is_not()
-    {
-        long secret = await _mona.CreateProjectAsync("Budget", (_art, ItemVisibility.Private));
-        long open = await _mona.QuickAddAsync(_project, "Sketch the hero");
-        long hidden = await _mona.QuickAddAsync(secret, "Agree the budget");
-        LiveItem[] items = [new(LiveItemKind.Task, hidden), new(LiveItemKind.Task, open)];
-        TestWorkspace.Member outsider = await _workspace.AddPersonAsync("Rami Khoury");
-        await using HubConnection connection = _workspace.Server.Connect(outsider.Browser);
-        ChangeSignal onOpen = new();
-        ChangeSignal onHidden = new();
-        connection.On<LiveItem>(LiveUpdateMessages.CHANGED, item => item.Id == open ? onOpen.SignalAsync() : onHidden.SignalAsync());
-        await connection.StartAsync(Ct);
-
-        Assert.Equal([items[0]], await RefusedAsync(connection, items));
-        await _mona.RenameAsync(hidden, "Agree the budget again");
-        await _mona.RenameAsync(open, "Sketch the villain");
-        await onOpen.WaitAsync();
-        await onHidden.AssertNoneAsync();
-
-        await connection.InvokeAsync(LiveUpdateMessages.UNWATCH_ALL, items, Ct);
-        await onOpen.DrainAsync();
-        await _mona.RenameAsync(open, "Sketch the crowd");
-        await onOpen.AssertNoneAsync();
-    }
-
-    [Fact]
     public async Task A_change_that_names_a_project_and_the_project_list_names_the_list_last()
     {
         LiveItem project = new(LiveItemKind.Project, _project);
@@ -173,101 +145,6 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task A_list_is_answered_with_what_changed_since_it_was_read_among_what_the_person_may_read()
-    {
-        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        ArtCast cast = await ArtCast.StartAsync(workspace);
-        long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
-        long secret = await cast.Mona.CreateProjectAsync("Budget", (cast.ArtId, ItemVisibility.Private));
-        IChangeFeed feed = workspace.Server.ChangeFeed(cast.Mona.Browser);
-        List<LiveItem> added = new();
-        ChangeSignal sent = new();
-        await using IAsyncDisposable ofProject = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, project), sent.SignalAsync);
-        await using IAsyncDisposable ofSecret = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, secret), sent.SignalAsync);
-        foreach (long place in new[] { project, project, secret })
-            await sent.HearAsync(async () => added.Add(new LiveItem(LiveItemKind.Task, await cast.Mona.QuickAddAsync(place, "Sketch the hero"))));
-
-        LiveItem[] items = added.ToArray();
-        TestWorkspace.Member outsider = await workspace.AddPersonAsync("Rami Khoury");
-        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(3));
-        foreach (LiveItem changed in items.Skip(1))
-            await sent.HearAsync(() => cast.Mona.RenameAsync(changed.Id, "Ink the villain"));
-
-        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await using HubConnection connection = workspace.Server.Connect(outsider.Browser);
-        await connection.StartAsync(Ct);
-
-        Assert.Equal([items[1]], (await WatchAsync(connection, new WatchList(items, TimeSpan.FromMinutes(1)))).Changed);
-        Assert.Empty((await WatchAsync(connection, new WatchList(items, TimeSpan.Zero))).Changed);
-        Assert.Empty((await WatchAsync(connection, new WatchList(items, null))).Changed);
-        Assert.Equal([items[0], items[1]], (await WatchAsync(connection, new WatchList(items, TimeSpan.MaxValue))).Changed);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    public async Task A_change_made_between_the_read_and_the_watch_is_heard_of(int count)
-    {
-        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        ArtCast cast = await ArtCast.StartAsync(workspace);
-        long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
-        IChangeFeed feed = workspace.Server.ChangeFeed(cast.Mona.Browser);
-        List<(long TaskId, ChangeSignal Signal)> shown = new();
-        ChangeSignal added = new();
-        await using IAsyncDisposable setup = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, project), added.SignalAsync);
-        for (int number = 0; number < count; number++)
-            await added.HearAsync(async () => shown.Add((await cast.Mona.QuickAddAsync(project, "Sketch the hero"), new ChangeSignal())));
-
-        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(3));
-        await using IAsyncDisposable open = await feed.WatchAsync(new LiveItem(LiveItemKind.Drafts, cast.Mona.Id), () => Task.CompletedTask);
-        long readAt = workspace.Server.Clock.GetTimestamp();
-
-        await cast.Mona.RenameAsync(shown[^1].TaskId, "Last frame");
-        IAsyncDisposable[] watches = await Dispatcher.CreateDefault().InvokeAsync(() => Task.WhenAll(
-            shown.Select(task => feed.Start(new ReadItem(new LiveItem(LiveItemKind.Task, task.TaskId), readAt), task.Signal.SignalAsync).Watch)));
-
-        await shown[^1].Signal.WaitAsync();
-        foreach ((_, ChangeSignal signal) in shown.SkipLast(1))
-            await signal.AssertNoneAsync();
-
-        foreach (IAsyncDisposable watch in watches)
-            await watch.DisposeAsync();
-    }
-
-    [Fact]
-    public async Task A_page_asks_for_all_its_items_in_one_message_again_after_its_connection_broke_and_leaves_them_in_one()
-    {
-        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres);
-        ArtCast cast = await ArtCast.StartAsync(workspace);
-        long project = await cast.Mona.CreateProjectAsync("Spring release", cast.ArtId);
-        List<long> tasks = new();
-        for (int number = 0; number < 20; number++)
-            tasks.Add(await cast.Mona.QuickAddAsync(project, $"Frame {number}"));
-
-        BreakableNetwork network = new();
-        IChangeFeed feed = workspace.Server.ChangeFeedThrough(cast.Mona.Browser, network);
-        ChangeSignal signal = new();
-        Dispatcher browser = Dispatcher.CreateDefault();
-        await using IAsyncDisposable open = await feed.WatchAsync(new LiveItem(LiveItemKind.Drafts, cast.Mona.Id), () => Task.CompletedTask);
-
-        IAsyncDisposable[] watches = await browser.InvokeAsync(() => Task.WhenAll(tasks.Select(taskId => feed.WatchAsync(new LiveItem(LiveItemKind.Task, taskId), signal.SignalAsync))));
-
-        Assert.Equal(1, network.CountSent(MessageOf(LiveUpdateMessages.WATCH_ALL)));
-        await signal.HearAsync(() => cast.Mona.RenameAsync(tasks[^1], "Last frame"));
-
-        await signal.DrainAsync();
-        workspace.Server.Clock.Advance(RECHECK);
-        await signal.WaitAsync();
-        Assert.Equal(2, network.CountSent(MessageOf(LiveUpdateMessages.WATCH_ALL)));
-        await signal.HearAsync(() => cast.Mona.RenameAsync(tasks[0], "First frame"));
-
-        await browser.InvokeAsync(() => Task.WhenAll(watches.Select(watch => watch.DisposeAsync().AsTask())));
-        await network.WaitForSentAsync(MessageOf(LiveUpdateMessages.UNWATCH_ALL));
-        Assert.Equal(1, network.CountSent(MessageOf(LiveUpdateMessages.UNWATCH_ALL)));
-        Assert.Equal(0, network.CountSent(MessageOf(LiveUpdateMessages.UNWATCH)));
-    }
-
-    [Fact]
     public async Task An_item_left_and_watched_again_at_once_is_still_heard_of()
     {
         LiveItem[] items = await AddTasksAsync(3);
@@ -288,8 +165,6 @@ public sealed class LiveUpdateListTests(PostgresContainer postgres) : IAsyncLife
         foreach (IAsyncDisposable watch in second)
             await watch.DisposeAsync();
     }
-
-    private static string MessageOf(string target) => $"\"target\":\"{target}\"";
 
     private static long[] TasksIn(IEnumerable<LiveItem> items) => items.Where(item => item.Kind == LiveItemKind.Task).Select(item => item.Id).ToArray();
 

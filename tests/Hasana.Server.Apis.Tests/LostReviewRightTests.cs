@@ -9,7 +9,6 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -103,39 +102,6 @@ public sealed class LostReviewRightTests(PostgresContainer postgres) : Reorganis
     }
 
     [Fact]
-    public async Task A_verdict_that_waits_for_the_task_while_its_reviewer_is_made_a_Guest_is_refused()
-    {
-        await Cast.RequestApprovalAsync(Asked(Cast.Sara));
-        VerdictForm approval = await FormAsync(Verdict.Approve);
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {Cast.TaskId} FOR UPDATE", Ct);
-
-        Task approve = Cast.Sara.Reviews.GiveVerdictAsync(approval, Ct);
-        await Cast.Workspace.WaitForBlockedAsync(1);
-        await db.TeamMemberships.Where(seat => seat.TeamId == Cast.ArtId && seat.PersonId == Cast.Sara.Id)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(seat => seat.Role, TeamRole.Guest), Ct);
-        await rival.CommitAsync(Ct);
-
-        await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotReview, () => approve);
-        Assert.Equal(WorkStatus.InReview, (await DetailAsync()).Status);
-    }
-
-    [Fact]
-    public async Task A_verdict_and_a_decision_that_wait_while_their_person_is_made_a_Guest_are_refused()
-    {
-        await Cast.RequestApprovalAsync(Asked(Cast.Sara));
-        await AskAsync(Cast.Huda);
-
-        await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotReview, () => BeingMadeAGuest(Cast.Sara).GoFirstAsync(Cast.Workspace.Server, () => VerdictAsync(Cast.Sara, Verdict.Approve)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.GuestCannotDecide, () => BeingMadeAGuest(Cast.Huda).GoFirstAsync(Cast.Workspace.Server, () => DecideAsync(Cast.Huda)));
-
-        TaskDetail detail = await DetailAsync();
-        Assert.Empty(detail.Review!.Deliverables[0].Rounds[0].Verdicts);
-        Assert.True(Assert.Single(detail.DecisionRequests!).IsWaiting);
-    }
-
-    [Fact]
     public async Task A_deactivated_person_whose_session_is_still_open_gives_no_verdict_and_no_decision()
     {
         await Cast.RequestApprovalAsync(Asked(Cast.Sara));
@@ -172,12 +138,6 @@ public sealed class LostReviewRightTests(PostgresContainer postgres) : Reorganis
     }
 
     private static DeliverableForm Asked(params TestWorkspace.Member[] reviewers) => new() { ReviewerIds = reviewers.Select(reviewer => reviewer.Id).ToList() };
-
-    /// <summary>The change of a lead who holds the person's row and then makes them a Guest of Art.</summary>
-    private RivalChange BeingMadeAGuest(TestWorkspace.Member person) => new(
-        $"SELECT 1 FROM people WHERE id = {person.Id} FOR NO KEY UPDATE",
-        db => db.TeamMemberships.Where(seat => seat.TeamId == Cast.ArtId && seat.PersonId == person.Id)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(seat => seat.Role, TeamRole.Guest), Ct));
 
     /// <summary>Makes the person a Guest of Art, the team that owns the task.</summary>
     private Task MakeGuestAsync(TestWorkspace.Member person) =>

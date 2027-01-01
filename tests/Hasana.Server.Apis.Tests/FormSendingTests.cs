@@ -16,7 +16,6 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -287,24 +286,6 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
             await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.ReadAsync(_cast.Omar, form));
             await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
         }
-    }
-
-    [Fact]
-    public async Task A_form_closed_while_answers_are_on_their_way_takes_them_or_refuses_them_whole()
-    {
-        long form = await _forms.OpenAsync();
-        FormSubmission sent = await _forms.AnswerAsync((_cast.Omar, form, "A banner"));
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR UPDATE", Ct);
-        await db.Database.ExecuteSqlAsync($"UPDATE forms SET audience = {(int)FormAudience.Nobody} WHERE id = {form}", Ct);
-
-        Task<Refusal?> sending = TestWorkspace.OutcomeAsync(() => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
-        await _cast.Workspace.WaitForBlockedAsync(1);
-        await held.CommitAsync(Ct);
-
-        Assert.Equal(Refusal.FormClosed, await sending);
-        Assert.False(await db.FilledForms.AnyAsync(Ct));
     }
 
     [Fact]

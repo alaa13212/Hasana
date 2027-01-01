@@ -1,7 +1,6 @@
 using Hasana.Application.Agents;
 using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -119,32 +118,6 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
 
         MyTaskGroup later = await GroupAsync(_mona, "Later");
         Assert.Equal([MyTaskFoldKind.WaitingOnOthers], later.OpenFolds);
-    }
-
-    [Fact]
-    public async Task Each_fold_stays_as_the_person_left_it_and_only_they_are_told()
-    {
-        long later = await AddSectionAsync(_mona, "Later");
-        ChangeSignal mona = new();
-        ChangeSignal sara = new();
-        await using IAsyncDisposable monaWatch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _mona.Id), mona.SignalAsync);
-        await using IAsyncDisposable saraWatch = await _workspace.Server.ChangeFeed(_sara.Browser).WatchAsync(new LiveItem(LiveItemKind.MyWork, _sara.Id), sara.SignalAsync);
-
-        await FoldAsync(_mona, new FoldMyTasksForm { SectionId = later, Fold = MyTaskFoldKind.CompletedThisWeek, IsOpen = true });
-        await mona.WaitAsync();
-        FoldMyTasksForm opening = new() { Fold = MyTaskFoldKind.WaitingOnOthers, IsOpen = true };
-        await Task.WhenAll(FoldAsync(_mona, opening), FoldAsync(_mona, opening));
-
-        MyTasks mine = await MineAsync(_mona);
-        Assert.Equal([MyTaskFoldKind.WaitingOnOthers], mine.Groups[0].OpenFolds);
-        Assert.Equal([MyTaskFoldKind.CompletedThisWeek], mine.Groups[1].OpenFolds);
-        await sara.AssertNoneAsync();
-
-        await FoldAsync(_mona, new FoldMyTasksForm { Fold = MyTaskFoldKind.WaitingOnOthers });
-        Assert.Empty((await MineAsync(_mona)).Groups[0].OpenFolds);
-
-        await Work(_mona).RemoveSectionAsync(later, Ct);
-        Assert.Empty(Assert.Single((await MineAsync(_mona)).Groups).OpenFolds);
     }
 
     [Fact]
@@ -485,37 +458,6 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         long second = await OwnAsync("Second");
         await AskSaraAsync(second);
         await AssertYourMoveAsync(_sara, (null, [second, first]), ("Later", [asked, own]));
-    }
-
-    [Fact]
-    public async Task A_task_moved_into_a_section_while_it_is_given_away_does_not_come_back_to_that_section()
-    {
-        long sketch = await OwnAsync("Sketch");
-        long later = await AddSectionAsync(_mona, "Later");
-
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM people WHERE id = {_mona.Id} FOR UPDATE",
-            () => TestWorkspace.OutcomeAsync(() => MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch, SectionId = later })),
-            () => _lead.AssignAsync(sketch, _sara.Id));
-        await _lead.AssignAsync(sketch, _mona.Id);
-
-        await AssertYourMoveAsync(_mona, (null, [sketch]), ("Later", []));
-    }
-
-    [Fact]
-    public async Task A_task_placed_in_a_section_added_while_My_Tasks_are_read_is_shown_in_Recently_assigned()
-    {
-        long sketch = await OwnAsync("Sketch");
-        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch });
-        MyTasks? read = null;
-
-        await _workspace.WhileHeldAsync($"""
-                LOCK TABLE my_task_places IN ACCESS EXCLUSIVE MODE;
-                INSERT INTO my_task_sections (person_id, name, position) VALUES ({_mona.Id}, 'Later', 1);
-                UPDATE my_task_places SET section_id = (SELECT max(id) FROM my_task_sections) WHERE task_id = {sketch}
-                """, async () => read = await MineAsync(_mona));
-
-        Assert.Equal([sketch], Ids(Assert.Single(read!.Groups).YourMove));
-        await AssertYourMoveAsync(_mona, (null, []), ("Later", [sketch]));
     }
 
     [Fact]

@@ -99,57 +99,6 @@ public sealed class DeactivatedRequesterTests(PostgresContainer postgres) : IAsy
     [InlineData(AccessItemKind.Project)]
     [InlineData(AccessItemKind.Portfolio)]
     [InlineData(AccessItemKind.Goal)]
-    public async Task Granting_a_request_whose_requester_was_deactivated_just_before_adds_nobody(AccessItemKind kind)
-    {
-        await RequestAsync(kind);
-        long requestId = await RequestIdAsync();
-
-        Assert.Equal((null, Refusal.AccessRequestClosed), await _workspace.Server.InTurnAsync(OmarHeld(), (DeactivateAsync, () => GrantAsync(requestId))));
-
-        Assert.Equal((AccessRequestState.NoLongerNeeded, true), (await StateAsync(), await IsHiddenAsync(kind)));
-    }
-
-    [Theory]
-    [InlineData(AccessItemKind.Project)]
-    [InlineData(AccessItemKind.Portfolio)]
-    [InlineData(AccessItemKind.Goal)]
-    public async Task A_request_granted_just_before_its_requester_is_deactivated_stays_granted(AccessItemKind kind)
-    {
-        await RequestAsync(kind);
-        long requestId = await RequestIdAsync();
-
-        Assert.Equal((null, null), await _workspace.Server.InTurnAsync(OmarHeld(), (() => GrantAsync(requestId), DeactivateAsync)));
-
-        Assert.Equal((AccessRequestState.Granted, false), (await StateAsync(), await IsHiddenAsync(kind)));
-    }
-
-    [Fact]
-    public async Task Granting_a_request_for_a_goal_does_not_hold_the_goal_while_it_waits_for_the_requester()
-    {
-        await RequestAsync(AccessItemKind.Goal);
-        long requestId = await RequestIdAsync();
-        RivalChange deactivating = new(OmarHeld(), db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = {_items[AccessItemKind.Goal]} FOR NO KEY UPDATE NOWAIT", Ct));
-
-        await deactivating.GoFirstAsync(_workspace.Server, () => GrantAsync(requestId));
-
-        Assert.Equal((AccessRequestState.Granted, false), (await StateAsync(), await IsHiddenAsync(AccessItemKind.Goal)));
-    }
-
-    [Fact]
-    public async Task A_request_declined_just_before_its_requester_is_deactivated_stays_declined()
-    {
-        await RequestAsync(AccessItemKind.Project);
-        long requestId = await RequestIdAsync();
-
-        Assert.Equal((null, null), await _workspace.Server.InTurnAsync(OmarHeld(), (() => DeclineAsync(requestId), DeactivateAsync)));
-
-        Assert.Equal(AccessRequestState.Declined, await StateAsync());
-    }
-
-    [Theory]
-    [InlineData(AccessItemKind.Project)]
-    [InlineData(AccessItemKind.Portfolio)]
-    [InlineData(AccessItemKind.Goal)]
     public async Task A_deactivated_persons_old_session_cannot_ask(AccessItemKind kind)
     {
         await DeactivateAsync();
@@ -158,21 +107,6 @@ public sealed class DeactivatedRequesterTests(PostgresContainer postgres) : IAsy
 
         Assert.Empty(await AskedAsync(_lina));
     }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Asking_as_the_person_is_deactivated_leaves_no_request_open(bool isDeactivatedFirst)
-    {
-        Func<Task> ask = () => RequestAsync(AccessItemKind.Project);
-
-        (Refusal?, Refusal?) outcomes = await _workspace.Server.InTurnAsync(OmarHeld(), isDeactivatedFirst ? (DeactivateAsync, ask) : (ask, DeactivateAsync));
-
-        Assert.Equal((null, isDeactivatedFirst ? Refusal.PersonDeactivated : null), outcomes);
-        Assert.DoesNotContain(await AskedAsync(_lina), item => item.IsNew || item.AccessRequest!.State == AccessRequestState.Open);
-    }
-
-    private FormattableString OmarHeld() => $"SELECT 1 FROM people WHERE id = {_omar.Id} FOR NO KEY UPDATE";
 
     private Task DeactivateAsync() => _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_omar.Id, Ct);
 

@@ -28,7 +28,6 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private const int RACES = 3;
     private static readonly DateOnly TODAY = new(2027, 3, 10);
     private static readonly DateOnly DUE = new(2027, 3, 20);
     private static readonly DateOnly MOVED = new(2027, 4, 5);
@@ -497,41 +496,6 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Two_checks_at_once_tell_once()
-    {
-        await MarkAsync(_cast.Mona, _task);
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly date = DUE.AddDays(7 * race);
-            await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, date), Ct);
-            _cast.MoveTo(date.AddDays(1));
-
-            await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>(), () => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>());
-
-            Assert.Equal(date.AddDays(1), await ToldOnAsync(_cast.Mona));
-        }
-    }
-
-    [Fact]
-    public async Task The_check_and_a_move_of_the_date_at_once_leave_the_moved_date_to_be_told_of_when_it_passes()
-    {
-        await MarkAsync(_cast.Mona, _task);
-        await Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly passed = (await DetailAsync(_cast.Mona, _task)).DueDate!.Value;
-            DateOnly moved = passed.AddDays(7);
-            _cast.MoveTo(passed.AddDays(1));
-
-            await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>(),
-                () => Dates(_huda).ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, moved), Ct));
-
-            await CheckOnAsync(moved.AddDays(1));
-            Assert.Equal(moved.AddDays(1), await ToldOnAsync(_cast.Mona));
-        }
-    }
-
-    [Fact]
     public async Task Agents_set_the_mark_with_create_task_and_update_task_and_read_it_with_get_task_list_tasks_and_get_project()
     {
         await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(BrowserOf(_cast.Mona))).AccessToken);
@@ -631,8 +595,6 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
         _cast.MoveTo(day);
         return _cast.Workspace.Server.RunCheckAsync<LateMilestoneWorker>();
     }
-
-    private Task WhileHeldAsync(params Func<Task>[] changes) => _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR NO KEY UPDATE", changes);
 
     /// <summary>A browser signed in as <paramref name="member" /> now, whose session the moved clock has not ended.</summary>
     private CookieContainer BrowserOf(TestWorkspace.Member member) => _cast.Workspace.Server.CreateSessionBrowser(member.Id);

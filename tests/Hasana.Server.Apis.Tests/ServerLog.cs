@@ -16,14 +16,6 @@ internal sealed class ServerLog(LogLevel lowest) : ILoggerProvider
     /// <summary>The one message that holds <paramref name="text" />.</summary>
     public string Single(string text) => Assert.Single(_messages, message => message.Contains(text, StringComparison.Ordinal));
 
-    public async Task WaitForAsync(string text, CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        patience.CancelAfter(TimeSpan.FromMinutes(2));
-        while (!Has(text))
-            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, patience.Token);
-    }
-
     public void Dispose()
     {
     }
