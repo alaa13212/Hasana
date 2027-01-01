@@ -4,7 +4,9 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="2" />
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
+    <!-- 2.5 GB. Without a limit, hundreds of megabytes of large buffers the run no longer uses stay in memory. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="2684354560" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AngleSharp" />

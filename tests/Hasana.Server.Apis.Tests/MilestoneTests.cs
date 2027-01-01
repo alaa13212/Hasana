@@ -536,7 +536,7 @@ public sealed class MilestoneTests(PostgresContainer postgres) : IAsyncLifetime
 
     private static bool IsMilestoneEntry(ProjectActivityView entry) => entry.Kind is ProjectActivityKind.MilestoneMarked or ProjectActivityKind.MilestoneUnmarked;
 
-    private static FilterCondition InIntake() => new() { Field = FilterField.Intake, Operator = FilterOperator.IsNotEmpty };
+    private static FilterCondition InIntake() => new() { Field = FilterField.Intake, Operator = FilterOperator.IsNot, HasNone = true };
 
     private static FilterCondition Flag(FilterField field, bool isNo = false) => new() { Field = field, Operator = FilterOperator.Is, IsNo = isNo };
 

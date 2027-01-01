@@ -96,6 +96,11 @@ public sealed class ReviewReminderQueryTests(PostgresContainer postgres) : IAsyn
     public async Task The_tasks_to_remind_of_are_those_whose_reviews_give_a_reminder_in_every_calendar()
     {
         await GenerateAsync();
+        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+        HasanaDbContext db = scope.ServiceProvider.GetRequiredService<HasanaDbContext>();
+        List<TaskItem> open = await db.Tasks.AsNoTracking().Include(task => task.Project).Where(task => task.ClosedAt == null).ToListAsync(Ct);
+        IReadOnlyDictionary<long, TaskReviewState> states = await scope.ServiceProvider.GetRequiredService<ITaskReviews>().ReadStatesAsync(open, Ct);
+        ReminderMarks marks = ReminderMarks.Capture(states.Values);
         HashSet<(NoticeKind Kind, bool IsMirrored)> seen = new();
         foreach ((int number, DayOfWeek[] week) in WORK_WEEKS.Index())
         {
@@ -105,7 +110,8 @@ public sealed class ReviewReminderQueryTests(PostgresContainer postgres) : IAsyn
                 foreach (string timeZone in TIME_ZONES)
                 {
                     WorkingCalendar calendar = new(new CalendarSettings(week, timeZone), new FakeTimeProvider(new DateTimeOffset(MIDDLE.AddDays(day - 3).ToDateTime(TimeOnly.FromTimeSpan(time)), TimeSpan.Zero)));
-                    await CompareAsync(calendar, seen);
+                    await CompareAsync(new CalendarCheck(db, states, calendar, seen));
+                    marks.Restore();
                 }
             }
         }
@@ -114,25 +120,21 @@ public sealed class ReviewReminderQueryTests(PostgresContainer postgres) : IAsyn
         Assert.Contains((NoticeKind.ReviewLateForAuthor, true), seen);
     }
 
-    /// <summary>Compares the query with what the reviews of every open task give, and adds to <paramref name="seen" /> the kinds given and whether GitHub decides their rounds.</summary>
-    private async Task CompareAsync(WorkingCalendar calendar, HashSet<(NoticeKind Kind, bool IsMirrored)> seen)
+    /// <summary>Compares the query with what the reviews of every open task give, and adds to <paramref name="check" /> the kinds given and whether GitHub decides their rounds.</summary>
+    private static async Task CompareAsync(CalendarCheck check)
     {
-        await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
-        HasanaDbContext db = scope.ServiceProvider.GetRequiredService<HasanaDbContext>();
-        List<TaskItem> open = await db.Tasks.AsNoTracking().Include(task => task.Project).Where(task => task.ClosedAt == null).ToListAsync(Ct);
-        IReadOnlyDictionary<long, TaskReviewState> states = await scope.ServiceProvider.GetRequiredService<ITaskReviews>().ReadStatesAsync(open, Ct);
         List<long> expected = new();
-        foreach ((long taskId, TaskReviewState state) in states)
+        foreach ((long taskId, TaskReviewState state) in check.States)
         {
-            List<Reminder> reminders = (state.Work?.Deliverables ?? []).SelectMany(deliverable => deliverable.TakeReminders(calendar))
-                .Concat(state.DecisionRequests.SelectMany(decision => decision.TakeReminders(calendar))).ToList();
+            List<Reminder> reminders = (state.Work?.Deliverables ?? []).SelectMany(deliverable => deliverable.TakeReminders(check.Calendar))
+                .Concat(state.DecisionRequests.SelectMany(decision => decision.TakeReminders(check.Calendar))).ToList();
             if (reminders.Count > 0)
                 expected.Add(taskId);
 
-            seen.UnionWith(reminders.Select(reminder => (reminder.Kind, reminder.ReviewRound is { IsMirrored: true })));
+            check.Seen.UnionWith(reminders.Select(reminder => (reminder.Kind, reminder.ReviewRound is { IsMirrored: true })));
         }
 
-        Assert.Equal(expected.Order(), (await db.TasksToRemindOf(calendar).ToListAsync(Ct)).Order());
+        Assert.Equal(expected.Order(), (await check.Db.TasksToRemindOf(check.Calendar).ToListAsync(Ct)).Order());
     }
 
     private Task RemindAsync() => _workspace.Server.RunCheckAsync<ReviewReminderWorker>();
@@ -248,4 +250,48 @@ public sealed class ReviewReminderQueryTests(PostgresContainer postgres) : IAsyn
     private T Pick<T>(IReadOnlyList<T> choices) => choices[_random.Next(choices.Count)];
 
     private static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+    private sealed record CalendarCheck(HasanaDbContext Db, IReadOnlyDictionary<long, TaskReviewState> States, WorkingCalendar Calendar, HashSet<(NoticeKind Kind, bool IsMirrored)> Seen);
+
+    /// <summary>The reminder dates held on a set of review states before a calendar check, restored after it.</summary>
+    private sealed class ReminderMarks(List<(IReminded Target, DateOnly? DueSoon, DateOnly? Late)> waited, List<(IAuthorReminded Target, DateOnly? AuthorLate)> authors)
+    {
+        public static ReminderMarks Capture(IEnumerable<TaskReviewState> states)
+        {
+            List<(IReminded, DateOnly?, DateOnly?)> waited = [];
+            List<(IAuthorReminded, DateOnly?)> authors = [];
+            foreach (TaskReviewState state in states)
+            {
+                foreach (Deliverable deliverable in state.Work?.Deliverables ?? [])
+                {
+                    foreach (ReviewReviewer reviewer in deliverable.Reviewers)
+                        AddWaited(reviewer);
+
+                    ReviewRound round = deliverable.CurrentRound;
+                    AddWaited(round);
+                    authors.Add((round, round.AuthorLateRemindedFor));
+                }
+
+                foreach (DecisionRequest decision in state.DecisionRequests)
+                {
+                    DecisionRound round = decision.CurrentRound;
+                    AddWaited(round);
+                    authors.Add((round, round.AuthorLateRemindedFor));
+                }
+            }
+
+            return new ReminderMarks(waited, authors);
+
+            void AddWaited(IReminded target) => waited.Add((target, target.DueSoonRemindedFor, target.LateRemindedFor));
+        }
+
+        public void Restore()
+        {
+            foreach ((IReminded target, DateOnly? dueSoon, DateOnly? late) in waited)
+                (target.DueSoonRemindedFor, target.LateRemindedFor) = (dueSoon, late);
+
+            foreach ((IAuthorReminded target, DateOnly? authorLate) in authors)
+                target.AuthorLateRemindedFor = authorLate;
+        }
+    }
 }

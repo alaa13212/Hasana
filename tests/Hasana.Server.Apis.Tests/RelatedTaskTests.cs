@@ -331,10 +331,10 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
 
         Assert.Equal([_hero, cape], await FindAsync(_cast.Mona, Related(FilterOperator.Is, _release)));
         Assert.Equal([_release], await FindAsync(_cast.Mona, Related(FilterOperator.Is, _hero, cape)));
-        Assert.Equal([_release, _hero, cape], await FindAsync(_cast.Mona, Related(FilterOperator.IsNotEmpty)));
+        Assert.Equal([_release, _hero, cape], await FindAsync(_cast.Mona, RelatedToAny()));
         Assert.Equal(await FindAsync(_cast.Omar, Related(FilterOperator.Is, TestWorkspace.UNKNOWN_ID)), await FindAsync(_cast.Omar, Related(FilterOperator.Is, secret)));
-        Assert.Contains(lone, await FindAsync(_cast.Lina, Related(FilterOperator.IsNotEmpty)));
-        Assert.DoesNotContain(lone, await FindAsync(_cast.Omar, Related(FilterOperator.IsNotEmpty)));
+        Assert.Contains(lone, await FindAsync(_cast.Lina, RelatedToAny()));
+        Assert.DoesNotContain(lone, await FindAsync(_cast.Omar, RelatedToAny()));
 
         ISearchService search = _cast.Workspace.Server.Api<ISearchService>(_cast.Omar.Browser);
         Assert.Equal(["Rig the cape"], (await search.SuggestAsync(new SearchSuggestForm { Operator = SearchOperator.Related, Text = "cape" }, Ct)).Select(found => found.Name));
@@ -395,6 +395,8 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, due), Ct);
         return task;
     }
+
+    private static FilterCondition RelatedToAny() => new() { Field = FilterField.RelatedTo, Operator = FilterOperator.IsNot, HasNone = true };
 
     private static FilterCondition Related(FilterOperator filterOperator, params long[] ids) =>
         new() { Field = FilterField.RelatedTo, Operator = filterOperator, Values = ids.Select(id => id.ToString()).ToList() };

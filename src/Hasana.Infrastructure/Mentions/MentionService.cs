@@ -71,7 +71,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility,
             found.AddRange(items.Others.Select(others => others.Rank(words)));
 
         return await found.Aggregate(Queryable.Concat)
-            .OrderBy(ranked => ranked.Match != MentionMatch.Number)
+            .OrderBy(ranked => ranked.Match != NameMatch.Number)
             .ThenBy(ranked => ranked.Item.IsClosed)
             .ThenBy(ranked => ranked.Match)
             .ThenBy(ranked => ranked.Item.Kind != MentionKind.Person)

@@ -1,9 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Application.Filtering;
-using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Filtering;
 
@@ -15,9 +13,11 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
         if (request.Filter is null)
             return null;
 
-        FilterRun run = await runs.StartAsync(request, cancellationToken);
-        return await ConditionExpressions.GroupAsync(request.Filter, new RowTests<TaskItem>(condition => CompileConditionAsync(condition, run, cancellationToken), Askable));
+        return await CompileAsync(request.Filter, await runs.StartAsync(request, cancellationToken), cancellationToken);
     }
+
+    public Task<Expression<Func<TaskItem, bool>>?> CompileAsync(FilterGroup filter, FilterRun run, CancellationToken cancellationToken) =>
+        ConditionExpressions.GroupAsync(filter, new RowTests<TaskItem>(condition => CompileConditionAsync(condition, run, cancellationToken), Askable));
 
     /// <summary>The tasks a condition on <paramref name="field" /> can match: never a Milestone when it asks of an Original due date or pushes.</summary>
     private static Expression<Func<TaskItem, bool>>? Askable(FilterField field) =>
@@ -29,7 +29,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
         ConditionExpressions.DateTest dated = new(condition, run.Calendar);
         return condition.Field switch
         {
-            FilterField.Name or FilterField.Description => Words(condition),
+            FilterField.Name => ConditionExpressions.Worded(condition, new ConditionExpressions.WordColumn<TaskItem>(task => task.Name, task => task.NameSearchText)),
+            FilterField.Description => ConditionExpressions.Worded(condition, new ConditionExpressions.WordColumn<TaskItem>(task => task.Description, task => task.SearchText)),
             FilterField.PushCount => Number(condition, task => task.PushCount),
             FilterField.ShiftPushCount => Number(condition, task => task.ShiftPushCount),
             FilterField.RoundCount => Number(condition, computed.LatestRound()),
@@ -57,20 +58,6 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
         };
     }
 
-    private static Expression<Func<TaskItem, bool>>? Words(FilterCondition condition)
-    {
-        if (condition.Operator == FilterOperator.IsNotEmpty)
-            return condition.Field == FilterField.Name ? task => task.Name != "" : task => task.Description != "";
-
-        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(condition.Values[0]);
-        if (terms.Count == 0)
-            return null;
-
-        return condition.Field == FilterField.Name
-            ? SearchExtensions.MatchesAll<TaskItem>(task => task.NameSearchText, terms)
-            : SearchExtensions.MatchesAll<TaskItem>(task => task.SearchText, terms);
-    }
-
     private static Expression<Func<TaskItem, bool>> Statuses(FilterCondition condition)
     {
         List<WorkStatus> statuses = condition.Named<WorkStatus>();
@@ -95,7 +82,8 @@ internal sealed class TaskFiltering(HasanaDbContext db, IFilterRuns runs, ICompu
             return null;
 
         Expression value = Expression.Convert(field.Body, typeof(decimal));
-        Expression constant = Expression.Constant(number, typeof(decimal));
+        decimal target = number;
+        Expression constant = ((Expression<Func<decimal>>)(() => target)).Body;
         Expression test = condition.Operator switch
         {
             FilterOperator.AtLeast => Expression.GreaterThanOrEqual(value, constant),

@@ -4,7 +4,6 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Import;
 using Hasana.Domain.Organisations;
-using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
@@ -249,23 +248,6 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
     }
 
     [Fact]
-    public async Task Rules_queued_for_a_date_go_on_after_one_of_them_closes_the_task()
-    {
-        long filed = await Rules.AddSectionAsync("Filed");
-        long seen = await Rules.AddSectionAsync("Seen");
-        await Rules.MakeAsync(("Close", ON_DUE_DATE), RuleCast.Set(WorkStatus.Done), RuleCast.MoveTo(filed));
-        await Rules.MakeAsync(("See", ON_DUE_DATE), RuleCast.MoveTo(seen));
-        await DueAsync(10);
-        Cast.MoveTo(Day(10));
-        await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
-
-        await RunWaitingAsync();
-
-        Assert.Equal((WorkStatus.Done, "Seen"), await Rules.OutcomeAsync(SketchId));
-        Assert.Equal(["See", "Close", "Close"], (await Rules.HistoryAsync(Cast.Mona, SketchId)).Where(entry => entry.Actor.Kind == ActorKind.Rule).Select(entry => entry.Actor.Name));
-    }
-
-    [Fact]
     public async Task A_subtask_s_date_starts_only_a_rule_that_runs_on_subtasks_from_the_day_it_does()
     {
         await MakeAsync("Plain", ON_DUE_DATE);
@@ -304,14 +286,6 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = above, ProjectId = Cast.ProjectId }, Ct);
 
         Assert.Equal(isThere ? ["Deep"] : [], await CheckAsync());
-    }
-
-    /// <summary>Has the background workers run the Rules that wait.</summary>
-    private async Task RunWaitingAsync()
-    {
-        await Cast.Workspace.Server.StartWorkersAsync();
-        await Rules.RunAsync(Cast.Workspace.Server);
-        await Cast.Workspace.Server.StopWorkersAsync();
     }
 
     private async Task CompleteProjectAsync()

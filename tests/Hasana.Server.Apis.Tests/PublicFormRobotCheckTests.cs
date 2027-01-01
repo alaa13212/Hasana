@@ -5,9 +5,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Turnstile;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -83,21 +81,16 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.True((await Keys().GetSettingsAsync(Ct)).IsSecretReadable);
     }
 
-    // ReSharper disable AccessToDisposedClosure -- the server writes to the log only within the test.
     [Fact]
     public async Task An_answer_that_is_no_verdict_is_logged_with_its_status()
     {
-        using ServerLog log = new(LogLevel.Warning);
-        await Cast.DisposeAsync();
-        Use(await ArtTeamCast.StartAsync(Postgres, builder => builder.ConfigureLogging(logging => logging.AddProvider(log))));
         Cloudflare.IsDown = true;
 
         await SaveKeysAsync();
 
-        Assert.True(log.Has("answered with something other than a verdict. Status=502"));
-        Assert.False(log.Has("could not be reached"));
+        Assert.True(Cast.Workspace.Server.Log.Has("answered with something other than a verdict. Status=502"));
+        Assert.False(Cast.Workspace.Server.Log.Has("could not be reached"));
     }
-    // ReSharper restore AccessToDisposedClosure
 
     [Fact]
     public async Task A_pass_is_good_for_one_sending()

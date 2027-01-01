@@ -15,6 +15,6 @@ internal record NamedCandidate : INamed
     /// <summary>Whether the item is a closed task or goal or an archived project.</summary>
     public required bool IsClosed { get; init; }
 
-    /// <summary>Whether the item stands before others that match as well: a task of the project written in, or a project the person pinned.</summary>
+    /// <summary>Whether the item stands before others that match as well: a task of the project written in, or a project, team or portfolio the person pinned.</summary>
     public required bool IsPreferred { get; init; }
 }

@@ -60,12 +60,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     private static readonly Func<TaskHome, long> HOME_TASK_ID = home => home.TaskId;
     private static readonly Expression<Func<TaskItem, long>> TASK_ID_EXPRESSION = task => task.Id;
     private static readonly Func<TaskItem, long> TASK_ID = task => task.Id;
-    private static readonly Func<HasanaDbContext, long, CancellationToken, Task<bool>> IS_ACTIVE_WORKSPACE_ADMIN =
-        EF.CompileAsyncQuery((HasanaDbContext db, long personId, CancellationToken cancellationToken) =>
-            db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Any(person => person.Id == personId));
-    private static readonly Func<HasanaDbContext, long, IAsyncEnumerable<TeamMembership>> MEMBERSHIPS_OF_PERSON =
+    private static readonly Func<HasanaDbContext, long, IAsyncEnumerable<StandingRow>> STANDING_OF_PERSON =
         EF.CompileAsyncQuery((HasanaDbContext db, long personId) =>
-            db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == personId));
+            from person in db.People.AsNoTracking()
+            where person.Id == personId
+            from membership in db.TeamMemberships.AsNoTracking().Where(membership => membership.PersonId == personId).DefaultIfEmpty()
+            select new StandingRow(person.IsWorkspaceAdmin && person.DeactivatedAt == null, membership.TeamId, membership.Role));
     private static readonly Func<HasanaDbContext, IAsyncEnumerable<TeamNode>> TEAM_NODES =
         EF.CompileAsyncQuery((HasanaDbContext db) => db.Teams.Select(team => new TeamNode(team.Id, team.ParentId)));
     private static readonly Func<HasanaDbContext, CancellationToken, Task<TeamSource>> TEAM_SOURCE =
@@ -645,10 +645,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     private async Task<WorkspaceStanding> ReadOwnStandingAsync(long personId, CancellationToken cancellationToken)
     {
-        bool isWorkspaceAdmin = await IS_ACTIVE_WORKSPACE_ADMIN(this, personId, cancellationToken);
+        bool isWorkspaceAdmin = false;
         Dictionary<long, TeamRole> roles = new();
-        await foreach (TeamMembership membership in MEMBERSHIPS_OF_PERSON(this, personId).WithCancellation(cancellationToken))
-            roles[membership.TeamId] = membership.Role;
+        await foreach (StandingRow row in STANDING_OF_PERSON(this, personId).WithCancellation(cancellationToken))
+        {
+            isWorkspaceAdmin = row.IsWorkspaceAdmin;
+            if (row.TeamId is { } teamId && row.Role is { } role)
+                roles[teamId] = role;
+        }
 
         return new WorkspaceStanding(isWorkspaceAdmin, roles);
     }
@@ -661,4 +665,6 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
         return nodes;
     }
+
+    private sealed record StandingRow(bool IsWorkspaceAdmin, long? TeamId, TeamRole? Role);
 }

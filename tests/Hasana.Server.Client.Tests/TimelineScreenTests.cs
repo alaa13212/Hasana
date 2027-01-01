@@ -237,11 +237,11 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
         Assert.Contains("view=timeline", Navigation.Uri);
         Assert.Equal((TaskFilter.All, TaskSort.Position), (ProjectLoads()[^1].Filter, ProjectLoads()[^1].Sort));
         OpenViewMenu(page);
-        Assert.Empty(page.FindAll("#reset-view, #sort-menu"));
+        Assert.Empty(page.FindAll("#reset-view"));
 
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
-        Assert.Empty(page.FindAll("#group-done, #completion-window"));
+        Assert.Empty(page.FindAll("#group-done, #completion-window, [id^=task-sort-]"));
         page.Find("#task-filter-Incomplete").Change(true);
 
         Assert.Equal(TaskFilter.Incomplete, ProjectLoads()[^1].Filter);
@@ -296,7 +296,7 @@ public sealed class TimelineScreenTests : DatedTasksContextBase
     {
         UseLanguage("en");
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Kind = ProjectKind.Backlog });
-        Navigation.NavigateTo($"{ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH)}&sort={SortAddress.Write(TaskSort.DueDate, isDescending: true)}");
+        Navigation.NavigateTo($"{ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH)}&sort={SortAddress.Write(new TaskOrdering(TaskSort.DueDate, IsDescending: true))}");
 
         Show();
 

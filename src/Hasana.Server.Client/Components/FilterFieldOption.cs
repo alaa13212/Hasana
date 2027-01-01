@@ -6,6 +6,9 @@ namespace Hasana.Server.Client.Components;
 /// <summary>A field the builder offers: a built-in one, or a Custom field by name and kind.</summary>
 public sealed record FilterFieldOption(FilterField Field, string? CustomName = null, CustomFieldKind? CustomKind = null)
 {
+    /// <summary>What tells the field from the others.</summary>
+    public string Key => Field == FilterField.CustomField ? $"{Field}-{CustomKind}-{CustomName}" : Field.ToString();
+
     /// <summary>The field <paramref name="condition" /> is on.</summary>
     public static FilterFieldOption Of(FilterCondition condition) =>
         condition.Field == FilterField.CustomField ? new(FilterField.CustomField, condition.CustomName, condition.CustomKind) : new(condition.Field);

@@ -63,6 +63,9 @@ public sealed class SavedView
 
     public bool IsSortDescending { get; set; }
 
+    /// <summary>The id of the Custom field sorted by, of the project or of the project template that gives the view; null for any other sort.</summary>
+    public long? SortFieldId { get; set; }
+
     /// <summary>Whether the closed tasks gather into one Done group.</summary>
     public bool IsDoneGrouped { get; set; }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Pins;
 using Hasana.Application.About;
 using Hasana.Application.AccessRequests;
@@ -312,13 +313,11 @@ internal static class DefaultServerAnswers
         new ActivityView(MONA_AL_SAUD.AsActor(), POSTED, ActivityKind.Created, null, null, null),
     ];
 
+    /// <summary>The route handlers registered by <see cref="Configure" />, built once and shared across tests.</summary>
+    private static readonly IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> DEFAULTS = BuildDefaults();
+
     /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>
-    public static void Configure(FakeRemoteServer server)
-    {
-        ConfigureIdentityAndAdmin(server);
-        ConfigureTeamsAndProjects(server);
-        ConfigureTasksAndCollaboration(server);
-    }
+    public static void Configure(FakeRemoteServer server) => server.UseDefaults(DEFAULTS);
 
     /// <summary>A list of <paramref name="goals" />, each at the top, nowhere yet and without sub-goals.</summary>
     public static GoalList GoalsAtTop(params GoalSummary[] goals) =>
@@ -359,6 +358,15 @@ internal static class DefaultServerAnswers
 
     /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
     public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
+
+    private static IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> BuildDefaults()
+    {
+        FakeRemoteServer server = new();
+        ConfigureIdentityAndAdmin(server);
+        ConfigureTeamsAndProjects(server);
+        ConfigureTasksAndCollaboration(server);
+        return server.SnapshotHandlers();
+    }
 
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {
@@ -624,7 +632,7 @@ internal static class DefaultServerAnswers
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
         server.Answer<IRuleUseService, RulesAndFormsInUse>(service => service.FindRulesAndFormsUsingAsync(default!, default), new RulesAndFormsInUse([], 0, 0));
         server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, [], RuleChoices.NONE, new SearchNames([])));
-        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
+        server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], [], null));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));
         server.Answer<ISavedViewService>(service => service.SaveDefaultAsync(default!, default));

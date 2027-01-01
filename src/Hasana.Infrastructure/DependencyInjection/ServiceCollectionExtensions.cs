@@ -511,6 +511,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFiltering, TaskFiltering>();
         services.AddScoped<IProjectFiltering, ProjectFiltering>();
         services.AddScoped<IFilterRuns, FilterRuns>();
+        services.AddScoped<IHeldValues, HeldValues>();
+        services.AddScoped<IValueCounter, ValueCounter>();
         services.AddScoped<ITaskFilterService, TaskFilterService>();
         services.AddSingleton<ITextWorkshop, TextWorkshop>();
         services.AddSingleton<Func<ICodeHighlighter>>(() => new CodeHighlighter());

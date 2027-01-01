@@ -1274,7 +1274,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
 
     private static IRenderedComponent<ProjectPage> OpenFilter(IRenderedComponent<ProjectPage> page)
     {
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         return page;
     }
 

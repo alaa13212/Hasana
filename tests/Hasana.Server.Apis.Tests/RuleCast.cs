@@ -139,11 +139,11 @@ internal sealed class RuleCast(ArtTeamCast cast)
         return (await Of(cast.Mona).GetRuleChoicesAsync(cast.ProjectId, null, Ct)).Tags.Single(tag => tag.Name == name).Id;
     }
 
-    /// <summary>Runs the Rules on <paramref name="server" />, or the cast's own, until none waits to run or to be looked over. The clock moves only to the time a failed run is tried again.</summary>
-    public async Task RunAsync(HasanaSession? server = null)
+    /// <summary>Runs the Rules until none waits to run or to be looked over. The clock moves only to the time a failed run is tried again.</summary>
+    public async Task RunAsync()
     {
-        FakeTimeProvider clock = server?.Clock ?? cast.Workspace.Server.Clock;
-        using DueJobs due = DueOn(server ?? cast.Workspace.Server);
+        FakeTimeProvider clock = cast.Workspace.Server.Clock;
+        using DueJobs due = DueOn(cast.Workspace.Server);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         for (int runs = 0; await NextAsync(db) is { } next; runs++)
         {

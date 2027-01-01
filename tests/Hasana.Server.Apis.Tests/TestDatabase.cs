@@ -32,7 +32,7 @@ internal static class TestDatabase
     private static DbContextOptions<HasanaDbContext> BuildOptions(string database)
     {
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, database);
+        CompiledQueries.Share(HasanaDatabase.Configure(options, database));
         return options.Options;
     }
 }

@@ -73,8 +73,16 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal([_engine], Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectTeam, _engineering.ToString())))));
         Assert.Equal(Sorted(_spring, _chores, _secret), Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectTeam, FilterValues.ME)))));
         Assert.Equal([_spring], Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectOwner, FilterValues.ME)))));
-        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.IsEmpty }))));
+        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.Is, HasNone = true }))));
         Assert.Equal([_engine], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectKind, nameof(ProjectKind.Delivery)), Owned(FilterOperator.IsNot, _cast.Mona.Id)))));
+    }
+
+    [Fact]
+    public async Task A_name_narrows_to_the_projects_with_every_word_in_it_or_to_the_others()
+    {
+        Assert.Equal([_spring], Ids(await SearchAsync(_cast.Mona, Projects(Named(FilterOperator.Contains, "RELEASE spr")))));
+        Assert.Empty(Ids(await SearchAsync(_cast.Mona, Projects(Named(FilterOperator.Contains, "spring chores")))));
+        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(Named(FilterOperator.DoesNotContain, "spring")))));
     }
 
     [Fact]
@@ -105,7 +113,7 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
 
         Assert.Equal([_spring], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectStatus, nameof(StatusUpdateValue.AtRisk))))));
         Assert.Equal([_engine], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectStatus, nameof(StatusUpdateValue.OnTrack))))));
-        Assert.Equal([_chores], Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty }))));
+        Assert.Equal([_chores], Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.Is, HasNone = true }))));
     }
 
     [Fact]
@@ -185,6 +193,8 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
     private static FilterGroup Projects(params FilterCondition[] conditions) => new() { Of = FilterOf.Projects, Conditions = [.. conditions] };
 
     private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+
+    private static FilterCondition Named(FilterOperator filterOperator, string words) => new() { Field = FilterField.ProjectName, Operator = filterOperator, Values = [words] };
 
     private static FilterCondition Owned(FilterOperator filterOperator, long personId) => new() { Field = FilterField.ProjectOwner, Operator = filterOperator, Values = [personId.ToString()] };
 

@@ -117,9 +117,9 @@
     /// <summary>The ids of the portfolios opened on the way to a portfolio nested in this one.</summary>
     private IReadOnlyList<long> Trail => [.. OpenedFromIds, Detail.Id];
 
-    /// <summary>What shows when no row does: that no project stands as asked, that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
+    /// <summary>What shows when no row does: that the filter lets no project through, that every project is completed, that every item is hidden from the reader, or that there is none.</summary>
     private string EmptyText =>
-        Shape.Standing is not null ? Localizer["NoPortfolioItemStandsSo"]
+        Localizer.NoMatchIn(Detail, Shape) is { } unmatched ? unmatched
         : Detail.Projects.Count > 0 ? Localizer["OnlyCompletedPortfolioProjects"]
         : Detail.HiddenItemCount > 0 ? Localizer["HiddenPortfolioItems".PluralKey(Detail.HiddenItemCount), Detail.HiddenItemCount]
         : Localizer["NoPortfolioItems"];

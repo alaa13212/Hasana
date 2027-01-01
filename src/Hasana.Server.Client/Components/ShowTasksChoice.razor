@@ -5,6 +5,10 @@
 <section>
     <h3>@Localizer["ShowTasks"]</h3>
     <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="Filters" ItemText="Localizer.Name" IsPicked="filter => filter == Value" ValueChanged="ValueChanged"/>
+    @if (IsCompletedAsked)
+    {
+        <p id="task-filter-asked" class="field-hint">@Localizer["CompletedShownByFilter"]</p>
+    }
 </section>
 
 @code {
@@ -15,6 +19,10 @@
     /// <summary>The one the page shows its tasks by.</summary>
     [Parameter, EditorRequired]
     public TaskFilter Value { get; set; }
+
+    /// <summary>Whether completed tasks show because the filter asks for them, whatever <see cref="Value" /> says.</summary>
+    [Parameter]
+    public bool IsCompletedAsked { get; set; }
 
     /// <summary>Runs with the one the person picks.</summary>
     [Parameter]

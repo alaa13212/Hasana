@@ -1,3 +1,6 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
 <button id="@Id" type="button" class="btn btn-ghost btn-sm" aria-pressed="@(IsPicked ? "true" : "false")" @onclick="OnPick">
     @if (IsPicked)
     {
@@ -14,6 +17,11 @@
     else
     {
         @Text
+    }
+    @if (IsRising is { } isRising)
+    {
+        <Icon Name="@(isRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-4 ms-auto"/>
+        <span class="sr-only">@Localizer.DirectionOf(isRising)</span>
     }
 </button>
 
@@ -32,6 +40,10 @@
     /// <summary>Whether the choice is the one that holds now.</summary>
     [Parameter]
     public bool IsPicked { get; set; }
+
+    /// <summary>Whether the order the choice stands for has the lowest value first, which shows after the words; null for a choice without a direction.</summary>
+    [Parameter]
+    public bool? IsRising { get; set; }
 
     [Parameter, EditorRequired]
     public EventCallback OnPick { get; set; }

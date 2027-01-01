@@ -1,24 +1,33 @@
 @inherits FilterTasksBase
 @using System.Globalization
 @using Hasana.Application.Search
+@using Hasana.Server.Client.Extensions
 
 <SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Items="Offered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
-              IsPicked="item => Condition.Values.Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" OnBack="OnBack"/>
+              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" TakesFocus="TakesFocus" IsEmptiedOnEscape="true"/>
 
 @code {
     private readonly LatestFinds<SearchSuggestion> _finds = new();
     private List<string> _first = [];
     private string _words = string.Empty;
 
-    /// <summary>The tasks found, after those picked as the list opened while nothing is searched for.</summary>
+    /// <summary>Whether the search box takes the focus when the list shows.</summary>
+    [Parameter]
+    public bool TakesFocus { get; set; } = true;
+
+    /// <summary>The tasks found, after those picked as the list opened while nothing is searched for, and none.</summary>
     private IReadOnlyList<ChecklistItem> Offered
     {
         get
         {
             IEnumerable<string> first = _words.Length == 0 ? _first : [];
-            return first.Select(value => new ChecklistItem(value, NameOf(value))).Concat(_finds.Items.Select(task => new ChecklistItem(ValueOf(task.Id), task.Name))).DistinctBy(item => item.Key).ToList();
+            IEnumerable<ChecklistItem> none = IsNoneOffered ? [NoneItem] : [];
+            return first.Select(value => new ChecklistItem(value, NameOf(value))).Concat(none).Concat(_finds.Items.Select(task => new ChecklistItem(ValueOf(task.Id), task.Name))).DistinctBy(item => item.Key).ToList();
         }
     }
+
+    /// <summary>Whether none is among the choices: where the words typed find it, once the tasks beside it are read or while it is picked.</summary>
+    private bool IsNoneOffered => (_words.Length == 0 || NoneItem.Text.HoldsWords(_words)) && (Condition.HasNone || _finds is { IsReading: false, Refusal: null });
 
     protected override Task OnInitializedAsync()
     {
@@ -27,7 +36,7 @@
     }
 
     private Task ToggleAsync(ChecklistItem item) =>
-        Condition.Values.Contains(item.Key) ? RemoveAsync(item.Key) : AddAsync(long.Parse(item.Key, CultureInfo.InvariantCulture), item.Text);
+        item == NoneItem ? ToggleNoneAsync() : Condition.Values.Contains(item.Key) ? RemoveAsync(item.Key) : AddAsync(long.Parse(item.Key, CultureInfo.InvariantCulture), item.Text);
 
     private Task SearchAsync(string words)
     {

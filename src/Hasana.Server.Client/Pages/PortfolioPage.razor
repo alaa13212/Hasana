@@ -3,10 +3,13 @@
 @using Hasana.Domain.Pins
 @using Hasana.Application.AccessRequests
 @using Hasana.Application.ActivityGrids
+@using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.ActivityGrids
@@ -27,6 +30,11 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
+    @{
+        FilterOffer offer = OfferOf(detail);
+        FilterGroup? asked = offer.Read(FilterText);
+        PortfolioTableShape shape = ShapeWith(detail, asked);
+    }
     <PaneLayout>
         <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id" Crumbs="Crumbs">
             <Title>
@@ -67,7 +75,7 @@
 
         @if (detail.Rollup.ProjectCount > 0)
         {
-            <PortfolioStandingStrip Rollup="detail.Rollup" @bind-Picked="_standing"/>
+            <PortfolioStandingStrip Rollup="detail.Rollup" IsPicked="standing => PortfolioStandingFilter.IsIn(standing, asked)" OnTurn="standing => TurnStanding(standing, asked)"/>
         }
         <PortfolioGoals @key="@($"goals-{PortfolioId}")" Goals="detail.Goals"/>
 
@@ -78,37 +86,35 @@
             </ViewTabs>
         </div>
 
-        @if (!IsTimeline && (detail.CanEdit || CompletedCount > 0 || GroupableOf(detail).Count > 0))
+        @if (detail.CanEdit || detail.Projects.Count > 0 || detail.Portfolios.Count > 0 || !string.IsNullOrEmpty(FilterText))
         {
-            <div class="@($"view-toolbar {(CompletedCount > 0 ? null : "is-by-tabs")}".TrimEnd())">
-                @AddButton(detail)
-                <div class="view-tools">
-                    @CompletedToggle
-                    @GroupTool(detail)
-                    @if (detail.CanEdit)
-                    {
-                        <PortfolioColumnMenu PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
-                    }
+            <div class="view-toolbar">
+                @if (detail.CanEdit)
+                {
+                    <AddToPortfolioPicker Detail="detail" OnProject="AddProjectAsync" OnPortfolio="AddPortfolioAsync"/>
+                }
+                <FilterBar @key="@($"bar-{PortfolioId}")" QuickFilters="QuickFilter.OfPortfolio" Text="@FilterText" HasChips="false" TextChanged="WriteFilter"/>
+                <div class="view-tools has-words">
+                    <FilterBuilder @key="@($"filter-{PortfolioId}")" Offer="offer" Text="@FilterText" TextChanged="WriteFilter" Count="shape.CountOf(detail).Shown"/>
+                    @DisplayOf(detail)
                 </div>
             </div>
+            <ShownSummary @key="@($"shown-{PortfolioId}")" CountText="@Localizer.CountIn(detail, shape)" CompletionText="@HiddenText(shape.HiddenCountOf(detail))" ShowAllLabel="@(shape.HiddenCountOf(detail) > 0 ? Localizer["ShowHiddenProjects"].Value : null)"
+                          OrderText="@Localizer.SortedWords(Ordering)" OnShowAll="() => ShowCompleted(true)">
+                <FilterChips Offer="offer" QuickFilters="QuickFilter.OfPortfolio" ClearsQuick="true" Text="@FilterText" TextChanged="WriteFilter"/>
+            </ShownSummary>
         }
 
         <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="detail"/>
         @if (IsTimeline)
         {
-            <PortfolioTimeline @key="@($"timeline-{PortfolioId}")" Detail="detail" Shape="ShapeOf(detail)" OnEdit="EditAsync" OnDrop="ChangeDatesAsync">
-                <Lead>@AddButton(detail)</Lead>
-                <Tools>
-                    @CompletedToggle
-                    @GroupTool(detail)
-                </Tools>
-            </PortfolioTimeline>
+            <PortfolioTimeline @key="@($"timeline-{PortfolioId}")" Detail="detail" Shape="shape" OnEdit="EditAsync" OnDrop="ChangeDatesAsync"/>
         }
         else
         {
             <ItemMenus Id="portfolio-menus" Find="MenuOf">
-            <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)" Groups="@(ShapeOf(detail).GroupsOf(detail, Localizer["NoFieldValue"]))" OnDropped="DropAsync" Context="group">
-                <PortfolioRows Detail="detail" Group="group" Opened="_opened" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
+            <PortfolioTable Label="@detail.Name" Shape="shape" Groups="@(shape.GroupsOf(detail, Localizer["NoFieldValue"]))" OnOrder="OrderBy" OnDropped="DropAsync" Context="group">
+                <PortfolioRows Detail="detail" Group="group" Opened="_opened" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="shape" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
                                OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
             </PortfolioTable>
             </ItemMenus>
@@ -123,8 +129,9 @@
     public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}";
 
     private PortfolioSummary? _parent;
-    private PortfolioStanding? _standing;
-    private bool _isCompletedShown;
+    private FilterChoices? _choices;
+    private FilterOffer? _offer;
+    private OfferBasis _offerBasis;
     private readonly PortfolioOpenRows _opened = new();
     private bool _isMenuOpen;
     private bool _isRenaming;
@@ -144,10 +151,32 @@
     [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.GROUP_BY_QUERY)]
     public string? GroupByText { get; set; }
 
+    /// <summary>The filter that narrows the projects, as <see cref="FilterAddress" /> writes it; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FilterAddress.QUERY)]
+    public string? FilterText { get; set; }
+
+    /// <summary>What the items are sorted by, as <see cref="PortfolioOrdering" /> writes it; null for the portfolio's own order.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = SortAddress.QUERY)]
+    public string? SortText { get; set; }
+
+    /// <summary>Which projects show by their completion: <see cref="PortfolioLink.EVERY_PROJECT" />, or those not completed for anything else.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = PortfolioLink.SHOW_QUERY)]
+    public string? ShowText { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
 
     private bool IsTimeline => View == PortfolioLink.TIMELINE_VIEW;
+
+    private bool IsCompletedShown => ShowText == PortfolioLink.EVERY_PROJECT;
+
+    private PortfolioOrdering Ordering => PortfolioOrdering.Read(SortText);
 
     private long[] OpenedFrom => FromPortfolioIds ?? [];
 
@@ -162,39 +191,36 @@
         .. _parent is { } parent ? [new Crumb(PathOf(parent), parent.Name, IsTyped: true)] : Array.Empty<Crumb>(),
     ];
 
-    private RenderFragment AddButton(PortfolioDetail detail) =>
-        @<text>
-            @if (detail.CanEdit)
-            {
-                <AddToPortfolioPicker Detail="detail" OnProject="AddProjectAsync" OnPortfolio="AddPortfolioAsync"/>
-            }
-        </text>;
-
-    private RenderFragment CompletedToggle =>
-        @<text>
-            @if (CompletedCount > 0)
-            {
-                <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="_isCompletedShown"
-                             ValueChanged="ShowCompleted" ValueExpression="() => _isCompletedShown"/>
-            }
-        </text>;
-
-    private RenderFragment GroupTool(PortfolioDetail detail) =>
-        @<text>
-            @if (GroupableOf(detail) is { Count: > 0 } fields)
-            {
-                <PortfolioGroupMenu Fields="fields" Picked="GroupFieldOf(detail)" SavedFieldId="detail.GroupFieldId" CanSave="detail.CanEdit" OnPick="GroupBy" OnSave="SaveGroupingAsync"/>
-            }
-        </text>;
+    private RenderFragment DisplayOf(PortfolioDetail detail) =>
+        @<DisplayMenu Picked="PickedOf(detail)" IsSet="@(PickedOf(detail).Count > 0 || IsCompletedShown || GroupFieldOf(detail)?.Id != detail.GroupFieldId)">
+            <Arrangement>
+                <PortfolioSortChoices Ordering="Ordering" OnPick="OrderBy"/>
+                @if (GroupableOf(detail) is { Count: > 0 } fields)
+                {
+                    <PortfolioGroupChoices Fields="fields" Picked="GroupFieldOf(detail)" SavedFieldId="detail.GroupFieldId" CanSave="detail.CanEdit" OnPick="GroupBy" OnSave="SaveGroupingAsync"/>
+                }
+                @if (!IsTimeline && detail.CanEdit)
+                {
+                    <PortfolioColumnChoices PortfolioId="PortfolioId" Shown="detail.Columns" OnChange="SetColumnShownAsync"/>
+                }
+            </Arrangement>
+            <ChildContent>
+                @if (CompletedCount > 0)
+                {
+                    <ToggleField Id="show-completed-projects" Class="toggle-sm" Label="@Localizer["ShowCompletedProjects", CompletedCount]" Value="IsCompletedShown"
+                                 ValueChanged="ShowCompleted" ValueExpression="() => IsCompletedShown"/>
+                }
+            </ChildContent>
+        </DisplayMenu>;
 
     protected override IEnumerable<LiveItem> WatchingOf(PortfolioDetail detail) =>
         [.. base.WatchingOf(detail), .. detail.Projects.Select(row => new LiveItem(LiveItemKind.Project, row.ProjectId))];
 
     protected override void OnPortfolioChanged()
     {
-        _isCompletedShown = false;
         _isRenaming = false;
-        _standing = null;
+        _choices = null;
+        _offer = null;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -234,8 +260,45 @@
     /// <summary>The page of <paramref name="parent" />, which this nested portfolio was opened from, as it was reached.</summary>
     private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
-    /// <summary>What the table shows of <paramref name="detail" />.</summary>
-    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => new(detail.Columns, detail.Fields, _isCompletedShown) { Standing = _standing, GroupField = GroupFieldOf(detail) };
+    /// <summary>What the filter offers of <paramref name="detail" />, with the people and teams it named since the page was opened; the same one until what it counts from changes.</summary>
+    private FilterOffer OfferOf(PortfolioDetail detail)
+    {
+        OfferBasis basis = new(detail, IsCompletedShown, Me?.Id, Calendar, Calendar?.Today);
+        if (_offer is null || basis != _offerBasis)
+        {
+            _choices = PortfolioFilter.ChoicesOf(detail, _choices);
+            _offer = new FilterOffer(FilterOf.Projects, _choices, PortfolioFilter.FIELDS) { CountOf = filter => ShapeWith(detail, filter).CountOf(detail).Shown };
+            _offerBasis = basis;
+        }
+
+        return _offer;
+    }
+
+    /// <summary>What the page shows of <paramref name="detail" /> under the filter of the address.</summary>
+    private PortfolioTableShape ShapeOf(PortfolioDetail detail) => ShapeWith(detail, OfferOf(detail).Read(FilterText));
+
+    private PortfolioTableShape ShapeWith(PortfolioDetail detail, FilterGroup? filter) => new(detail.Columns, detail.Fields, IsCompletedShown)
+    {
+        Filter = filter is null ? null : new PortfolioFilter(filter, new PortfolioFilterReader(Me?.Id, Calendar)),
+        Ordering = Ordering,
+        GroupField = GroupFieldOf(detail),
+    };
+
+    /// <summary>The order and the grouping picked in place of those of <paramref name="detail" /> itself, in words.</summary>
+    private List<string> PickedOf(PortfolioDetail detail)
+    {
+        List<string> picked = [];
+        if (Ordering != PortfolioOrdering.NONE)
+            picked.Add(Localizer["SortedBy", Localizer.Name(Ordering.By).Isolated()]);
+
+        if (GroupFieldOf(detail) is { } field && field.Id != detail.GroupFieldId)
+            picked.Add(Localizer["GroupedBy", field.Name.Isolated()]);
+
+        return picked;
+    }
+
+    /// <summary>That <paramref name="count" /> projects are hidden for being completed; null for none.</summary>
+    private string? HiddenText(int count) => count == 0 ? null : Localizer["CompletedProjectsHidden".PluralKey(count), count].Value;
 
     /// <summary>The fields of <paramref name="detail" /> its items can be grouped by: its saved Dropdowns.</summary>
     private static IReadOnlyList<PortfolioFieldSummary> GroupableOf(PortfolioDetail detail) => detail.Fields.Where(field => field is { Kind: CustomFieldKind.Dropdown, Id: > 0 }).ToList();
@@ -275,7 +338,17 @@
         return ReloadAsync();
     }
 
-    private void ShowCompleted(bool isShown) => _isCompletedShown = isShown;
+    private void ShowCompleted(bool isShown) => Write(PortfolioLink.SHOW_QUERY, isShown ? PortfolioLink.EVERY_PROJECT : null);
+
+    private void OrderBy(PortfolioOrdering ordering) => Write(SortAddress.QUERY, ordering.Write());
+
+    private void WriteFilter(string? text) => Write(FilterAddress.QUERY, FilterAddress.Read(text) is { IsEmpty: true } ? null : text);
+
+    /// <summary>Has the filter <paramref name="asked" /> ask for the projects <paramref name="standing" /> counts, or no more when it does.</summary>
+    private void TurnStanding(PortfolioStanding standing, FilterGroup? asked) => WriteFilter(FilterAddress.Write(PortfolioStandingFilter.Turned(standing, asked)));
+
+    /// <summary>Puts <paramref name="value" /> into the page's address, null to take it out.</summary>
+    private void Write(string query, string? value) => Navigation.Replace(Navigation.GetUriWithQueryParameter(query, value));
 
     /// <summary>Lists <paramref name="project" /> at once, and in the portfolio.</summary>
     private Task AddProjectAsync(ProjectSummary project) =>
@@ -320,7 +393,7 @@
     private void GroupBy(long? fieldId)
     {
         string? text = fieldId?.ToInvariantString() ?? (Detail?.GroupFieldId is null ? null : PortfolioLink.NO_GROUP);
-        Navigation.Replace(Navigation.GetUriWithQueryParameter(PortfolioLink.GROUP_BY_QUERY, text));
+        Write(PortfolioLink.GROUP_BY_QUERY, text);
     }
 
     /// <summary>Saves the grouping shown as the one the portfolio opens with for everyone.</summary>
@@ -336,6 +409,9 @@
     /// <summary>Moves a dropped row; a drop into another group moves nothing and says why.</summary>
     private Task DropAsync(ItemDrop drop)
     {
+        if (Ordering != PortfolioOrdering.NONE)
+            return Task.CompletedTask;
+
         if (Detail is { } detail && GroupFieldOf(detail) is { } field && ShapeOf(detail).GroupKeyOf(detail, drop.ItemId) != drop.Group)
         {
             Shortcuts.Say(Localizer["GroupItemToChange", field.Name.Isolated()]);
@@ -368,4 +444,8 @@
         PortfolioNameForm form = new() { PortfolioId = PortfolioId, Name = name };
         return ActAsync(() => Changes.MakeAsync(detail => detail.Renamed(name), () => PortfolioService.RenameAsync(form, CancellationToken.None)));
     }
+
+    /// <summary>What the numbers of a <see cref="FilterOffer" /> are counted from.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- comparing two of them reads these.
+    private readonly record struct OfferBasis(PortfolioDetail Detail, bool IsCompletedShown, long? PersonId, WorkingCalendar? Calendar, DateOnly? Today);
 }

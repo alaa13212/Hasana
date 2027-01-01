@@ -252,8 +252,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_worker_with_a_Redis_address_publishes_to_members_on_a_web_container()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        await using HasanaServer worker = new(postgres.SharedDatabase, HasanaServer.WorkerOnRedis(postgres.RedisAddress));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(await postgres.RedisAddressAsync()));
+        await using HasanaServer worker = new(postgres.SharedDatabase, HasanaServer.WorkerOnRedis(await postgres.RedisAddressAsync()));
         long art = await workspace.CreateTeamAsync("Art");
         TestWorkspace.Member omar = await workspace.AddPersonToAsync("Omar Haddad", (art, TeamRole.Member));
         ChangeSignal signal = new();
@@ -275,8 +275,8 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task With_a_Redis_address_a_change_on_one_web_container_reaches_a_member_on_another()
     {
-        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(postgres.RedisAddress));
-        HasanaSession second = workspace.AddServer(HasanaServer.Redis(postgres.RedisAddress));
+        await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Redis(await postgres.RedisAddressAsync()));
+        HasanaSession second = workspace.AddServer(HasanaServer.Redis(await postgres.RedisAddressAsync()));
 
         await (await ChangeWatchedOnAsync(workspace, second)).WaitAsync();
     }

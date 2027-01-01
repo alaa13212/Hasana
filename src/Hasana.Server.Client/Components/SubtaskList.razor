@@ -28,7 +28,7 @@
                         <section @key="sectionId" class="subtask-section" data-drag-id="@sectionId">
                             <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit && !section.IsBeingAdded" Level="4"
                                             Rename="RenameSectionAsync" OnRemove="() => RunAside(() => RemoveSectionAsync(sectionId))"
-                                            OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
+                                            OnNudge="step => NudgeSectionAsync(sectionId, step)"/>
                             @Subtasks($"subtasks-{sectionId}", section)
                         </section>
                     }

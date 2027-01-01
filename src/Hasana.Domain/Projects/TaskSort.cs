@@ -26,4 +26,7 @@ public enum TaskSort
 
     /// <summary>Most Due date pushes people made first.</summary>
     PushCount,
+
+    /// <summary>By the value of a Custom field, tasks without one last.</summary>
+    Field,
 }

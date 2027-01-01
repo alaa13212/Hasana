@@ -1,0 +1,51 @@
+@using Hasana.Domain
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div role="group" aria-labelledby="sort-heading">
+    <h3 id="sort-heading" class="menu-heading">@Localizer["SortBy"]</h3>
+    @foreach (TaskSort sort in Sorts)
+    {
+        @Choice(new TaskOrdering(sort), $"task-sort-{sort}", sort == TaskSort.Position && PositionText is not null ? PositionText : Localizer.Name(sort))
+    }
+    @foreach (INamed field in Fields)
+    {
+        @Choice(TaskOrdering.ByField(field.Id), $"task-sort-field-{field.Id}", field.Name)
+    }
+</div>
+
+@code {
+    /// <summary>Every order but those by a Custom field.</summary>
+    public static readonly IReadOnlyList<TaskSort> FIXED = Enum.GetValues<TaskSort>().Except([TaskSort.Field]).ToList();
+
+    /// <summary>The order the items are in now.</summary>
+    [Parameter, EditorRequired]
+    public TaskOrdering Ordering { get; set; }
+
+    /// <summary>The orders offered beside the fields.</summary>
+    [Parameter]
+    public IReadOnlyList<TaskSort> Sorts { get; set; } = FIXED;
+
+    /// <summary>The fields the items can be ordered by, in the order they are offered.</summary>
+    [Parameter]
+    public IReadOnlyList<INamed> Fields { get; set; } = [];
+
+    /// <summary>What the first order is called; null for the section order.</summary>
+    [Parameter]
+    public string? PositionText { get; set; }
+
+    /// <summary>Whether the picked order shows its direction.</summary>
+    [Parameter]
+    public bool HasDirection { get; set; }
+
+    /// <summary>Runs with the order the person presses, in its first direction.</summary>
+    [Parameter]
+    public EventCallback<TaskOrdering> OnPick { get; set; }
+
+    private RenderFragment Choice(TaskOrdering offered, string id, string text)
+    {
+        bool isPicked = offered.IsBySameAs(Ordering);
+        return @<MenuChoice @key="offered" Id="@id" Text="@text" IsTyped="offered.FieldId is not null" IsPicked="isPicked" IsRising="@(HasDirection && isPicked && offered != TaskOrdering.NONE ? Ordering.IsRising : null)" OnPick="() => OnPick.InvokeAsync(offered)"/>;
+    }
+}

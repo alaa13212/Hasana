@@ -10,7 +10,7 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What every <see cref="IAttachmentStorage" /> does: local disk, S3, Azure Blob and the one the other tests run on.</summary>
 [Collection(typeof(ObjectStorageCollection))]
-public sealed class AttachmentStorageTests(ObjectStorageContainers containers) : IDisposable
+public sealed class AttachmentStorageTests(ObjectStorageContainers containers) : IAsyncLifetime
 {
     private const string DISPOSITION = "inline; filename=photo.png";
 
@@ -19,10 +19,13 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("hasana-attachments-");
     private readonly HttpClient _browser = new();
 
-    public void Dispose()
+    public async ValueTask InitializeAsync() => await containers.Ready;
+
+    public ValueTask DisposeAsync()
     {
         _browser.Dispose();
         _folder.Delete(true);
+        return ValueTask.CompletedTask;
     }
 
     [Theory]

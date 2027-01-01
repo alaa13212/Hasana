@@ -91,7 +91,7 @@ internal sealed class HasanaSession : IAsyncDisposable
         Clock = new FakeTimeProvider(start);
         _test = new CallingTest(new OutsideWorld(Clock), rows);
         DbContextOptionsBuilder<HasanaDbContext> options = new();
-        HasanaDatabase.Configure(options, server.ConnectionString).UseMemoryCache(HasanaServer.COMPILED_QUERIES).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new Connections(_test));
+        CompiledQueries.Share(HasanaDatabase.Configure(options, server.ConnectionString)).AddInterceptors(new OwnRows.Noting(_test), new OwnRows.Narrowing(_test), new OwnInstall(_test), new RepeatedReads.Answering(_test), new Connections(_test));
         _database = options.Options;
     }
 
@@ -114,6 +114,19 @@ internal sealed class HasanaSession : IAsyncDisposable
         {
             _test.Settings.TryRemove(setting.Key, out _);
         }
+    }
+
+    /// <summary>Counts the rows that <paramref name="added" /> finds among the test's own, as SQL of the test itself added them: the table of each and its id.</summary>
+    public async Task OwnAsync(FormattableString added, CancellationToken cancellationToken)
+    {
+        _test.Rows.IsReadingAll = true;
+        await using (HasanaDbContext db = OpenDatabase())
+        {
+            foreach (AddedRow row in await db.Database.SqlQuery<AddedRow>(added).ToListAsync(cancellationToken))
+                _test.Rows.Add(row.Table, row.Id);
+        }
+
+        _test.Rows.IsReadingAll = false;
     }
 
     /// <summary>Another session of the same test, on <paramref name="server" />.</summary>
@@ -259,4 +272,6 @@ internal sealed class HasanaSession : IAsyncDisposable
         FailureDetailHandler details = new();
         return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(details, cookies) : CreateDefaultClient(details, client.Language, cookies));
     }
+
+    private sealed record AddedRow(string Table, long Id);
 }

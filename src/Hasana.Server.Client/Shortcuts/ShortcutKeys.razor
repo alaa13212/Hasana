@@ -15,7 +15,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ShortcutList/>
-<CommandPalette @ref="_palette" Me="Me"/>
 <div id="shortcut-message" class="shortcut-message" role="status">
     @if (_words is not null)
     {
@@ -33,7 +32,6 @@
     ];
 
     private IShortcutListener? _listener;
-    private CommandPalette _palette = null!;
     private Countdown _countdown = null!;
     private string? _words;
     private bool _isDisposed;
@@ -81,14 +79,15 @@
         bool isLeftToRight = Language.Current.Direction == TextDirection.Ltr;
         return shortcut switch
         {
-            Shortcut.OpenPalette => _palette.OpenAsync(),
-            Shortcut.GoToSearch => Elements.FocusAsync(SearchBox.ID),
+            Shortcut.OpenPalette => Shortcuts.Box?.OpenAsync() ?? Task.CompletedTask,
+            Shortcut.GoToSearch => Shortcuts.Box?.GoToAsync() ?? Task.CompletedTask,
             Shortcut.ShowList => Elements.ShowDialogAsync(ShortcutList.ID),
             Shortcut.GoHome => GoTo(Home.ROUTE),
             Shortcut.GoToMyTasks => GoTo(MyTasksPage.ROUTE),
             Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
+            Shortcut.OpenFilter => Elements.PressAsync(MoreActionsMenu.ButtonIdOf(FilterBuilder.ID)),
             _ when Connection.IsOffline && !WORKS_OFFLINE.Contains(shortcut) => SayOffline(),
             Shortcut.CreateTask => Page.BeginTaskAsync(),
             _ when (press.IsInPaneField || Shortcuts.Rows?.Selected is null) && Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),

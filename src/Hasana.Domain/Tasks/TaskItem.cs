@@ -220,6 +220,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The projects that list the task, the one that owns it among them; for a subtask, only those it was added to itself, beside the ones its ancestors live in.</summary>
     public List<TaskHome> Homes { get; set; } = new();
 
+    /// <summary>Its values for Custom fields.</summary>
+    public List<TaskFieldValue> FieldValues { get; set; } = new();
+
     /// <summary>Every task above a subtask; empty for a task in a project's list.</summary>
     [InverseProperty(nameof(TaskAncestor.Task))]
     public List<TaskAncestor> Ancestors { get; set; } = new();

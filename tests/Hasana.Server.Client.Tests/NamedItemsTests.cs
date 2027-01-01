@@ -177,6 +177,7 @@ public sealed class NamedItemsTests
         [typeof(StatusUpdateView)] = Of((nameof(StatusUpdateView.CurrentProgress), MARKDOWN), (nameof(StatusUpdateView.CurrentProgressHtml), MENTIONS), (nameof(StatusUpdateView.NextSteps), MARKDOWN), (nameof(StatusUpdateView.NextStepsHtml), MENTIONS)),
         [typeof(StatusUpdateSummary)] = Of((nameof(StatusUpdateSummary.Title), OF_COPY)),
         [typeof(ProgressSnapshot)] = Of(),
+        [typeof(TaskTotals)] = Of(),
         [typeof(PortfolioRollup)] = Of(),
     });
 

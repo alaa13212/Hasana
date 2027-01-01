@@ -12,8 +12,8 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>What the combined read of an opened task answers, and that no right it read outlives it: Sara leads Studio, Mona belongs to Art below it and Omar to no team.</summary>
 public sealed class TaskPaneServiceTests(PostgresContainer postgres) : QueryCountTestsBase(postgres)
 {
-    /// <summary>The query for the roles the caller has.</summary>
-    private const string CALLER_ROLES = "SELECT t.team_id, t.person_id, t.role\nFROM team_memberships AS t\nWHERE t.person_id = ";
+    /// <summary>The query for the standing and roles the caller has.</summary>
+    private const string CALLER_ROLES = "SELECT p.is_workspace_admin AND p.deactivated_at IS NULL, s.team_id, s.role";
 
     private long _studio;
     private long _art;

@@ -14,6 +14,7 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     private readonly List<RecordedCall> _calls = new();
     private readonly Dictionary<string, Func<JsonElement[], Task<object?>>> _handlers = new();
     private readonly Dictionary<string, Queue<Func<JsonElement[], Task<object?>>>> _queued = new();
+    private IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>>? _defaults;
 
     /// <summary>The route of every recorded call, in arrival order.</summary>
     public IReadOnlyList<string> Routes
@@ -104,6 +105,32 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>
         DispatchAsync(route, arguments, cancellationToken);
 
+    /// <summary>Answers with <paramref name="defaults" /> every call that has no answer of its own.</summary>
+    internal void UseDefaults(IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> defaults)
+    {
+        lock (_gate)
+        {
+            if (_handlers.Count == 0 && _queued.Count == 0)
+            {
+                _defaults = defaults;
+                return;
+            }
+
+            foreach (KeyValuePair<string, Func<JsonElement[], Task<object?>>> entry in defaults)
+            {
+                _queued.Remove(entry.Key);
+                _handlers[entry.Key] = entry.Value;
+            }
+        }
+    }
+
+    /// <summary>The handlers configured so far.</summary>
+    internal IReadOnlyDictionary<string, Func<JsonElement[], Task<object?>>> SnapshotHandlers()
+    {
+        lock (_gate)
+            return new Dictionary<string, Func<JsonElement[], Task<object?>>>(_handlers);
+    }
+
     private async Task<object?> DispatchAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         Func<JsonElement[], Task<object?>>? handler;
@@ -113,8 +140,8 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
             if (_queued.TryGetValue(route, out Queue<Func<JsonElement[], Task<object?>>>? queue) &&
                 queue.TryDequeue(out Func<JsonElement[], Task<object?>>? queuedHandler))
                 handler = queuedHandler;
-            else
-                _handlers.TryGetValue(route, out handler);
+            else if (!_handlers.TryGetValue(route, out handler) && _defaults is not null)
+                _defaults.TryGetValue(route, out handler);
         }
 
         if (handler is null)

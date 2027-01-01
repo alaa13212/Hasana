@@ -28,6 +28,8 @@ public abstract class PortfolioPageBase : ActingComponentBase
         : Detail is { } detail ? WatchingOf(detail)
         : [];
 
+    protected override ReadSource LoadsFor => new(this, PortfolioId);
+
     protected PortfolioPageBase() => Changes = new ShownWithChanges<PortfolioDetail>(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
@@ -35,13 +37,13 @@ public abstract class PortfolioPageBase : ActingComponentBase
         if (_shownPortfolioId != PortfolioId)
         {
             _shownPortfolioId = PortfolioId;
+            StopReading();
             Changes.Clear();
             Changes.Resume(Before, PortfolioId);
             OnPortfolioChanged();
         }
 
         await base.OnParametersSetAsync();
-        await LoadAsync();
     }
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => Changes.ReadAsync(() => PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken));

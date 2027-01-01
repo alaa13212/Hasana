@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="filter-panel" class="filter-panel flex flex-col">
-    <ShowTasksChoice Filters="Filters" Value="Detail.Filter" ValueChanged="OnFilter"/>
+    <ShowTasksChoice Filters="Filters" Value="Detail.Filter" IsCompletedAsked="Detail.IsCompletedAsked" ValueChanged="OnFilter"/>
     @if (IsWindowed)
     {
         <section id="completion-window">
@@ -71,14 +71,18 @@
     /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words as read today by <paramref name="calendar" />.</summary>
     public static LocalizedString SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer, WorkingCalendar? calendar)
     {
-        if (!IsWindowedBy(detail))
-            return localizer[EnumStringExtensions.KeyOf(detail.Filter)];
+        if (detail.IsCompletedAsked || !IsWindowedBy(detail))
+            return SummaryOf(detail.Filter, detail.IsCompletedAsked, localizer);
 
         LocalizedString window = detail.Since is { } since
             ? localizer["FilterSince", localizer.ShortDate(since, calendar)]
             : localizer["FilterLastDays".PluralKey(detail.WindowDays), detail.WindowDays];
         return localizer["FilterSummary", localizer.Name(detail.Filter), window];
     }
+
+    /// <summary>Which tasks a page shows by their completion where the person chose <paramref name="chosen" />, in words; <paramref name="isCompletedAsked" /> when its filter asks for completed ones too.</summary>
+    public static LocalizedString SummaryOf(TaskFilter chosen, bool isCompletedAsked, IStringLocalizer<Strings> localizer) =>
+        localizer[isCompletedAsked ? "CompletedShownByFilter" : EnumStringExtensions.KeyOf(chosen)];
 
     private static bool IsWindowedBy(ProjectDetail detail) => detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly;
 

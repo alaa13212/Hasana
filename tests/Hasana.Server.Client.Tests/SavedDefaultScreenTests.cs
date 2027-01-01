@@ -35,7 +35,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], [], null));
     }
 
     [Theory]
@@ -139,12 +139,12 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         UseLanguage("en");
         Serve(new SavedViewSettings());
         IRenderedComponent<ProjectPage> page = ShowProject();
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
 
         page.Find("#task-filter-Incomplete").Change("on");
         OpenViewMenu(page);
         Assert.Single(page.FindAll("#reset-default"));
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-filter-All").Change("on");
 
         Assert.Empty(page.FindAll("#reset-default"));
@@ -157,7 +157,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Serve(new SavedViewSettings { Sort = TaskSort.DueDate });
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=-DueDate");
         IRenderedComponent<ProjectPage> page = ShowProject();
-        page.Find("#sort-menu").Click();
+        page.Find("#display-button").Click();
 
         page.Find("#task-sort-Position").Click();
 
@@ -199,7 +199,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
         Assert.Equal(plain, page.Find("#view-menu-toggle").GetAttribute("aria-label"));
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
 
-        page.Find("#sort-menu").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-sort-DueDate").Click();
 
         Assert.Equal(marked, page.Find("#view-menu-toggle").GetAttribute("aria-label"));

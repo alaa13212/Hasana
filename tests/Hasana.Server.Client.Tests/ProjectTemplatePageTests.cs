@@ -279,6 +279,28 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Sort by")]
+    [InlineData("ar", "ترتيب حسب")]
+    public void A_view_sorts_by_one_of_the_saved_fields(string code, string label)
+    {
+        UseLanguage(code);
+        _template = _template with { Fields = [new TemplateFieldForm { Id = 6, Name = "Points", Kind = CustomFieldKind.Number }] };
+        _template.Views[1].Settings.Ordering = TaskOrdering.ByField(99);
+        IRenderedComponent<ProjectTemplatePage> page = Show();
+        page.Find("#template-view-1-open").Click();
+        Assert.Equal(label, page.Find("label:has(#template-view-1-sort) .label").TextContent.Trim());
+        Assert.Empty(page.FindAll("#template-view-1-descending"));
+
+        page.Find("#template-view-1-sort").Change(page.FindAll("#template-view-1-sort option").Single(option => option.TextContent == "Points").GetAttribute("value"));
+        page.Find("#template-view-1-descending").Change(true);
+        page.Find("#template-view-1-form").Submit();
+        page.Find("#template-form").Submit();
+
+        Assert.Equal(TaskOrdering.ByField(6, isDescending: true), Sent().Views[1].Settings.Ordering);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_view_grouped_by_a_field_that_is_gone_opens_without_grouping()
     {

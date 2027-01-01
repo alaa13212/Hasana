@@ -10,6 +10,8 @@ using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Jobs;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Network;
 using Hasana.Infrastructure.Attachments;
@@ -17,6 +19,8 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.Import;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Jobs;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
@@ -36,7 +40,6 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -60,8 +63,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The time every server's clock starts at.</summary>
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
-    /// <summary>The compiled queries of every server, without the limit EF Core sets by default.</summary>
-    internal static readonly MemoryCache COMPILED_QUERIES = new(new MemoryCacheOptions());
+    /// <summary>The highlighters of every server that does not bring its own, as the grammars each loads take much memory.</summary>
+    private static readonly Func<ICodeHighlighter> DEFAULT_HIGHLIGHTER = static () => new CodeHighlighter();
+    private static readonly CodeHighlighters SHARED_HIGHLIGHTERS = new(DEFAULT_HIGHLIGHTER);
 
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
     private readonly Lock _startLock = new();
@@ -299,7 +303,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
                     services.Remove(prepare);
             }
 
-            services.ConfigureDbContext<HasanaDbContext>(options => options.UseMemoryCache(COMPILED_QUERIES).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new OwnInstall(null), new Connections(null)));
+            services.ConfigureDbContext<HasanaDbContext>(options => CompiledQueries.Share(options).AddInterceptors(new Interceptors(), new OwnRows.Noting(null), new OwnRows.Narrowing(), new OwnInstall(null), new RepeatedReads.Answering(null), new Connections(null)));
             ServiceDescriptor settings = services.Last(descriptor => descriptor.ServiceType == typeof(IConfiguration));
             services.AddSingleton<IConfiguration>(provider => new CallingTestConfiguration((IConfiguration)(settings.ImplementationInstance ?? settings.ImplementationFactory!(provider))));
             services.AddHttpContextAccessor();
@@ -310,6 +314,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddSingleton<ILoggerProvider>(new WorldLog(() => World.Log));
             Type publisher = services.Last(descriptor => descriptor.ServiceType == typeof(IChangePublisher)).ImplementationType!;
             services.AddSingleton<IChangePublisher>(provider => new WorldChanges(() => World.Changes, (IChangePublisher)ActivatorUtilities.CreateInstance(provider, publisher)));
+            services.AddScoped<IJobLeases>(provider => new OwnJobLeases(ActivatorUtilities.CreateInstance<JobLeases>(provider)));
+            services.AddScoped<INoticeDeliveries>(provider => new OwnNoticeDeliveries(ActivatorUtilities.CreateInstance<NoticeDeliveries>(provider)));
             services.AddSingleton<ISharedProjectLists>(provider => new OwnProjectLists(ActivatorUtilities.CreateInstance<SharedProjectLists>(provider)));
             services.AddScoped<IProjectListReader>(provider => new OwnProjectLists.Reader(ActivatorUtilities.CreateInstance<ProjectListReader>(provider)));
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
@@ -326,6 +332,12 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             if (services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(HubLifetimeManager<>))?.ImplementationType == typeof(DefaultHubLifetimeManager<>))
                 services.AddSingleton<HubLifetimeManager<ChangesHub>, OwnGroups>();
 
+            services.AddSingleton(DEFAULT_HIGHLIGHTER);
+            services.AddSingleton<ICodeHighlighters>(provider =>
+            {
+                Func<ICodeHighlighter> factory = provider.GetRequiredService<Func<ICodeHighlighter>>();
+                return ReferenceEquals(factory, DEFAULT_HIGHLIGHTER) ? SHARED_HIGHLIGHTERS : new CodeHighlighters(factory);
+            });
             services.AddSingleton<ITextWorkshop>(provider => new OwnTextWorkshop(() => World, provider.GetRequiredService<ILogger<TextWorkshop>>()));
             services.AddSingleton<IHostResolver>(Documents);
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
@@ -376,6 +388,40 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             request.Method == HttpMethod.Post && Interlocked.Increment(ref _posts) > REQUESTS_TO_START
                 ? throw new HttpRequestException("The connection dropped.")
                 : base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>Asks the database for a job only once the calling test has queued one the lane takes, as every worker of every test asks each second.</summary>
+    private sealed class OwnJobLeases(JobLeases leases) : IJobLeases
+    {
+        public Task<Job?> ClaimNextAsync(JobLane lane, CancellationToken cancellationToken)
+        {
+            if (CallingTest.Current is { Rows: { IsReadingAll: false } rows, Interceptors.IsEmpty: true } && !rows.HasJobFor(lane))
+                return Task.FromResult<Job?>(null);
+
+            return leases.ClaimNextAsync(lane, cancellationToken);
+        }
+
+        public Task RenewAsync(Job claimed) => leases.RenewAsync(claimed);
+
+        public Task CompleteAsync(Job claimed) => leases.CompleteAsync(claimed);
+
+        public Task RecordFailureAsync(Job claimed, Exception exception) => leases.RecordFailureAsync(claimed, exception);
+
+        public Task ReleaseAsync(Job claimed) => leases.ReleaseAsync(claimed);
+    }
+
+    /// <summary>Asks the database for due deliveries only once the calling test has one for the channel.</summary>
+    private sealed class OwnNoticeDeliveries(NoticeDeliveries deliveries) : INoticeDeliveries
+    {
+        public Task<IReadOnlyList<long>> ReadDueAsync(NoticeChannel channel, CancellationToken cancellationToken)
+        {
+            if (CallingTest.Current is { Rows: { IsReadingAll: false } rows, Interceptors.IsEmpty: true } && !rows.HasNoticeDeliveryFor(channel))
+                return Task.FromResult<IReadOnlyList<long>>(Array.Empty<long>());
+
+            return deliveries.ReadDueAsync(channel, cancellationToken);
+        }
+
+        public Task SendAsync(long deliveryId, CancellationToken cancellationToken) => deliveries.SendAsync(deliveryId, cancellationToken);
     }
 
     private sealed class UnreachablePublisher : IChangePublisher

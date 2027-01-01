@@ -11,7 +11,6 @@ using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -24,13 +23,12 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private readonly ServerLog _log = new(LogLevel.Error);
     private ArtTeamCast _cast = null!;
     private McpClient _agent = null!;
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtTeamCast.StartAsync(postgres, builder => builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(_log)));
+        _cast = await ArtTeamCast.StartAsync(postgres);
         _agent = await OpenAsync(AgentAccess.ReadAndChange);
     }
 
@@ -38,7 +36,6 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
     {
         await _agent.DisposeAsync();
         await _cast.DisposeAsync();
-        _log.Dispose();
     }
 
     [Fact]
@@ -112,34 +109,34 @@ public sealed class AgentProtocolTests(PostgresContainer postgres) : IAsyncLifet
 
         Assert.True(answer.IsError);
         Assert.StartsWith($"Wrong argument {expected}", McpClientCalls.TextOf(answer));
-        Assert.False(_log.Has(tool));
+        Assert.False(_cast.Workspace.Server.Log.Has(tool));
     }
 
     [Fact]
     public async Task A_failure_inside_a_tool_answers_the_general_sentence_and_is_logged()
     {
         await using ArtTeamCast broken = await ArtTeamCast.StartAsync(postgres, builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<ILoggerProvider>(_log).AddScoped<IAgentProfileService, BrokenProfile>()));
+            services.AddScoped<IAgentProfileService, BrokenProfile>()));
         await using McpClient agent = await broken.Workspace.Server.Agents.OpenMcpAsync((await broken.Workspace.Server.Agents.ConnectAsync(broken.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
 
         CallToolResult answer = await agent.CallToolAsync("whoami", cancellationToken: Ct);
 
         Assert.True(answer.IsError);
         Assert.Equal("An error occurred invoking 'whoami'.", McpClientCalls.TextOf(answer));
-        Assert.True(_log.Has(BROKEN));
+        Assert.True(broken.Workspace.Server.Log.Has(BROKEN));
     }
 
     [Fact]
     public async Task A_failure_beside_a_null_the_tool_takes_is_no_wrong_argument()
     {
         await using ArtTeamCast broken = await ArtTeamCast.StartAsync(postgres, builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<ILoggerProvider>(_log).AddScoped<IWorkloadService, BrokenWorkload>()));
+            services.AddScoped<IWorkloadService, BrokenWorkload>()));
         await using McpClient agent = await broken.Workspace.Server.Agents.OpenMcpAsync((await broken.Workspace.Server.Agents.ConnectAsync(broken.Mona.Browser, AgentAccess.ReadOnly)).AccessToken);
 
         CallToolResult answer = await agent.CallToolAsync("get_workload", McpClientCalls.Args(new { query = new { scope = new { kind = "Team", id = 1 }, fieldName = (string?)null } }), cancellationToken: Ct);
 
         Assert.Equal("An error occurred invoking 'get_workload'.", McpClientCalls.TextOf(answer));
-        Assert.True(_log.Has(BROKEN));
+        Assert.True(broken.Workspace.Server.Log.Has(BROKEN));
     }
 
     [Fact]

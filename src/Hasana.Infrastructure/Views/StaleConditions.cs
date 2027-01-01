@@ -77,7 +77,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             return;
 
         condition.CustomName = field!.Name;
-        if (field.Kind == CustomFieldKind.Dropdown && !FilterFields.IsUnary(condition.Operator))
+        if (field.Kind == CustomFieldKind.Dropdown && condition.Values.Count > 0)
             FollowOptions(condition, field.Options);
     }
 

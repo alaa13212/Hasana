@@ -29,4 +29,7 @@ public enum ShortcutReach
 
     /// <summary>A list of items of the Inbox.</summary>
     InboxItems,
+
+    /// <summary>A page with the Filter menu.</summary>
+    Filter,
 }

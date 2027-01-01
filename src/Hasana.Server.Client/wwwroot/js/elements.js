@@ -462,21 +462,16 @@ export function scrollToOpening(elementId) {
 /** Opens the dialog with this id over the page. */
 export function showDialog(elementId) {
     const dialog = document.getElementById(elementId);
-    if (!dialog || dialog.open)
-        return;
-
-    if (dialog.matches(INTERLUDE))
-        keepCaret(dialog);
-
-    dialog.showModal();
+    if (dialog && !dialog.open)
+        dialog.showModal();
 }
 
-/** Puts the caret or marked text of the field being written in back once the dialog closes and focus returns there, which moves it to the start. */
-function keepCaret(dialog) {
+/** Notes the caret or marked text of the field being written in, which focus returning there moves to the start; the returned function puts it back while the field has the focus. */
+export function holdCaret() {
     const field = document.activeElement;
     const { selectionStart, selectionEnd, selectionDirection } = field;
     const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection();
-    dialog.addEventListener("close", () => {
+    return () => {
         if (document.activeElement !== field)
             return;
 
@@ -484,7 +479,7 @@ function keepCaret(dialog) {
             field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
         else if (field.isContentEditable && field.contains(anchorNode) && field.contains(focusNode))
             getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
-    }, { once: true });
+    };
 }
 
 /** Scrolls the page until the element with this id is at its top, at once for whoever asked for less motion. */

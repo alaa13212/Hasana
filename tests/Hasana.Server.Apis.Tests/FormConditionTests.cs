@@ -36,8 +36,8 @@ public sealed class FormConditionTests(PostgresContainer postgres) : FormTestsBa
         Assert.Equal([made, byPrint], await FindAsync(FilterOperator.Is, banner, print));
         Assert.Equal([byPrint, typed], await FindAsync(FilterOperator.IsNot, banner));
         Assert.Equal([typed], await FindAsync(FilterOperator.IsNot, banner, print));
-        Assert.Equal([typed], await FindAsync(FilterOperator.IsEmpty));
-        Assert.Equal([made, byPrint], await FindAsync(FilterOperator.IsNotEmpty));
+        Assert.Equal([typed], await FindAsync(Cast.Mona, FormCast.WhereNone(FilterOperator.Is)));
+        Assert.Equal([made, byPrint], await FindAsync(Cast.Mona, FormCast.WhereNone(FilterOperator.IsNot)));
     }
 
     [Fact]
@@ -50,8 +50,8 @@ public sealed class FormConditionTests(PostgresContainer postgres) : FormTestsBa
         await Cast.Sami.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = made, Kind = RepeatKind.WorkingDays }, Ct);
         await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = made, Status = WorkStatus.Done }, Ct);
 
-        Assert.Equal([made], await FindAsync(FilterOperator.IsNotEmpty));
-        Assert.Single(await FindAsync(FilterOperator.IsEmpty));
+        Assert.Equal([made], await FindAsync(Cast.Mona, FormCast.WhereNone(FilterOperator.IsNot)));
+        Assert.Single(await FindAsync(Cast.Mona, FormCast.WhereNone(FilterOperator.Is)));
     }
 
     [Fact]

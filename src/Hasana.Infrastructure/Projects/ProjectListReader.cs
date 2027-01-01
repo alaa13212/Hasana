@@ -25,6 +25,6 @@ internal sealed class ProjectListReader(HasanaDbContext db, ITaskRows taskRows, 
         return new ProjectListRows(
             sections,
             await taskRows.ReadUnlikedAsync(rows, cancellationToken),
-            source.ShouldReadProgress ? await sectionProgress.ReadOnAsync(new SectionProgressRequest(source.Project, sections, source.Today), cancellationToken) : []);
+            source.ShouldReadProgress ? await sectionProgress.ReadOnAsync(new SectionProgressRequest(source.Project, sections, source.Today), cancellationToken) : ProjectProgress.NONE);
     }
 }

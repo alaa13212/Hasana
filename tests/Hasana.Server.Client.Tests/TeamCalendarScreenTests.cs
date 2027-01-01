@@ -44,6 +44,18 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Completed tasks shown because of the filter")]
+    [InlineData("ar", "تظهر المهام المكتملة بسبب عامل التصفية")]
+    public async Task A_filter_by_a_completed_status_says_so_and_keeps_Incomplete(string code, string shown)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TeamCalendarPage> page = Show($"?show=Incomplete&filter={FILTER_DONE}");
+
+        await AssertCompletedAskedAsync(page, shown);
+        Assert.True(Asked()[^1].IsOpenOnly);
+    }
+
     [Fact]
     public async Task A_member_adds_a_task_of_their_own_on_the_day_they_press()
     {
