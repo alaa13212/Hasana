@@ -195,9 +195,9 @@ public sealed class FilterScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "overdue", "Late (excluding review wait)", "late is true")]
-    [InlineData("en", "nobody", "No assignee", "assignee is empty")]
+    [InlineData("en", "nobody", "No assignee", "assignee is nobody")]
     [InlineData("en", "this week", "Due date: This week", "due date this week")]
-    [InlineData("ar", "لا أحد", "غير مُسنَدة", "assignee is empty")]
+    [InlineData("ar", "لا أحد", "غير مُسنَدة", "assignee is nobody")]
     [InlineData("ar", "هذا الأسبوع", "تاريخ الاستحقاق: هذا الأسبوع", "due date this week")]
     public void Everyday_words_find_a_whole_condition(string code, string words, string offered, string expected)
     {
@@ -213,7 +213,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         string written = condition switch
         {
             { Field: FilterField.Late } => "late is true",
-            { Field: FilterField.Assignee, Operator: FilterOperator.IsEmpty } => "assignee is empty",
+            { Field: FilterField.Assignee, Operator: FilterOperator.Is, HasNone: true, Values.Count: 0 } => "assignee is nobody",
             { Field: FilterField.DueDate, Operator: FilterOperator.Is, Date.Kind: RelativeDay.ThisWeek } => "due date this week",
             _ => condition.Field.ToString(),
         };
@@ -343,9 +343,9 @@ public sealed class FilterScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Form", "is", "is not", "is empty", "is not empty")]
-    [InlineData("ar", "النموذج", "هو", "ليس", "فارغ", "غير فارغ")]
-    public void The_menu_offers_the_form_a_task_came_through(string code, string field, params string[] operators)
+    [InlineData("en", "Form", "None", "is", "is not")]
+    [InlineData("ar", "النموذج", "بلا نموذج", "هو", "ليس")]
+    public void The_menu_offers_the_form_a_task_came_through_and_none(string code, string field, string none, params string[] operators)
     {
         UseLanguage(code);
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
@@ -353,7 +353,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         page.Find("#filter-button").Click();
         PickField(page, field);
         Assert.Equal(operators, page.FindAll("#filter-new-operator option").Select(option => option.TextContent.Trim()));
-        Assert.Equal("Banner request", page.Find("#filter-new-values-options").TextContent.Trim());
+        Assert.Equal([none, "Banner request"], page.FindAll("#filter-new-values-options [role=option]").Select(option => option.TextContent.Trim()));
         page.Find("#filter-new-values-17").Click();
 
         FilterCondition form = Assert.Single(Written()!.Conditions);
@@ -442,8 +442,8 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default),
             CHOICES with { Teams = [new FilterChoice(3, "Art"), new FilterChoice(4, "Film") { IsRetired = true }] });
 
-        Assert.Equal(["Art", "My teams"], Offered("3"));
-        Assert.Equal(["Art", "Film", "My teams"], Offered("4"));
+        Assert.Equal(["Art", "My teams", "None"], Offered("3"));
+        Assert.Equal(["Art", "Film", "My teams", "None"], Offered("4"));
 
         IReadOnlyList<string> Offered(string teamId)
         {
@@ -481,7 +481,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         IRenderedComponent<SearchPage> page = ShowFiltered(new FilterCondition { Field = FilterField.RelatedTo, Operator = FilterOperator.Is, Values = ["8"] });
 
         page.Find("#filter-chip-0-button").Click();
-        Assert.Equal(["8", "7"], page.FindAll("#filter-chip-0-tasks-options [role=option]").Select(option => option.Id!["filter-chip-0-tasks-".Length..]));
+        Assert.Equal(["8", "-none", "7"], page.FindAll("#filter-chip-0-tasks-options [role=option]").Select(option => option.Id!["filter-chip-0-tasks-".Length..]));
         Assert.Equal("true", page.Find("#filter-chip-0-tasks-8").GetAttribute("aria-selected"));
         page.Find("#filter-chip-0-tasks-search").Input("cape");
         page.Find("#filter-chip-0-tasks-31").Click();

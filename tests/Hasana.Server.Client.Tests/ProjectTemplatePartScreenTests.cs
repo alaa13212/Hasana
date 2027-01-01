@@ -224,7 +224,14 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
             page.Find("#rule-filter-0-field").Change($"{Array.IndexOf(IN_PROJECT, field)}");
             page.Find("#rule-filter-0-values-button").Click();
             string next = field == FilterField.Assignee ? DefaultServerAnswers.HUDA.Name : "Art";
-            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", next], page.FindAll("#rule-filter-0-values-menu [role=option]").Select(item => Plain(item.TextContent).Trim()));
+            string none = (code, field) switch
+            {
+                ("en", FilterField.Assignee) => "Nobody",
+                ("en", _) => "None",
+                (_, FilterField.Assignee) => "لا أحد",
+                _ => "بلا فريق",
+            };
+            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", none, next], page.FindAll("#rule-filter-0-values-menu [role=option]").Select(item => Plain(item.TextContent).Trim()));
             page.Find("#rule-filter-0-values-button").Click();
         }
 

@@ -5040,6 +5040,72 @@
   <data name="RelativeDayNextMonth" xml:space="preserve">
     <value>الشهر القادم</value>
   </data>
+  <data name="RelativeDayNextDays" xml:space="preserve">
+    <value>الأيام القادمة</value>
+  </data>
+  <data name="RelativeDayLastDays" xml:space="preserve">
+    <value>الأيام الماضية</value>
+  </data>
+  <data name="RelativeDayBetween" xml:space="preserve">
+    <value>بين تاريخين</value>
+  </data>
+  <data name="RelativeDayNextDaysZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="RelativeDayNextDaysOne" xml:space="preserve">
+    <value>اليوم القادم</value>
+  </data>
+  <data name="RelativeDayNextDaysTwo" xml:space="preserve">
+    <value>مدة اليومين القادمين</value>
+  </data>
+  <data name="RelativeDayNextDaysFew" xml:space="preserve">
+    <value>الأيام الـ{0} القادمة</value>
+  </data>
+  <data name="RelativeDayNextDaysMany" xml:space="preserve">
+    <value>الـ{0} يومًا القادمة</value>
+  </data>
+  <data name="RelativeDayNextDaysOther" xml:space="preserve">
+    <value>الـ{0} يوم القادمة</value>
+  </data>
+  <data name="RelativeDayLastDaysZero" xml:space="preserve">
+    <value>اليوم</value>
+  </data>
+  <data name="RelativeDayLastDaysOne" xml:space="preserve">
+    <value>اليوم الماضي</value>
+  </data>
+  <data name="RelativeDayLastDaysTwo" xml:space="preserve">
+    <value>مدة اليومين الماضيين</value>
+  </data>
+  <data name="RelativeDayLastDaysFew" xml:space="preserve">
+    <value>الأيام الـ{0} الماضية</value>
+  </data>
+  <data name="RelativeDayLastDaysMany" xml:space="preserve">
+    <value>الـ{0} يومًا الماضية</value>
+  </data>
+  <data name="RelativeDayLastDaysOther" xml:space="preserve">
+    <value>الـ{0} يوم الماضية</value>
+  </data>
+  <data name="FilterSpanFrom" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="FilterSpanTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="FilterSpanSince" xml:space="preserve">
+    <value>من {0}</value>
+  </data>
+  <data name="FilterSpanUntil" xml:space="preserve">
+    <value>حتى {0}</value>
+  </data>
+  <data name="FilterSpanClearFrom" xml:space="preserve">
+    <value>امسح التاريخ الأول</value>
+  </data>
+  <data name="FilterSpanClearTo" xml:space="preserve">
+    <value>امسح التاريخ الأخير</value>
+  </data>
+  <data name="FilterSpanBackwards" xml:space="preserve">
+    <value>التاريخ الأخير قبل الأول. غيّر أحدهما.</value>
+  </data>
   <data name="ReviewStateNotAsked" xml:space="preserve">
     <value>لم تُطلب مراجعة</value>
   </data>
@@ -7142,6 +7208,30 @@
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
     <value>بلا حالة</value>
+  </data>
+  <data name="SearchValueNobody" xml:space="preserve">
+    <value>لا أحد</value>
+  </data>
+  <data name="SearchValueNoTeam" xml:space="preserve">
+    <value>بلا فريق</value>
+  </data>
+  <data name="SearchValueNoProject" xml:space="preserve">
+    <value>بلا مشروع</value>
+  </data>
+  <data name="SearchValueNoSection" xml:space="preserve">
+    <value>بلا قسم</value>
+  </data>
+  <data name="SearchValueNoTag" xml:space="preserve">
+    <value>بلا وسم</value>
+  </data>
+  <data name="SearchValueNoTask" xml:space="preserve">
+    <value>بلا مهام</value>
+  </data>
+  <data name="SearchValueNoForm" xml:space="preserve">
+    <value>بلا نموذج</value>
+  </data>
+  <data name="SearchValueNoValue" xml:space="preserve">
+    <value>بلا قيمة</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>لا توجد مشاريع تطابق عامل التصفية.</value>

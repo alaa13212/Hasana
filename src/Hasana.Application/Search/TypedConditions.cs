@@ -67,7 +67,7 @@ public sealed class TypedConditions
         [SearchOperator.Status] = new(FilterField.ProjectStatus, null,
         [
             .. Enum.GetValues<StatusUpdateValue>().Select(value => Choice(FilterField.ProjectStatus, value)),
-            new TypedValue(SearchOperators.NONE, SearchValue.NoStatus, () => new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty }),
+            new TypedValue(SearchOperators.NONE, SearchValue.NoStatus, () => None(FilterField.ProjectStatus)),
         ]),
         [SearchOperator.Find] = FIND,
     });
@@ -80,7 +80,7 @@ public sealed class TypedConditions
     public static TypedConditions For(FilterOf of) => of == FilterOf.Projects ? Projects : Tasks;
 
     /// <summary>
-    ///     The value typed after an operator that writes <paramref name="condition" />, such as <c>open</c>, <c>on-track</c> or <c>+3d</c>, read in a filter of the kind its
+    ///     The value typed after an operator that writes <paramref name="condition" />, such as <c>open</c>, <c>on-track</c>, <c>none</c> or <c>+3d</c>, read in a filter of the kind its
     ///     field is of; null for a condition no operator writes.
     /// </summary>
     public static TypedValue? ValueOf(FilterCondition condition)
@@ -106,12 +106,13 @@ public sealed class TypedConditions
 
     /// <summary>
     ///     The values of <paramref name="searchOperator" /> that need no lookup, in the order they are offered: switch kinds, the values of <see cref="SearchOperator.Is" />,
-    ///     periods, project kinds, Status update values, and <see cref="FilterValues.ME" /> for people and teams; none for an operator the kind lacks.
+    ///     periods, project kinds, Status update values, <see cref="FilterValues.ME" /> for people and teams, and <see cref="SearchOperators.NONE" /> for
+    ///     what a task or project may have none of; empty for an operator the kind lacks.
     /// </summary>
     public IReadOnlyList<TypedValue> ValuesOf(SearchOperator searchOperator) => _kinds.GetValueOrDefault(searchOperator)?.Values ?? [];
 
     /// <summary>
-    ///     The condition a value that needs no lookup stands for; null for a value that is not one of <see cref="ValuesOf" />, a written date or a day count, for an
+    ///     The condition a value that needs no lookup stands for; null for a value that is not one of <see cref="ValuesOf" />, a written date, a day count or a span of days, for an
     ///     operator the kind lacks, and for <see cref="SearchOperator.Find" />.
     /// </summary>
     public FilterCondition? ConditionOf(SearchOperator searchOperator, string value)
@@ -143,12 +144,33 @@ public sealed class TypedConditions
     /// <summary>Like <see cref="Extract" />, but the token the text ends with stays in the words.</summary>
     public SearchTyped ExtractSettled(string text, IReadOnlyDictionary<string, SearchOperator> names) => Split(new Tokenized(text, SearchOperators.Tokens(text, names), text.Length));
 
-    private static OperatorKind Named(FilterField field, FilterValueType type) => new(field, type, type switch
+    /// <summary>The words for having none of a field of <paramref name="type" />.</summary>
+    public static SearchValue NoneOf(FilterValueType type) => type switch
     {
-        FilterValueType.Person => [new TypedValue(FilterValues.ME, SearchValue.Me, () => Is(field, FilterValues.ME))],
-        FilterValueType.Team => [new TypedValue(FilterValues.ME, SearchValue.MyTeams, () => Is(field, FilterValues.ME))],
-        _ => [],
-    });
+        FilterValueType.Person => SearchValue.Nobody,
+        FilterValueType.Team => SearchValue.NoTeam,
+        FilterValueType.Project => SearchValue.NoProject,
+        FilterValueType.Section => SearchValue.NoSection,
+        FilterValueType.Tag => SearchValue.NoTag,
+        FilterValueType.Task => SearchValue.NoTask,
+        FilterValueType.Form => SearchValue.NoForm,
+        FilterValueType.StatusUpdateValue => SearchValue.NoStatus,
+        _ => SearchValue.NoValue,
+    };
+
+    private static OperatorKind Named(FilterField field, FilterValueType type)
+    {
+        TypedValue[] mine = type switch
+        {
+            FilterValueType.Person => [new TypedValue(FilterValues.ME, SearchValue.Me, () => Is(field, FilterValues.ME))],
+            FilterValueType.Team => [new TypedValue(FilterValues.ME, SearchValue.MyTeams, () => Is(field, FilterValues.ME))],
+            _ => [],
+        };
+        bool canHaveNone = FilterFields.KindOf(None(field)) == FilterFieldKind.Choice;
+        return new OperatorKind(field, type, canHaveNone ? [.. mine, new TypedValue(SearchOperators.NONE, NoneOf(type), () => None(field))] : mine);
+    }
+
+    private static FilterCondition None(FilterField field) => new() { Field = field, Operator = FilterOperator.Is, HasNone = true };
 
     private static OperatorKind Dated(FilterField field) =>
         new(field, null, PERIODS.Select(period => new TypedValue(SearchOperators.Spelled(period), period, () => new FilterCondition { Field = field, Operator = FilterOperator.Is, Date = new FilterDate { Kind = period } })).ToList())
@@ -164,11 +186,11 @@ public sealed class TypedConditions
     private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
 
     private static bool IsSame(FilterCondition first, FilterCondition second) =>
-        first.Field == second.Field && first.Operator == second.Operator && first.IsNo == second.IsNo && first.Values.SequenceEqual(second.Values) &&
+        first.Field == second.Field && first.Operator == second.Operator && first.IsNo == second.IsNo && first.HasNone == second.HasNone && first.Values.SequenceEqual(second.Values) &&
         IsSame(first.Date, second.Date);
 
     private static bool IsSame(FilterDate? first, FilterDate? second) =>
-        first is null || second is null ? first == second : first.Kind == second.Kind && first.Count == second.Count && first.On == second.On;
+        first is null || second is null ? first == second : first.IsSameAs(second);
 
     private SearchTyped Split(Tokenized typed)
     {
@@ -200,7 +222,7 @@ public sealed class TypedConditions
         return new SearchTyped(SearchOperators.Squeezed(words), conditions, switched);
     }
 
-    /// <summary>The filter field an operator tests, what its value names, and its values that need no lookup; a dated one also takes written dates and day counts.</summary>
+    /// <summary>The filter field an operator tests, what its value names, and its values that need no lookup; a dated one also takes written dates, day counts and spans of days.</summary>
     private sealed record OperatorKind(FilterField? Field, FilterValueType? NamedType, IReadOnlyList<TypedValue> Values)
     {
         public bool IsDated { get; init; }

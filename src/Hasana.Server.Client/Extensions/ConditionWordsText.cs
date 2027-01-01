@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -45,20 +46,30 @@ public static class ConditionWordsText
         if (condition.Date is { } date)
             return start.Then(localizer.DateText(date, naming.Calendar));
 
-        return FilterFields.ShapeOf(condition).ValueType switch
+        ConditionWords words = FilterFields.ShapeOf(condition).ValueType switch
         {
             FilterValueType.Status => start.Then(localizer.Enums<WorkStatus>(condition)),
             FilterValueType.ReviewState => start.Then(localizer.Enums<ReviewState>(condition)),
             FilterValueType.DueVersusRequested => start.Then(localizer.Enums<DueVersusRequested>(condition)),
             FilterValueType.ExpectedOutcome => start.Then(localizer.Enums<ExpectedOutcome>(condition)),
             FilterValueType.ProjectKind => start.Then(localizer.Enums<ProjectKind>(condition)),
-            FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
+            FilterValueType.StatusUpdateValue => start with { Values = condition.Named<StatusUpdateValue>().Select(value => new ConditionValue(localizer.Name(value))).ToList() },
             { } type when FilterFields.NamedTypes.Contains(type) => start with { Values = condition.Values.Select(value => localizer.NamedValue((type, value), naming)).ToList() },
             FilterValueType.Duration => start.Then(localizer.DurationText(condition.Number() ?? 0)),
             FilterValueType.Flag => start.Then(localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
             _ => start with { Values = condition.Values.Select(value => naming.GoneTextOf is { } goneTextOf && condition.GoneOptions?.Contains(value) == true ? new ConditionValue(goneTextOf(value), IsGone: true) : new ConditionValue(value)).ToList() },
         };
+        return condition.HasNone ? words with { Values = [.. words.Values, new ConditionValue(localizer.NoneItem(FilterFields.ShapeOf(condition).ValueType).Text)] } : words;
     }
+
+    /// <summary>The day, period or span <paramref name="date" /> names, as read today by <paramref name="calendar" />; written dates whole while the calendar is null.</summary>
+    public static string DateText(this IStringLocalizer<Strings> localizer, FilterDate date, WorkingCalendar? calendar) => date.Kind switch
+    {
+        _ when date.IsCounted => localizer.CountedDay(date),
+        RelativeDay.Between => localizer.SpanText(date, calendar),
+        RelativeDay.On => date.On is { } day ? localizer.ShortDate(day, calendar) : string.Empty,
+        _ => localizer.Name(date.Kind),
+    };
 
     private static ConditionWords FieldOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, ConditionNaming naming)
     {
@@ -68,12 +79,16 @@ public static class ConditionWordsText
         return condition.IsFieldGone && naming.GoneTextOf is { } goneTextOf ? new ConditionWords(goneTextOf(condition.CustomName ?? string.Empty), true) { IsFieldGone = true } : new ConditionWords(condition.CustomName ?? string.Empty, true);
     }
 
-    private static string DateText(this IStringLocalizer<Strings> localizer, FilterDate date, WorkingCalendar? calendar) => date.Kind switch
+    private static string SpanText(this IStringLocalizer<Strings> localizer, FilterDate span, WorkingCalendar? calendar)
     {
-        RelativeDay.DaysAgo or RelativeDay.DaysAhead => localizer.CountedDay(date),
-        RelativeDay.On => date.On is { } day ? localizer.ShortDate(day, calendar) : string.Empty,
-        _ => localizer.Name(date.Kind),
-    };
+        string days = localizer.ShortDates(new DateRange(span.From, span.To), calendar);
+        return span switch
+        {
+            { From: null } => localizer["FilterSpanUntil", days.Isolated()],
+            { To: null } => localizer["FilterSpanSince", days.Isolated()],
+            _ => days,
+        };
+    }
 
     private static string Enums<T>(this IStringLocalizer<Strings> localizer, FilterCondition condition) where T : struct, Enum => localizer.ListOfWords(condition.Named<T>().Select(value => localizer.Name(value)));
 

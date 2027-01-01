@@ -81,8 +81,7 @@ public static class FilterFields
         FilterFieldKind.Text => [FilterOperator.Contains, FilterOperator.DoesNotContain, FilterOperator.IsEmpty, FilterOperator.IsNotEmpty],
         FilterFieldKind.Number => [FilterOperator.Is, FilterOperator.IsNot, FilterOperator.AtLeast, FilterOperator.AtMost, .. EmptinessOf(condition.Field == FilterField.CustomField)],
         FilterFieldKind.Date => [FilterOperator.Is, FilterOperator.Before, FilterOperator.After, FilterOperator.OnOrBefore, FilterOperator.OnOrAfter, FilterOperator.IsEmpty, FilterOperator.IsNotEmpty],
-        FilterFieldKind.Choice => [FilterOperator.Is, FilterOperator.IsNot, FilterOperator.IsEmpty, FilterOperator.IsNotEmpty],
-        FilterFieldKind.Fixed => [FilterOperator.Is, FilterOperator.IsNot],
+        FilterFieldKind.Choice or FilterFieldKind.Fixed => [FilterOperator.Is, FilterOperator.IsNot],
         _ => [FilterOperator.Is],
     };
 

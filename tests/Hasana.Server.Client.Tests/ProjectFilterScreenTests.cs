@@ -120,7 +120,7 @@ public sealed class ProjectFilterScreenTests : LocalisedContextBase
         UseLanguage(code);
         Navigation.NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(Projects(
             new FilterCondition { Field = FilterField.ProjectCompleted, Operator = FilterOperator.Is, IsNo = true },
-            new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty },
+            new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.Is, HasNone = true },
             new FilterCondition { Field = FilterField.ProjectKind, Operator = FilterOperator.Is, Values = ["Backlog"] }))));
         IRenderedComponent<SearchPage> page = Render<SearchPage>();
 

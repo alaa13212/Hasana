@@ -73,7 +73,7 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal([_engine], Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectTeam, _engineering.ToString())))));
         Assert.Equal(Sorted(_spring, _chores, _secret), Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectTeam, FilterValues.ME)))));
         Assert.Equal([_spring], Ids(await SearchAsync(_cast.Mona, Projects(Is(FilterField.ProjectOwner, FilterValues.ME)))));
-        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.IsEmpty }))));
+        Assert.Equal(Sorted(_chores, _engine), Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.Is, HasNone = true }))));
         Assert.Equal([_engine], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectKind, nameof(ProjectKind.Delivery)), Owned(FilterOperator.IsNot, _cast.Mona.Id)))));
     }
 
@@ -105,7 +105,7 @@ public sealed class ProjectFilterTests(PostgresContainer postgres) : IAsyncLifet
 
         Assert.Equal([_spring], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectStatus, nameof(StatusUpdateValue.AtRisk))))));
         Assert.Equal([_engine], Ids(await SearchAsync(_hadi, Projects(Is(FilterField.ProjectStatus, nameof(StatusUpdateValue.OnTrack))))));
-        Assert.Equal([_chores], Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.IsEmpty }))));
+        Assert.Equal([_chores], Ids(await SearchAsync(_hadi, Projects(new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.Is, HasNone = true }))));
     }
 
     [Fact]

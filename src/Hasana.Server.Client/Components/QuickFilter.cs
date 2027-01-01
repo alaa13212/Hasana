@@ -23,7 +23,7 @@ public sealed record QuickFilter(string Key, IReadOnlyList<FilterCondition> Cond
         YOUR_MOVE,
         LATE,
         DUE_THIS_WEEK,
-        new("Unassigned", [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.IsEmpty }]),
+        new("Unassigned", [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, HasNone = true }]),
     ];
 
     /// <summary>Those of the tasks of the whole workspace.</summary>

@@ -3,7 +3,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterFindValue"]" Items="Ordered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
-              IsPicked="item => Condition.Values.Contains(item.Key)" OnPick="ToggleAsync" OnBack="OnBack"/>
+              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnPick="ToggleAsync" OnBack="OnBack"/>
 
 @code {
     private HashSet<string>? _first;
@@ -14,13 +14,11 @@
     /// <summary>The values, those picked as the list opened first.</summary>
     private IReadOnlyList<ChecklistItem> Ordered => Localizer.ValuesOf(Condition, Setup).OrderByDescending(item => _first!.Contains(item.Key)).ToList();
 
-    protected override void OnParametersSet() => _first ??= [.. Condition.Values];
+    protected override void OnParametersSet() => _first ??= [.. Condition.PickedKeys()];
 
     private Task ToggleAsync(ChecklistItem item)
     {
-        if (!Condition.Values.Remove(item.Key))
-            Condition.Values.Add(item.Key);
-
+        Condition.Toggle(item.Key);
         return OnChanged.InvokeAsync();
     }
 }

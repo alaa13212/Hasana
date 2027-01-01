@@ -8,19 +8,23 @@
 <div class="filter-step-more">
     <DatePicker Id="@($"{Id}-on")" Label="@Localizer["FilterOnDate"]" Value="@(Condition.Date is { Kind: RelativeDay.On } date ? date.On : null)" ValueChanged="on => SetAsync(new FilterDate { Kind = RelativeDay.On, On = on })"/>
 </div>
+<div class="filter-step-more">
+    <FilterSpan Id="@($"{Id}-span")" Date="Condition.Date" DateChanged="SetAsync"/>
+</div>
 
 @code {
     /// <summary>The days and periods offered before a word is typed.</summary>
     internal static readonly IReadOnlyList<FilterDate> PRESETS = new[]
     {
-        RelativeDay.Today, RelativeDay.Tomorrow, RelativeDay.ThisWeek, RelativeDay.NextWeek, RelativeDay.ThisMonth, RelativeDay.NextMonth, RelativeDay.Yesterday, RelativeDay.LastWeek, RelativeDay.LastMonth,
-    }.Select(kind => new FilterDate { Kind = kind }).ToList();
+        RelativeDay.Today, RelativeDay.Tomorrow, RelativeDay.ThisWeek, RelativeDay.NextWeek, RelativeDay.NextDays, RelativeDay.ThisMonth, RelativeDay.NextMonth, RelativeDay.Yesterday, RelativeDay.LastWeek,
+        RelativeDay.LastDays, RelativeDay.LastMonth,
+    }.Select(FilterDate.Of).ToList();
 
-    private static string KeyOf(FilterDate date) => date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead ? $"{date.Kind}-{date.Count.ToString(CultureInfo.InvariantCulture)}" : date.Kind.ToString();
+    private static string KeyOf(FilterDate date) => date.IsCounted ? $"{date.Kind}-{date.Count.ToString(CultureInfo.InvariantCulture)}" : date.Kind.ToString();
 
-    private string TextOf(FilterDate date) => date.Kind is RelativeDay.DaysAgo or RelativeDay.DaysAhead ? Localizer.CountedDay(date) : Localizer.Name(date.Kind);
+    private string TextOf(FilterDate date) => Localizer.DateText(date, null);
 
-    /// <summary>The periods whose words hold <paramref name="words" />, and for a number that many days ahead and ago.</summary>
+    /// <summary>The periods whose words hold <paramref name="words" />, and for a number the next and last so many days and the day that many days ahead and ago.</summary>
     private IReadOnlyList<FilterDate> Find(string words)
     {
         List<FilterDate> found = PRESETS.Where(date => TextOf(date).HoldsWords(words)).ToList();
@@ -29,7 +33,8 @@
             return found;
 
         int count = Math.Min(int.Parse(number, NumberStyles.None, CultureInfo.CurrentCulture), FilterDate.MAX_COUNT);
-        return [new FilterDate { Kind = RelativeDay.DaysAhead, Count = count }, new FilterDate { Kind = RelativeDay.DaysAgo, Count = count }, .. found];
+        IEnumerable<FilterDate> counted = new[] { RelativeDay.NextDays, RelativeDay.LastDays, RelativeDay.DaysAhead, RelativeDay.DaysAgo }.Select(kind => new FilterDate { Kind = kind, Count = count });
+        return counted.Concat(found).DistinctBy(KeyOf).ToList();
     }
 
     private bool IsPicked(FilterDate date) => Condition.Date is { } picked && KeyOf(picked) == KeyOf(date);

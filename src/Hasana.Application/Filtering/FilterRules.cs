@@ -75,7 +75,10 @@ public static class FilterRules
         if (values.Count > MAX_VALUES || condition.CustomName?.Length > MAX_VALUE_LENGTH || values.Any(value => value is null || value.Length > MAX_VALUE_LENGTH))
             return false;
 
-        if (condition.Date is { } date && !Enum.IsDefined(date.Kind))
+        if (condition.HasNone && FilterFields.KindOf(condition) != FilterFieldKind.Choice)
+            return false;
+
+        if (condition.Date is { } date && (!Enum.IsDefined(date.Kind) || date.IsBackwards))
             return false;
 
         Func<string, bool> isValue = FilterFields.ShapeOf(condition).ValueType switch

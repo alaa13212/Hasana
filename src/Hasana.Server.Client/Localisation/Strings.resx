@@ -5040,6 +5040,72 @@
   <data name="RelativeDayNextMonth" xml:space="preserve">
     <value>Next month</value>
   </data>
+  <data name="RelativeDayNextDays" xml:space="preserve">
+    <value>Next … days</value>
+  </data>
+  <data name="RelativeDayLastDays" xml:space="preserve">
+    <value>Last … days</value>
+  </data>
+  <data name="RelativeDayBetween" xml:space="preserve">
+    <value>Between dates</value>
+  </data>
+  <data name="RelativeDayNextDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="RelativeDayNextDaysOne" xml:space="preserve">
+    <value>Next {0} day</value>
+  </data>
+  <data name="RelativeDayNextDaysTwo" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysFew" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysMany" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayNextDaysOther" xml:space="preserve">
+    <value>Next {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysZero" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="RelativeDayLastDaysOne" xml:space="preserve">
+    <value>Last {0} day</value>
+  </data>
+  <data name="RelativeDayLastDaysTwo" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysFew" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysMany" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="RelativeDayLastDaysOther" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="FilterSpanFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="FilterSpanTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="FilterSpanSince" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="FilterSpanUntil" xml:space="preserve">
+    <value>Until {0}</value>
+  </data>
+  <data name="FilterSpanClearFrom" xml:space="preserve">
+    <value>Clear the first date</value>
+  </data>
+  <data name="FilterSpanClearTo" xml:space="preserve">
+    <value>Clear the last date</value>
+  </data>
+  <data name="FilterSpanBackwards" xml:space="preserve">
+    <value>The last date is before the first. Change one of them.</value>
+  </data>
   <data name="ReviewStateNotAsked" xml:space="preserve">
     <value>No review asked</value>
   </data>
@@ -7142,6 +7208,30 @@
   </data>
   <data name="SearchValueNoStatus" xml:space="preserve">
     <value>None</value>
+  </data>
+  <data name="SearchValueNobody" xml:space="preserve">
+    <value>Nobody</value>
+  </data>
+  <data name="SearchValueNoTeam" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoProject" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoSection" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoTag" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoTask" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoForm" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="SearchValueNoValue" xml:space="preserve">
+    <value>No value</value>
   </data>
   <data name="NoProjectFilterResults" xml:space="preserve">
     <value>No projects match this filter.</value>

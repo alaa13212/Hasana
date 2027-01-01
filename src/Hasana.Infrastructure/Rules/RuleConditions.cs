@@ -248,7 +248,7 @@ internal sealed class RuleConditions(
     private static void KeepIds(FilterCondition condition, List<CustomField> fields)
     {
         condition.FieldId ??= fields.Find(field => field.Kind == condition.CustomKind && string.Equals(field.Name, condition.CustomName, StringComparison.OrdinalIgnoreCase))?.Id;
-        if (condition.CustomKind != CustomFieldKind.Dropdown || FilterFields.IsUnary(condition.Operator))
+        if (condition.CustomKind != CustomFieldKind.Dropdown || condition.Values.Count == 0)
         {
             condition.OptionIds = null;
             return;
