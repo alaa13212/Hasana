@@ -84,6 +84,8 @@ public sealed class SearchFoldingTests
     [InlineData("Meet at the CAFÉ later", "cafe", "CAFÉ")]
     [InlineData("مراجعة المرتجعات اليوم", "مرتجعات", "المرتجعات")]
     [InlineData("صفحة مرتجعات", "المرتجعات", "مرتجعات")]
+    [InlineData("مراجعة المُرتجَعات اليوم", "مرتجعات", "المُرتجَعات")]
+    [InlineData("مراجعة المرتجعات اليوم", "مُرتجَعات", "المرتجعات")]
     [InlineData("Room ٤٥", "45", "٤٥")]
     public void A_word_is_found_where_it_is_written(string text, string typed, string expected)
     {

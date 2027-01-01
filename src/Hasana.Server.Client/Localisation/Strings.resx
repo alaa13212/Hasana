@@ -9642,6 +9642,9 @@
   <data name="PaletteAccount" xml:space="preserve">
     <value>Account</value>
   </data>
+  <data name="PaletteBest" xml:space="preserve">
+    <value>Best match</value>
+  </data>
   <data name="PaletteRecent" xml:space="preserve">
     <value>Opened recently</value>
   </data>

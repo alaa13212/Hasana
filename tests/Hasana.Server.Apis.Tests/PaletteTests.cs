@@ -1,10 +1,13 @@
 using Hasana.Application.Pins;
 using Hasana.Application.Palette;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Search;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Pins;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -23,11 +26,11 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
 
         Assert.Equal(
         [
-            new PaletteItem { Kind = PaletteKind.Project, Id = orion.Project, Name = "Orion film", Place = "Art" },
-            new PaletteItem { Kind = PaletteKind.Team, Id = orion.Team, Name = "Orion crew" },
-            new PaletteItem { Kind = PaletteKind.Person, Id = orion.Person.Id, Name = "Orion Nasser", Place = orion.Person.Email },
-            new PaletteItem { Kind = PaletteKind.Task, Id = orion.Task, Name = "Orion poster", Place = "Spring release", ProjectId = Public },
-            new PaletteItem { Kind = PaletteKind.Portfolio, Id = orion.Portfolio, Name = "Orion launches", Place = "Art" },
+            new PaletteItem { Kind = PaletteKind.Project, Id = orion.Project, Name = "Orion film", Place = "Art", Match = NameMatch.Start },
+            new PaletteItem { Kind = PaletteKind.Team, Id = orion.Team, Name = "Orion crew", Match = NameMatch.Start },
+            new PaletteItem { Kind = PaletteKind.Person, Id = orion.Person.Id, Name = "Orion Nasser", Place = orion.Person.Email, Match = NameMatch.Start },
+            new PaletteItem { Kind = PaletteKind.Task, Id = orion.Task, Name = "Orion poster", Place = "Spring release", ProjectId = Public, Match = NameMatch.Start },
+            new PaletteItem { Kind = PaletteKind.Portfolio, Id = orion.Portfolio, Name = "Orion launches", Place = "Art", Match = NameMatch.Start },
         ], found);
         Assert.Contains(orion.Secret, (await FindAsync(Mona, "orion")).Select(item => item.Id));
     }
@@ -54,7 +57,7 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
 
         IReadOnlyList<PaletteItem> found = await FindAsync(Omar, string.Format(typed, task));
 
-        Assert.Equal([(task, true), (follow, false)], found.Where(item => item.Kind == PaletteKind.Task).Select(item => (item.Id, item.IsNumbered)));
+        Assert.Equal([(task, NameMatch.Number), (follow, NameMatch.Word)], found.Where(item => item.Kind == PaletteKind.Task).Select(item => (item.Id, item.Match)));
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
     }
 
     [Fact]
-    public async Task The_best_match_comes_first_a_pinned_project_before_its_equals_and_closed_work_last()
+    public async Task The_best_match_comes_first_then_among_equals_the_open_and_the_pinned_ones()
     {
         long later = await Mona.CreateProjectAsync("Film Orion", Art);
         long first = await Mona.CreateProjectAsync("Orion alpha", Art);
@@ -82,9 +85,78 @@ public sealed class PaletteTests(PostgresContainer postgres) : NamedItemTestsBas
 
         IReadOnlyList<PaletteItem> found = await FindAsync(Omar, "orion");
 
-        Assert.Equal([(whole, false), (pinned, false), (first, false), (later, false), (archived, true)], found.Where(item => item.Kind == PaletteKind.Project).Select(item => (item.Id, item.IsClosed)));
-        Assert.Equal([(open, false), (done, true)], found.Where(item => item.Kind == PaletteKind.Task).Select(item => (item.Id, item.IsClosed)));
-        Assert.Equal([whole, first, pinned, later, archived], (await FindAsync(Mona, "orion")).Where(item => item.Kind == PaletteKind.Project).Select(item => item.Id));
+        Assert.Equal([(whole, false), (pinned, false), (first, false), (archived, true), (later, false)], found.Where(item => item.Kind == PaletteKind.Project).Select(item => (item.Id, item.IsClosed)));
+        Assert.Equal([pinned], found.Where(item => item.IsPinned).Select(item => item.Id));
+        Assert.Equal([(done, true), (open, false)], found.Where(item => item.Kind == PaletteKind.Task).Select(item => (item.Id, item.IsClosed)));
+        Assert.Equal([whole, first, pinned, archived, later], (await FindAsync(Mona, "orion")).Where(item => item.Kind == PaletteKind.Project).Select(item => item.Id));
+    }
+
+    [Theory]
+    [InlineData("Checkout", NameMatch.Whole)]
+    [InlineData(" checkout! ", NameMatch.Whole)]
+    [InlineData("check", NameMatch.Start)]
+    [InlineData("rewr", NameMatch.Word)]
+    [InlineData("ecko", NameMatch.Part)]
+    public async Task Each_item_tells_how_well_its_name_matches(string typed, NameMatch match)
+    {
+        await Mona.CreateProjectAsync(match == NameMatch.Whole ? "Checkout" : "Checkout rewrite", Art);
+
+        Assert.Equal(match, Assert.Single(await FindAsync(Omar, typed)).Match);
+    }
+
+    [Theory]
+    [InlineData("حملة الربيع", "حملة الربيع", NameMatch.Whole)]
+    [InlineData("حَمْلَة الرَّبيع", "حملة الربيع", NameMatch.Whole)]
+    [InlineData("حملة الربيع", "حَمْلَة الرَّبيع", NameMatch.Whole)]
+    [InlineData("حَمْلَة الرَّبيع", "حملة", NameMatch.Start)]
+    [InlineData("حملة الربيع", "رَبيع", NameMatch.Word)]
+    [InlineData("حَمْلَة الرَّبيع", "ربيع", NameMatch.Word)]
+    public async Task An_Arabic_name_matches_as_well_with_marks_as_without(string name, string typed, NameMatch match)
+    {
+        long project = await Mona.CreateProjectAsync(name, Art);
+        TestWorkspace.Member person = await Workspace.AddPersonAsync(name);
+
+        IReadOnlyList<PaletteItem> found = await FindAsync(Omar, typed);
+
+        Assert.Equal([(project, match), (person.Id, match)], found.Select(item => (item.Id, item.Match!.Value)));
+    }
+
+    [Fact]
+    public async Task What_was_opened_lately_comes_before_a_match_one_step_better_and_is_not_cut_off_and_takes_no_more_queries()
+    {
+        long opened = await Mona.CreateProjectAsync("Film Orion", Art);
+        long openedTask = await Mona.QuickAddAsync(Public, "Film for orion");
+        for (int number = 1; number <= PaletteForm.MAX_COUNT; number++)
+        {
+            await Mona.CreateProjectAsync($"Orion {number}", Art);
+            await Mona.QuickAddAsync(Public, $"Orion step {number}");
+        }
+
+        long whole = await Mona.CreateProjectAsync("Orion", Art);
+        PaletteForm form = new() { Text = "orion", Recent = [new(MentionKind.Project, opened), new(MentionKind.Task, openedTask)] };
+
+        IReadOnlyList<PaletteItem> found = [];
+        int queries = await Queries.OfAsync(async () => found = await FindAsync(Omar, form));
+
+        Assert.Equal([whole, opened], found.Where(item => item.Kind == PaletteKind.Project).Take(2).Select(item => item.Id));
+        Assert.Equal(openedTask, found.First(item => item.Kind == PaletteKind.Task).Id);
+        IReadOnlyList<PaletteItem> others = [];
+        Assert.Equal(await Queries.OfAsync(async () => others = await FindAsync(Omar, "orion")), queries);
+        Assert.DoesNotContain(opened, others.Where(item => item.Kind == PaletteKind.Project).Select(item => item.Id));
+    }
+
+    [Fact]
+    public async Task Pinned_teams_and_portfolios_come_before_their_equals()
+    {
+        await Workspace.CreateTeamAsync("Orion alpha");
+        long team = await Workspace.CreateTeamAsync("Orion beta");
+        await PortfoliosOf(Mona).CreatePortfolioAsync(new NewPortfolioForm { Name = "Orion alpha", TeamId = Art }, Ct);
+        long portfolio = await PortfoliosOf(Mona).CreatePortfolioAsync(new NewPortfolioForm { Name = "Orion beta", TeamId = Art }, Ct);
+        await Omar.Pins.PinAsync(NewPinForm.Of(new PinSubject(PinKind.Team, team)), Ct);
+        await Omar.Pins.PinAsync(NewPinForm.Of(new PinSubject(PinKind.Portfolio, portfolio)), Ct);
+
+        Assert.Equal([(team, true), (portfolio, true)],
+            (await FindAsync(Omar, "orion")).GroupBy(item => item.Kind).Select(kind => (kind.First().Id, kind.First().IsPinned)));
     }
 
     [Fact]

@@ -9642,6 +9642,9 @@
   <data name="PaletteAccount" xml:space="preserve">
     <value>الحساب</value>
   </data>
+  <data name="PaletteBest" xml:space="preserve">
+    <value>أفضل تطابق</value>
+  </data>
   <data name="PaletteRecent" xml:space="preserve">
     <value>المفتوحة مؤخرًا</value>
   </data>

@@ -4,6 +4,7 @@ using Bunit.TestDoubles;
 using Hasana.Application.Palette;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Search;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
@@ -82,9 +83,9 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "Projects", "Teams", "People", "Tasks", "Portfolios", "Goals", "Forms" }, "Archived", "Closed", "Closed", "Organisation goal", "Search for design", "9 results")]
-    [InlineData("ar", new[] { "المشاريع", "الفرق", "الأشخاص", "المهام", "المحافظ", "الأهداف", "النماذج" }, "مؤرشف", "مغلقة", "مغلق", "هدف المنظمة", "البحث عن design", "9 نتائج")]
-    public async Task Typed_words_find_items_in_groups_of_a_fixed_order_with_Search_last(string code, string[] groups, string archived, string closed, string closedGoal, string organisation,
+    [InlineData("en", new[] { "Best match", "Goals", "Forms", "Tasks", "Portfolios", "Projects", "People" }, "Archived", "Closed", "Closed", "Organisation goal", "Search for design", "9 results")]
+    [InlineData("ar", new[] { "أفضل تطابق", "الأهداف", "النماذج", "المهام", "المحافظ", "المشاريع", "الأشخاص" }, "مؤرشف", "مغلقة", "مغلق", "هدف المنظمة", "البحث عن design", "9 نتائج")]
+    public async Task Typed_words_find_the_best_match_and_the_others_in_the_order_of_each_groups_best_with_Search_last(string code, string[] groups, string archived, string closed, string closedGoal, string organisation,
         string search, string count)
     {
         UseLanguage(code);
@@ -95,14 +96,14 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
         Assert.Equal(groups, Headings(shell));
         IReadOnlyList<IElement> options = Options(shell);
-        Assert.Equal(["Design system", "Design", "Dina Design", "Design the cover", "تصميم Design", "Design work", "Design faster", "Design awards", "Design request"], Names(shell).SkipLast(1));
+        Assert.Equal(["Design", "Design faster", "Design awards", "Design request", "Design the cover", "تصميم Design", "Design work", "Design system", "Dina Design"], Names(shell).SkipLast(1));
         Assert.Equal(search, Plain(Names(shell)[^1]));
-        Assert.Contains(archived, options[0].TextContent);
-        Assert.Contains(closed, options[4].TextContent);
-        Assert.DoesNotContain(closed, options[3].TextContent);
-        Assert.Contains(organisation, options[6].TextContent);
-        Assert.Contains(closedGoal, options[7].TextContent);
-        Assert.Contains("Art", options[8].TextContent);
+        Assert.Contains(archived, options[7].TextContent);
+        Assert.Contains(closed, options[5].TextContent);
+        Assert.DoesNotContain(closed, options[4].TextContent);
+        Assert.Contains(organisation, options[1].TextContent);
+        Assert.Contains(closedGoal, options[2].TextContent);
+        Assert.Contains("Art", options[3].TextContent);
         Assert.Equal(count, shell.Find("#palette-status").TextContent);
         AssertFitsAPhone(shell);
     }
@@ -146,7 +147,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Pages_show_at_once_and_what_the_server_finds_comes_below_without_moving_them()
+    public async Task Pages_show_at_once_and_what_the_arrows_highlighted_stays_highlighted_when_more_is_found()
     {
         IRenderedComponent<MainLayout> shell = await OpenAsync();
         TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
@@ -154,7 +155,8 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         Task typing = shell.Find(FIELD).InputAsync("team");
         shell.WaitForAssertion(() => Assert.Equal(["Pages"], Headings(shell)));
         IReadOnlyList<string> before = Names(shell).SkipLast(1).ToList();
-        Assert.Equal("Teams", before[0]);
+        Assert.Contains("Teams", before);
+        Assert.Null(shell.Find(FIELD).GetAttribute("aria-activedescendant"));
         Assert.Equal("true", shell.Find("#palette-list").GetAttribute("aria-busy"));
 
         await PressAsync(shell, KeyNames.ARROW_DOWN);
@@ -163,8 +165,10 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         held.SetResult([new PaletteItem { Kind = PaletteKind.Team, Id = 3, Name = "Team One" }]);
         await typing;
 
-        Assert.Equal([.. before, "Team One"], Names(shell).SkipLast(1));
+        Assert.Equal(["Team One", .. before], Names(shell).SkipLast(1));
+        Assert.NotNull(highlighted);
         Assert.Equal(highlighted, shell.Find(FIELD).GetAttribute("aria-activedescendant"));
+        Assert.Equal([highlighted, highlighted], _elements.Shown);
     }
 
     [Fact]
@@ -180,6 +184,43 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         await typing;
 
         Assert.Equal("projects/1?task=118", Address);
+    }
+
+    [Theory]
+    [InlineData("re", "projects/4")]
+    [InlineData("reports", "reports")]
+    public async Task Enter_pressed_before_the_names_arrive_opens_the_best_match_and_not_a_page_listed_sooner(string typed, string address)
+    {
+        _storage.Values[RECENT_KEY] = "hasana:project/4";
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound(typed == "re" ? [new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "Checkout rewrite", Match = NameMatch.Word }] : []);
+        Task typing = shell.Find(FIELD).InputAsync(typed);
+        Assert.Contains("Reports", Names(shell));
+
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal(string.Empty, Address);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+
+        Assert.Equal(address, Address);
+        Assert.Equal([new MentionLink(MentionKind.Project, 4)], Sent()[^1].Recent);
+    }
+
+    [Fact]
+    public async Task Enter_waits_for_the_persons_own_saved_searches_when_one_may_be_the_best_match()
+    {
+        TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        Task opening = shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        AnswerFound([COVER]);
+        await SearchAsync(shell, "cover");
+
+        await PressAsync(shell, KeyNames.ENTER);
+        Assert.Equal(string.Empty, Address);
+        held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover", LinkKey = new Guid("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07") }]);
+        await opening;
+
+        Assert.Equal("search?saved=0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07", Address);
     }
 
     [Fact]
@@ -252,24 +293,28 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
         await SearchAsync(shell, "cover");
         Assert.Equal(["Design the cover"], Names(shell).SkipLast(1));
+        Assert.Equal(["Tasks"], Headings(shell));
 
         held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover late", LinkKey = new Guid("0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07") }]);
         await opening;
-        Assert.Equal(["Tasks", "Saved searches"], Headings(shell));
+        Assert.Equal(["Best match", "Tasks"], Headings(shell));
+        Assert.Equal(["Cover late", "Design the cover"], Names(shell).SkipLast(1));
     }
 
     [Fact]
-    public async Task Signing_out_stands_below_the_names_found_and_waits_for_them()
+    public async Task Enter_pressed_before_the_names_arrive_does_not_sign_the_person_out_though_that_is_the_best_match()
     {
         IRenderedComponent<MainLayout> shell = await OpenAsync();
-        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "Signage" }]);
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "Signage", Match = NameMatch.Part }]);
         Task typing = shell.Find(FIELD).InputAsync("sign out");
 
         await PressAsync(shell, KeyNames.ENTER);
         _clock.Advance(TimeSpan.FromSeconds(1));
         await typing;
 
-        Assert.Equal("projects/4", Address);
+        Assert.Equal(["Sign out", "Signage"], Names(shell).SkipLast(1));
+        Assert.Equal(string.Empty, Address);
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
     }
 
     [Theory]
@@ -311,7 +356,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
         await SearchAsync(shell, "i");
 
-        Assert.Equal(5, shell.FindAll($"{PALETTE} [role=group]")[0].QuerySelectorAll("[role=option]").Length);
+        Assert.Equal([1, 4], shell.FindAll($"{PALETTE} [role=group]").Take(2).Select(group => group.QuerySelectorAll("[role=option]").Length));
     }
 
     [Fact]
@@ -375,11 +420,11 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     public async Task The_task_whose_number_is_typed_is_listed_before_every_other_name_that_holds_it()
     {
         IRenderedComponent<MainLayout> shell = await OpenAsync();
-        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "118 nights" }, COVER with { IsNumbered = true }]);
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "118 nights" }, COVER with { Match = NameMatch.Number }]);
 
         await SearchAsync(shell, "#118");
 
-        Assert.Equal(["Tasks", "Projects"], Headings(shell));
+        Assert.Equal(["Best match", "Projects"], Headings(shell));
         await PressAsync(shell, KeyNames.ENTER);
         Assert.Equal("projects/1?task=118", Address);
     }
@@ -404,7 +449,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
         await SearchAsync(shell, "design");
 
-        Assert.Equal(["Intake", "Saved searches"], Headings(shell));
+        Assert.Equal(["Best match", "Saved searches"], Headings(shell));
         await PressAsync(shell, KeyNames.ARROW_DOWN);
         await PressAsync(shell, KeyNames.ENTER);
         Assert.Equal("search?saved=0b0e8a55-93c5-4f0e-8a7e-6c1f2f5f0a07", Address);

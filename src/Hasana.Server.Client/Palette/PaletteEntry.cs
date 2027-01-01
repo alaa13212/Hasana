@@ -51,6 +51,9 @@ public sealed record PaletteEntry
     /// <summary>The item the entry opens; null for a page or an action.</summary>
     public PaletteItem? Item { get; init; }
 
+    /// <summary>Whether the entry opens a page everyone has or a place in the settings.</summary>
+    public bool IsPage { get; init; }
+
     /// <summary>The Shortcut that does the same; null for none.</summary>
     public Shortcut? Shortcut { get; init; }
 
@@ -65,7 +68,7 @@ public sealed record PaletteEntry
 
     /// <summary>The page <paramref name="place" />.</summary>
     public static PaletteEntry OfPage(IStringLocalizer<Strings> localizer, MenuPlace place) =>
-        OfWords(localizer, place.NameKey) with { Icon = place.Icon, Href = place.Href, Shortcut = place.Shortcut };
+        OfWords(localizer, place.NameKey) with { Icon = place.Icon, Href = place.Href, IsPage = true, Shortcut = place.Shortcut };
 
     /// <summary>What the words of <paramref name="key" /> name.</summary>
     public static PaletteEntry OfWords(IStringLocalizer<Strings> localizer, string key)
@@ -90,6 +93,7 @@ public sealed record PaletteEntry
         {
             Icon = IconName.Inbox,
             Href = InboxLink.PathOf(view),
+            IsPage = true,
             Note = inbox,
             Names = [.. entry.Names, $"{inbox} {entry.Names[0]}", $"{EnglishStrings.Of("Inbox")} {entry.Names[1]}"],
         };
