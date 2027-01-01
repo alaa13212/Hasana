@@ -37,6 +37,17 @@ public sealed class SavedViewSettings
 
     public bool IsSortDescending { get; set; }
 
+    /// <summary>The id of the project's Custom field for <see cref="TaskSort.Field" />; one the project no longer lists comes back as the section order.</summary>
+    public long? SortFieldId { get; set; }
+
+    /// <summary><see cref="Sort" /> with its direction and field.</summary>
+    [JsonIgnore]
+    public TaskOrdering Ordering
+    {
+        get => new TaskOrdering(Sort, IsSortDescending, SortFieldId).Settled;
+        set => (Sort, IsSortDescending, SortFieldId) = value;
+    }
+
     /// <summary>Whether the closed tasks gather into one Done group.</summary>
     public bool IsDoneGrouped { get; set; }
 
@@ -77,8 +88,7 @@ public sealed class SavedViewSettings
         WindowDays = view.WindowDays,
         Since = view.Since,
         Where = where,
-        Sort = view.Sort,
-        IsSortDescending = view.IsSortDescending,
+        Ordering = new TaskOrdering(view.Sort, view.IsSortDescending, view.SortFieldId),
         IsDoneGrouped = view.IsDoneGrouped,
         Grouping = TaskGrouping.Of(view.GroupBy, view.GroupFieldId),
         HasTagsHidden = view.HasTagsHidden,
@@ -92,7 +102,7 @@ public sealed class SavedViewSettings
     /// <summary>Whether <paramref name="other" /> holds the same as these settings, their layouts and what a Calendar view shows at a time left aside.</summary>
     public bool IsSameBesidesLayout(SavedViewSettings other) =>
         CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
-        && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
+        && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Ordering == other.Ordering
         && IsDoneGrouped == other.IsDoneGrouped && Grouping == other.Grouping && HasTagsHidden == other.HasTagsHidden && FieldIds.ToHashSet().SetEquals(other.FieldIds) && Queue == other.Queue;
 
     /// <summary>Puts these settings into <paramref name="view" />.</summary>
@@ -104,8 +114,7 @@ public sealed class SavedViewSettings
         view.WindowDays = WindowDays;
         view.Since = Since;
         view.FilterText = FilterAddress.Write(Where);
-        view.Sort = Sort;
-        view.IsSortDescending = IsSortDescending;
+        (view.Sort, view.IsSortDescending, view.SortFieldId) = Ordering;
         view.IsDoneGrouped = IsDoneGrouped;
         (view.GroupBy, view.GroupFieldId) = Grouping;
         view.HasTagsHidden = HasTagsHidden;
@@ -124,14 +133,13 @@ public sealed class SavedViewSettings
             WindowDays = WindowDays,
             Since = Since,
             Where = Where,
-            Sort = Sort,
-            IsSortDescending = IsSortDescending,
+            Ordering = Ordering,
             IsDoneGrouped = IsDoneGrouped,
             Grouping = Grouping,
             HasTagsHidden = HasTagsHidden,
             FieldIds = FieldIds,
         },
-        SavedViewPage.Intake => new SavedViewSettings { Where = Where, Sort = Sort, IsSortDescending = IsSortDescending },
+        SavedViewPage.Intake => new SavedViewSettings { Where = Where, Ordering = new TaskOrdering(Sort, IsSortDescending).Settled },
         SavedViewPage.TeamCalendar => new SavedViewSettings { CalendarSpan = CalendarSpan == Domain.Views.CalendarSpan.Week ? CalendarSpan : null, CompletionFilter = CompletionFilter, Where = Where },
         SavedViewPage.MyTasks => new SavedViewSettings
         {

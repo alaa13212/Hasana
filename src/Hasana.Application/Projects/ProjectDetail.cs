@@ -46,6 +46,9 @@ public sealed record ProjectDetail(
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
+    /// <summary>How many tasks the project lists, whatever its filters hide; null where that was not counted.</summary>
+    public TaskTotals? Totals { get; init; }
+
     /// <summary>The Custom fields on the project's list, in its order; none in a view that shows no fields.</summary>
     public IReadOnlyList<FieldColumn> Fields { get; init; } = [];
 
@@ -55,7 +58,7 @@ public sealed record ProjectDetail(
     /// <summary>The view of <paramref name="project" />, whose team is loaded, as <paramref name="facts" /> shape it on the day they hold.</summary>
     public static ProjectDetail From(Project project, ProjectViewFacts facts) =>
         new(project.Id, project.Name, project.Kind, project.Visibility, project.TeamId, project.Team.Name, facts.CanEdit, facts.Filter, facts.WindowDays, facts.Query.Since, facts.Sections,
-            facts.IsPinned, facts.Query.Sort)
+            facts.IsPinned, facts.Sort)
         {
             IsCompletedAsked = AskedCompletion.IsOver(facts.Filter, facts.Query.Where),
             IsCompleted = project.IsCompleted,
@@ -71,6 +74,7 @@ public sealed record ProjectDetail(
             FoldedSectionIds = facts.FoldedSectionIds,
             Dependencies = facts.Dependencies,
             Fields = facts.Fields,
+            Totals = facts.Totals,
             GroupField = facts.GroupField,
         };
 

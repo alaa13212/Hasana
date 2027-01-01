@@ -47,7 +47,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
     {
         Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + layout);
         IRenderedComponent<IComponent> page = Show();
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-filter-CompletedOnly").Change(true);
         page.Find("#completion-window-days-30").Change(true);
         page.Find("#group-done").Change(true);
@@ -61,7 +61,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
 
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal((TaskFilter.CompletedOnly, 30), (sent.Filter, sent.WindowDays));
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         Assert.True(page.Find("#group-done").HasAttribute("checked"));
     }
 
@@ -93,7 +93,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
             new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { CompletionFilter = TaskFilter.CompletedOnly, WindowDays = 30, IsDoneGrouped = true }), true));
         IRenderedComponent<IComponent> page = Show();
         Assert.Contains("show=CompletedOnly", Query);
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#completion-window-days-14").Change(true);
         page.Find("#task-filter-All").Change(true);
         page.Find("#group-done").Change(false);
@@ -103,7 +103,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
 
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal((TaskFilter.All, OWN_WINDOW), (sent.Filter ?? TaskFilter.All, sent.WindowDays));
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         Assert.False(page.Find("#group-done").HasAttribute("checked"));
         OpenViewMenu(page);
         page.Find("#reset-default").Click();
@@ -166,7 +166,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
     {
         AnswerBacklog();
         IRenderedComponent<IComponent> page = Show();
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-filter-Incomplete").Change(true);
 
         Navigation.NavigateTo(page.Find("#view-calendar").GetAttribute("href")!);
@@ -195,7 +195,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=CompletedOnly&days=30");
         IRenderedComponent<IComponent> page = Show();
         Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
 
         page.Find($"#completion-window-days-{OWN_WINDOW}").Change(true);
 
@@ -230,16 +230,17 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=Incomplete&filter={Uri.EscapeDataString(DONE)}{layout}");
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(shown, page.Find("#show-tasks-button").TextContent.Trim());
+        Assert.Equal(shown, page.Find("#shown-completion").TextContent);
+        Assert.Empty(page.FindAll("#show-hidden-tasks"));
         Assert.Equal(TaskFilter.Incomplete, ProjectLoads()[^1].Filter);
         Assert.Contains("show=Incomplete", Query);
-        await page.Find("#show-tasks-button").ClickAsync();
+        await page.Find("#display-button").ClickAsync();
         Assert.True(page.Find("#task-filter-Incomplete").HasAttribute("checked"));
         Assert.Equal(shown, page.Find("#task-filter-asked").TextContent);
 
-        await page.InvokeAsync(() => page.FindComponent<FilterBar>().Instance.TextChanged.InvokeAsync(null));
+        await page.InvokeAsync(() => page.FindComponent<FilterChips>().Instance.TextChanged.InvokeAsync(null));
 
-        Assert.Equal(chosen, page.Find("#show-tasks-button").TextContent.Trim());
+        Assert.StartsWith(chosen, page.Find("#shown-completion").TextContent, StringComparison.Ordinal);
         Assert.Empty(page.FindAll("#task-filter-asked"));
         Assert.Contains("show=Incomplete", Query);
     }

@@ -153,7 +153,7 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
         return where;
     }
 
-    /// <summary>Takes the Custom fields that the project of <paramref name="view" /> does not list out of what it shows and groups by, as it was read.</summary>
+    /// <summary>Takes the Custom fields that the project of <paramref name="view" /> does not list out of what it shows, sorts and groups by, as it was read.</summary>
     private async Task LeaveOutGoneFieldsAsync(SavedView view, CancellationToken cancellationToken)
     {
         if (view.ProjectId is not { } projectId)
@@ -161,6 +161,9 @@ internal sealed class SavedViewService(HasanaDbContext db, IVisibility visibilit
 
         if (view.GroupFieldId is { } groupedBy && !await db.GroupFieldsListedBy(projectId).AnyAsync(field => field.Id == groupedBy, cancellationToken))
             (view.GroupBy, view.GroupFieldId) = TaskGrouping.NONE;
+
+        if (view.SortFieldId is { } sortedBy && !await db.FieldsListedBy([projectId]).AnyAsync(field => field.Id == sortedBy, cancellationToken))
+            (view.Sort, view.IsSortDescending, view.SortFieldId) = TaskOrdering.NONE;
 
         if (view.FieldIds is not { Count: > 0 } fieldIds)
             return;

@@ -6,27 +6,16 @@
 
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="group-menu" ContentId="group-panel" ButtonIcon="IconName.Group" ButtonText="@ButtonText" ButtonWords="ButtonWords" IsTextShown="true"
               ButtonClass="@(IsGrouped ? "btn-active filter-on" : "btn-ghost")" AriaLabel="@ButtonText" ContentClass="action-menu">
-    <div role="group" aria-labelledby="group-heading">
-        <h3 id="group-heading" class="menu-heading">@Localizer["GroupBy"]</h3>
-        @foreach (TaskGroupBy by in Choices)
-        {
-            <MenuChoice @key="by" Id="@($"group-by-{by}")" Text="@Localizer.Name(by)" IsPicked="by == TaskGroupBy.None ? !IsGrouped : by == Grouping.By" OnPick="() => PickAsync(new TaskGrouping(by))"/>
-        }
-        @foreach (INamed field in Fields)
-        {
-            <MenuChoice @key="field.Id" Id="@($"group-by-field-{field.Id}")" Text="@field.Name" IsTyped="true" IsPicked="field.Id == Field?.Id" OnPick="() => PickAsync(TaskGrouping.ByField(field.Id))"/>
-        }
-    </div>
+    <GroupChoices Choices="Choices" Grouping="Grouping" Fields="Fields" OnGroup="PickAsync"/>
     @Actions
 </DropdownMenu>
 
 @code {
-    private static readonly IReadOnlyList<TaskGroupBy> FIXED = Enum.GetValues<TaskGroupBy>().Except([TaskGroupBy.Field]).ToList();
     private bool _isOpen;
 
     /// <summary>What can be grouped by beside the fields: everything about a task unless a page says otherwise.</summary>
     [Parameter]
-    public IReadOnlyList<TaskGroupBy> Choices { get; set; } = FIXED;
+    public IReadOnlyList<TaskGroupBy> Choices { get; set; } = GroupChoices.FIXED;
 
     /// <summary>What the items are grouped by now.</summary>
     [Parameter]

@@ -24,7 +24,7 @@ public sealed record SectionProgress(long Id, string Name, int TaskCount, int Co
     /// <summary>The progress of each of <paramref name="sections" />, in their order, counted by <paramref name="counted" />.</summary>
     public static IReadOnlyList<SectionProgress> ListOf(IEnumerable<SectionHeading> sections, SectionTallies counted)
     {
-        ILookup<long, SectionTally> bySection = counted.Tallies.ToLookup(tally => tally.SectionId);
+        ILookup<long?, SectionTally> bySection = counted.Tallies.ToLookup(tally => tally.SectionId);
         return sections.Select(section => From(section, new SectionTallies(bySection[section.Id].ToList(), counted.WindowDays))).ToList();
     }
 

@@ -17826,4 +17826,130 @@
   <data name="TaskStages" xml:space="preserve">
     <value>مراحل المهمة</value>
   </data>
+  <data name="Display" xml:space="preserve">
+    <value>العرض</value>
+  </data>
+  <data name="DisplaySet" xml:space="preserve">
+    <value>العرض: {0}</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>عرض</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>إخفاء</value>
+  </data>
+  <data name="OrderRising" xml:space="preserve">
+    <value>تصاعديًا</value>
+  </data>
+  <data name="OrderFalling" xml:space="preserve">
+    <value>تنازليًا</value>
+  </data>
+  <data name="SortByColumn" xml:space="preserve">
+    <value>ترتيب حسب {0}</value>
+  </data>
+  <data name="SortedRising" xml:space="preserve">
+    <value>مرتّب حسب {0}، تصاعديًا</value>
+  </data>
+  <data name="SortedFalling" xml:space="preserve">
+    <value>مرتّب حسب {0}، تنازليًا</value>
+  </data>
+  <data name="InSectionOrder" xml:space="preserve">
+    <value>بترتيب القسم</value>
+  </data>
+  <data name="FilterClearAll" xml:space="preserve">
+    <value>مسح الكل</value>
+  </data>
+  <data name="TasksShownZero" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOne" xml:space="preserve">
+    <value>مهمة واحدة</value>
+  </data>
+  <data name="TasksShownTwo" xml:space="preserve">
+    <value>مهمتان</value>
+  </data>
+  <data name="TasksShownFew" xml:space="preserve">
+    <value>{0} مهام</value>
+  </data>
+  <data name="TasksShownMany" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOther" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOfZero" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="TasksShownOfOne" xml:space="preserve">
+    <value>{0} من مهمة واحدة</value>
+  </data>
+  <data name="TasksShownOfTwo" xml:space="preserve">
+    <value>{0} من مهمتين</value>
+  </data>
+  <data name="TasksShownOfFew" xml:space="preserve">
+    <value>{0} من {1} مهام</value>
+  </data>
+  <data name="TasksShownOfMany" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="TasksShownOfOther" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="CompletedHiddenZero" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenOne" xml:space="preserve">
+    <value>مهمة مكتملة واحدة مخفية</value>
+  </data>
+  <data name="CompletedHiddenTwo" xml:space="preserve">
+    <value>مهمتان مكتملتان مخفيتان</value>
+  </data>
+  <data name="CompletedHiddenFew" xml:space="preserve">
+    <value>{0} مهام مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenMany" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenOther" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="MoreHiddenZero" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenOne" xml:space="preserve">
+    <value>مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenTwo" xml:space="preserve">
+    <value>مهمتان أخريان مخفيتان</value>
+  </data>
+  <data name="MoreHiddenFew" xml:space="preserve">
+    <value>{0} مهام أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenMany" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenOther" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="CompletedHidden" xml:space="preserve">
+    <value>المهام المكتملة مخفية</value>
+  </data>
+  <data name="MoreHidden" xml:space="preserve">
+    <value>المهام الأخرى مخفية</value>
+  </data>
+  <data name="ShowHiddenTasks" xml:space="preserve">
+    <value>عرض كل المهام، والمكتملة أيضًا</value>
+  </data>
+  <data name="SectionsWithoutMatch" xml:space="preserve">
+    <value>لا تطابق في {0}</value>
+  </data>
+  <data name="ShowSectionsWithoutMatch" xml:space="preserve">
+    <value>عرض الأقسام التي لا تطابق فيها</value>
+  </data>
+  <data name="HideSectionsWithoutMatch" xml:space="preserve">
+    <value>إخفاء الأقسام التي لا تطابق فيها</value>
+  </data>
+  <data name="ShowSectionWithoutMatch" xml:space="preserve">
+    <value>{0}، لا تطابق. عرض القسم</value>
+  </data>
 </root>

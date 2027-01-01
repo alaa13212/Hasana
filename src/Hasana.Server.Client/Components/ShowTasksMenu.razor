@@ -2,16 +2,9 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <MoreActionsMenu Id="show-tasks" ButtonIcon="IconName.Check" ButtonText="@Summary" ButtonClass="btn btn-ghost btn-sm" MenuClass="filter-menu show-menu" @bind-IsOpen="_isOpen">
-    @if (ChildContent is not null)
-    {
-        @ChildContent
-    }
-    else
-    {
-        <div id="filter-panel" class="filter-panel">
-            <ShowTasksChoice Filters="Filters" Value="Value" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickAsync"/>
-        </div>
-    }
+    <div id="filter-panel" class="filter-panel">
+        <ShowTasksChoice Filters="Filters" Value="Value" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickAsync"/>
+    </div>
 </MoreActionsMenu>
 
 @code {
@@ -21,7 +14,7 @@
     [Parameter, EditorRequired]
     public string Summary { get; set; } = string.Empty;
 
-    /// <summary>The completion filters offered where the menu has no content of its own.</summary>
+    /// <summary>The completion filters offered.</summary>
     [Parameter]
     public IReadOnlyList<TaskFilter> Filters { get; set; } = [];
 
@@ -36,10 +29,6 @@
     /// <summary>Runs with the completion filter the person picks.</summary>
     [Parameter]
     public EventCallback<TaskFilter> ValueChanged { get; set; }
-
-    /// <summary>What the menu holds in place of the completion filters alone; null for those.</summary>
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
 
     private Task PickAsync(TaskFilter filter)
     {

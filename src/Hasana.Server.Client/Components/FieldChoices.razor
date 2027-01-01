@@ -1,0 +1,33 @@
+@using Hasana.Application.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<div role="group" aria-labelledby="fields-heading">
+    <h3 id="fields-heading" class="menu-heading">@Localizer["ShownOnTasks"]</h3>
+    <MenuChoice Id="show-tags" Text="@Localizer["Tags"]" IsPicked="!HasTagsHidden" OnPick="() => OnTagsHidden.InvokeAsync(!HasTagsHidden)"/>
+    @foreach (FieldColumn field in Fields)
+    {
+        <MenuChoice @key="field.Id" Id="@($"show-field-{field.Id}")" Text="@field.Name" IsTyped="true" IsPicked="FieldIds.Contains(field.Id)" OnPick="() => OnField.InvokeAsync(field.Id)"/>
+    }
+</div>
+
+@code {
+    /// <summary>The Custom fields offered as columns, in the order they show; none where a layout has no columns.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FieldColumn> Fields { get; set; } = [];
+
+    /// <summary>The ids of the fields shown.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyCollection<long> FieldIds { get; set; } = [];
+
+    /// <summary>Whether the tasks show without their Tags.</summary>
+    [Parameter]
+    public bool HasTagsHidden { get; set; }
+
+    /// <summary>Runs with whether the Tags are to be hidden.</summary>
+    [Parameter]
+    public EventCallback<bool> OnTagsHidden { get; set; }
+
+    /// <summary>Runs with the id of a field to show, or to hide when it shows.</summary>
+    [Parameter]
+    public EventCallback<long> OnField { get; set; }
+}

@@ -434,7 +434,8 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         WorkingCalendar days = await calendar.ReadCalendarAsync(clock, cancellationToken);
         DateOnly today = days.Today;
         TaskRowsReader reader = new(readScope, today);
-        ProjectListSource source = new(project, homes, new TaskSortOrder(query.Sort, query.IsSortDescending), today) { ShouldReadProgress = query.Layout != ViewLayout.Calendar };
+        TaskSortOrder order = await OrderOfAsync(query, cancellationToken);
+        ProjectListSource source = new(project, homes, order, today) { ShouldReadProgress = query.Layout != ViewLayout.Calendar };
         bool isSameForAll = project.Kind == ProjectKind.Delivery && query.Where is null && listed.Applied is (TaskFilter.All or TaskFilter.Incomplete);
         bool isOpenOnly = listed.Applied == TaskFilter.Incomplete;
         ProjectListRows list = isSameForAll
@@ -480,11 +481,23 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),
-            Progress = list.Progress,
+            Progress = list.Progress.Sections,
+            Totals = list.Progress.Totals,
+            Sort = order.Sort,
             Fields = fields,
             GroupField = groupField,
             FoldedSectionIds = query.Layout == ViewLayout.List ? await FoldedByCallerIn(project.Id).Select(fold => fold.SectionId).ToListAsync(cancellationToken) : [],
         });
+    }
+
+    /// <summary>How <paramref name="query" /> orders the tasks: in the section order when it names a field the project does not list.</summary>
+    private async Task<TaskSortOrder> OrderOfAsync(ProjectQuery query, CancellationToken cancellationToken)
+    {
+        if (query.Sort != TaskSort.Field)
+            return new TaskSortOrder(query.Sort, query.IsSortDescending);
+
+        SortField? field = await db.FieldsListedBy([query.ProjectId]).Where(field => field.Id == query.SortFieldId).Select(field => (SortField?)new SortField(field.Id, field.Kind)).SingleOrDefaultAsync(cancellationToken);
+        return field is null ? new TaskSortOrder(TaskSort.Position, false) : new TaskSortOrder(TaskSort.Field, query.IsSortDescending) { Field = field };
     }
 
     /// <summary>The field to group by with <paramref name="fieldId" /> of the project with <paramref name="projectId" />, with its options; null when the project lists no such field.</summary>

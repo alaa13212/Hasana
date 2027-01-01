@@ -9,6 +9,6 @@ internal interface ISectionProgressReader
     /// <summary>The progress of each named section of <paramref name="project" />, in the project's order, the same for every reader.</summary>
     Task<IReadOnlyList<SectionProgress>> ReadAsync(Project project, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="ReadAsync" />, for a caller who has read the sections and the working day of <paramref name="request" />.</summary>
-    Task<IReadOnlyList<SectionProgress>> ReadOnAsync(SectionProgressRequest request, CancellationToken cancellationToken);
+    /// <summary>As <see cref="ReadAsync" />, with the number of tasks the project lists, for a caller who has read the sections and the working day of <paramref name="request" />.</summary>
+    Task<ProjectProgress> ReadOnAsync(SectionProgressRequest request, CancellationToken cancellationToken);
 }

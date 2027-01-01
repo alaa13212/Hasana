@@ -504,15 +504,15 @@ public sealed class CalendarDragScreenTests : DatedTasksContextBase
     [InlineData("calendar", false)]
     [InlineData("timeline", true)]
     [InlineData("timeline", false)]
-    public void On_a_phone_what_picks_the_tasks_shares_one_line_with_the_common_filters(string view, bool isPhone)
+    public void What_picks_the_tasks_shares_one_line_with_the_common_filters(string view, bool isPhone)
     {
         UseLanguage("en");
         Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument { IsPhone = isPhone });
 
         IRenderedComponent<ProjectPage> page = ShowKeepingOffers(view == "calendar" ? CALENDAR_PATH : ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
 
-        Assert.Equal(isPhone ? 1 : 0, page.FindAll(".filter-bar + .view-tools > #show-tasks-button").Count);
-        Assert.Single(page.FindAll("#show-tasks-button"));
+        Assert.Single(page.FindAll(".filter-bar + .view-tools > #display-button"));
+        Assert.Single(page.FindAll("#display-button"));
         Assert.Single(page.FindAll("#filter-button"));
     }
 
