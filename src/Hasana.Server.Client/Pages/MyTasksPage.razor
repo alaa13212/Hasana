@@ -524,7 +524,7 @@
                             {
                                 <BackMark/>
                             }
-                            @if (shown.IsWaiting)
+                            @if (shown.IsWaiting && row.WaitsOn.Count > 0)
                             {
                                 <WaitsOnMark Row="row"/>
                             }
@@ -623,7 +623,7 @@
     };
 
     /// <summary>What a card says under the task's name: that it came back, or whom and what it waits on; null for nothing.</summary>
-    private RenderFragment? NoteOf(MyTaskRowInputs inputs) => inputs.Row.IsBack ? @<BackMark/> : inputs.IsWaiting ? @<WaitsOnMark Row="inputs.Row"/> : null;
+    private RenderFragment? NoteOf(MyTaskRowInputs inputs) => inputs.Row.IsBack ? @<BackMark/> : inputs is { IsWaiting: true, Row.WaitsOn.Count: > 0 } ? @<WaitsOnMark Row="inputs.Row"/> : null;
 
     private RenderFragment OwedOf(MyTaskRow row) => @<OwedMarks Row="row"/>;
 

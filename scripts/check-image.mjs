@@ -1,5 +1,6 @@
-// Sets up a new Hasana, opens its main pages in a browser and changes a task. Fails on any error the browser reports and
-// when the methods in home.aotprofile were not compiled. Changes the Hasana it is given: check-image.sh starts one for it.
+// Sets up a new Hasana, opens its main pages in a browser and changes a task. Fails on any error the browser reports, when
+// the chosen option of a Custom field is cut, and when the methods in home.aotprofile were not compiled. Changes the Hasana
+// it is given: check-image.sh starts one for it.
 // Run: node scripts/check-image.mjs <address> <path of the browser>
 import { openBrowser } from "./browser.mjs";
 
@@ -11,6 +12,9 @@ const MIN_RUNTIME_BYTES = 5_000_000;
 const PROJECT = "حملة الربيع";
 const TASK = "Write the launch announcement";
 const COMMENT = "Ready by Sunday";
+const FIELD = "Priority";
+const OPTIONS = ["High", "Medium", "Waits for the printer, the studio and the translators to agree on one day that suits all of them before the end of the season"];
+const SCALES = [0.9, 1, 1.25, 1.5];
 
 const [address, browserPath] = process.argv.slice(2);
 if (!address || !browserPath) {
@@ -73,6 +77,9 @@ await call("TeamService/SetMember", { teamId: team, personId: person.id, role: "
 const project = await call("ProjectService/CreateProject", { name: PROJECT, teamId: team });
 const task = await call("TaskService/QuickAdd", { projectId: project, name: TASK });
 
+await call("CustomFieldService/CreateCustomField", { projectId: project, name: FIELD, kind: "Dropdown", optionNames: OPTIONS });
+const [field] = await call("CustomFieldService/GetProjectFields", project);
+
 const projectPath = `/projects/${project}`;
 const pages = [["/", ""], ["/my-tasks", ""], ["/inbox", ""], ["/projects", PROJECT], [projectPath, TASK], ["/people", person.name], ["/goals", ""], ["/portfolios", ""], ["/reports", ""], ["/teams", "Marketing"], [`/teams/${team}`, person.name], ["/organisation-settings", ""]];
 await send("Page.navigate", { url: new URL("/", address).href });
@@ -91,6 +98,31 @@ await send("Page.navigate", { url: new URL(projectPath, address).href });
 await mustOpen(projectPath, TASK);
 await read("document.querySelector('.task-item a.task-name, .task-item [id^=task-name-]').click()");
 await mustSee("!!document.querySelector('#comment-body:enabled')", "The comment field of an opened task");
+
+// The words of a chosen option are never cut, and its button's width never follows them.
+const valueWidths = new Set();
+for (const { id, name } of field.options) {
+    await call("CustomFieldService/SetFieldValue", { taskId: task, fieldId: field.id, optionId: id });
+    for (const scale of SCALES) {
+        await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: scale, mobile: false });
+        await mustSee(`document.querySelector("#field-${field.id} .property-words")?.textContent === ${JSON.stringify(name)}`, `The option "${name}"`);
+        const { words, box, button } = await read(`(() => {
+            const button = document.querySelector("#field-${field.id}"), box = button.querySelector(".property-words"), range = document.createRange();
+            range.selectNodeContents(box);
+            return { words: range.getBoundingClientRect().toJSON(), box: box.getBoundingClientRect().toJSON(), button: button.getBoundingClientRect().toJSON() };
+        })()`);
+        if (words.width > box.width || words.height > box.height + 1 || box.bottom > button.bottom)
+            fail(`The option "${name}" is cut at scale ${scale}: its words take ${words.width} x ${words.height} of ${box.width} x ${box.height}.`);
+
+        if (scale === 1)
+            valueWidths.add(Math.round(button.width));
+    }
+}
+if (valueWidths.size !== 1)
+    fail(`The button of a Custom field is as wide as its value: ${[...valueWidths].join(", ")}.`);
+
+await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+console.log("The options of a Custom field show whole");
 await read("document.querySelector('#comment-body').focus()");
 await mustSee("!!document.querySelector('#comment-form [contenteditable=true]')", "The editor of the comment");
 await read("document.querySelector('#comment-form [contenteditable=true]').focus()");
