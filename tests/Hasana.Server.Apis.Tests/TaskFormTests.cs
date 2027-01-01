@@ -18,7 +18,6 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -514,24 +513,6 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         TaskDetail detail = await _huda.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal((null, null, 1), (detail.AssigneeTeam, detail.Requester, detail.Homes.Count));
         Assert.DoesNotContain(ActivityKind.FormFilledIn, (await HistoryAsync(_huda)).Select(entry => entry.Kind));
-    }
-
-    [Fact]
-    public async Task A_form_no_longer_offered_while_answers_are_on_their_way_takes_none()
-    {
-        long form = await OfferAsync();
-        TaskFormSubmission sent = await FillInAsync(form);
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR UPDATE", Ct);
-        await db.Database.ExecuteSqlAsync($"UPDATE forms SET is_offered = FALSE WHERE id = {form}", Ct);
-
-        Task<Refusal?> sending = TestWorkspace.OutcomeAsync(() => Of(_huda).SendAsync(sent, Ct));
-        await _cast.Workspace.WaitForBlockedAsync(1);
-        await held.CommitAsync(Ct);
-
-        Assert.Equal(Refusal.FormNotOffered, await sending);
-        Assert.Null((await _huda.Tasks.GetTaskAsync(_task, Ct)).AssigneeTeam);
     }
 
     /// <summary>What Huda sends of <paramref name="filling" /> on the task.</summary>

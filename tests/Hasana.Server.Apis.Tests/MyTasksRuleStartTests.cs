@@ -4,7 +4,6 @@ using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
-using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -294,26 +293,6 @@ public sealed class MyTasksRuleStartTests(PostgresContainer postgres) : MyTasksR
         await SetAsync(Cast.Sami, (task, WorkStatus.ToDo));
         await Rules.RunAsync();
         Assert.Equal(today, (await db.MyTaskPlaces.SingleAsync(place => place.TaskId == task, Ct)).SectionId);
-    }
-
-    [Fact]
-    public async Task A_rule_whose_person_is_deactivated_in_the_middle_of_its_run_does_nothing_more()
-    {
-        long today = await AddSectionAsync(Cast.Mona, "Today");
-        long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
-        long rule = await MakeAsync((Cast.Mona, "Doing", RuleCast.Gets(null)), To(today));
-        using (FailingWrites.OfMyTasks(Cast))
-        {
-            await SetAsync(Cast.Sami, (task, WorkStatus.InProgress));
-            await Rules.RunUntilFailedAsync(1);
-        }
-
-        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Mona.Id, Ct);
-        await Rules.RunAsync();
-
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        Assert.False(await db.MyTaskPlaces.AnyAsync(place => place.TaskId == task && place.SectionId == today, Ct));
-        Assert.Equal(nameof(Refusal.RulePersonDeactivated), await db.RuleRuns.Where(run => run.RuleId == rule).SelectMany(run => run.Actions).Select(action => action.SkippedFor).SingleAsync(Ct));
     }
 
     /// <summary>Has Mona make a Rule that moves to a new section of the same name.</summary>

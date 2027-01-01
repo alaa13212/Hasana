@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -45,26 +44,11 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Where each download address that has moved redirects to.</summary>
     public ConcurrentDictionary<string, string> Moved { get; } = new();
 
-    /// <summary>The download addresses answered with headers whose content never comes.</summary>
-    public ConcurrentBag<string> Stalled { get; } = new();
-
     /// <summary>Whether Asana answers every call with a server error.</summary>
     public bool IsDown { get; set; }
 
-    /// <summary>Every path asked, in order: below the API's root for the API, the whole address for a download.</summary>
-    public IReadOnlyList<string> Asked => _asked.ToList();
-
-    /// <summary>The token each call to the API carried, in order.</summary>
-    public ConcurrentQueue<string> Used { get; } = new();
-
-    /// <summary>Answers the next call for <paramref name="path" /> with the rate-limit reply, asking to wait <paramref name="retryAfter" />.</summary>
-    public void Limit(string path, TimeSpan retryAfter) => _limits[path] = retryAfter;
-
     /// <summary>Keeps the next call for <paramref name="path" /> unanswered until the returned gate is opened.</summary>
     public Gate Hold(string path) => _gates[path] = new Gate();
-
-    /// <summary>How many times <paramref name="path" /> was asked.</summary>
-    public int TimesAsked(string path) => _asked.Count(asked => asked == path);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -103,9 +87,6 @@ internal sealed class FakeAsana : HttpMessageHandler
             if (Errors.TryGetValue(address.AbsoluteUri, out HttpStatusCode refused))
                 return Reply(refused, """{"errors":[]}""");
 
-            if (Stalled.Contains(address.AbsoluteUri))
-                return new HttpResponseMessage { Content = new StreamContent(new Pipe().Reader.AsStream()) };
-
             string file = Files[address.Segments[^1]];
             return request.Headers.Authorization is null
                 ? new HttpResponseMessage { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(file)) }
@@ -132,7 +113,6 @@ internal sealed class FakeAsana : HttpMessageHandler
         _asked.Enqueue(asked);
         string page = query["offset"] is { } offset ? $"{asked}?offset={offset}" : asked;
         AuthenticationHeaderValue? token = request.Headers.Authorization;
-        Used.Enqueue(token?.Parameter ?? string.Empty);
         if (token?.Parameter is not { } sent || !Tokens.ContainsKey(sent))
             return Reply(HttpStatusCode.Unauthorized, Recorded("not-authorized")!);
         if (IsDown)

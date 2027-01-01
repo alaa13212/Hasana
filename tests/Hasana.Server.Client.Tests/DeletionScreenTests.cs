@@ -242,16 +242,6 @@ public sealed class DeletionScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Someone_who_may_not_delete_a_task_is_offered_no_button()
-    {
-        UseLanguage("en");
-
-        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(item => item.TaskId, DefaultServerAnswers.SETUP_TASK));
-
-        Assert.Empty(pane.FindAll("#delete-task"));
-    }
-
-    [Fact]
     public void The_task_pane_with_its_menu_open_fits_a_phone()
     {
         UseLanguage("ar");

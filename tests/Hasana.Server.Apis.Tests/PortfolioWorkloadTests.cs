@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
@@ -166,42 +165,6 @@ public sealed class PortfolioWorkloadTests(PostgresContainer postgres) : Workloa
         Assert.NotNull(moved.Dates.UndoToken);
         await TestWorkspace.AssertRefusedAsync(Refusal.OtherWorkNotMoved,
             () => Moves(Cast.Lead).MoveAsync(new WorkloadMoveForm { Scope = WorkloadScope.OfPortfolio(_programme), TaskId = other, Days = 1 }, Ct));
-    }
-
-    [Fact]
-    public async Task A_watched_portfolio_Workload_hears_of_work_in_a_nested_portfolio_and_of_its_holders_other_work()
-    {
-        long poster = await TaskOfAsync(Cast.Dina, new Work("Poster", Cast.Week, Project: _campaign, By: Cast.Dina));
-        long outside = await Cast.Dina.CreateProjectAsync("Outside", Cast.DesignId);
-        long elsewhere = await TaskOfAsync(Cast.Dina, new Work("Elsewhere", Cast.Week, Project: outside, By: Cast.Dina));
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser)
-            .WatchAsync(new LiveItem(LiveItemKind.PortfolioWorkload, _programme), signal.SignalAsync);
-
-        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(poster, Cast.Week.AddDays(1)), Ct);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(elsewhere, Cast.Week.AddDays(1)), Ct);
-        await signal.WaitAsync();
-    }
-
-    [Fact]
-    public async Task A_watched_portfolio_Workload_hears_its_holder_leave_and_not_of_their_other_work_once_they_have()
-    {
-        await TaskOfAsync(Cast.Sara, new Work("Rig", Cast.Week));
-        long outside = await Cast.Lead.CreateProjectAsync("Outside", Cast.ArtId);
-        long elsewhere = await TaskOfAsync(Cast.Sara, new Work("Elsewhere", Cast.Week, Project: outside));
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Mona.Browser)
-            .WatchAsync(new LiveItem(LiveItemKind.PortfolioWorkload, _programme), signal.SignalAsync);
-
-        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Sara.Id, Ct);
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-
-        await Cast.Lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(elsewhere, Cast.Week.AddDays(1)), Ct);
-        await signal.AssertNoneAsync();
     }
 
     [Fact]

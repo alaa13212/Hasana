@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
-using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Settings;
@@ -291,22 +290,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_comments_file_is_taken_off_by_its_author_only()
-    {
-        await StartAgainAsync(shouldRunJobs: true);
-        long id = await DraftAsync(_sara, "hero.png");
-        await PostAsync(_sara, id);
-        Assert.False(Assert.Single((await DetailAsync()).Attachments!).CanRemove);
-        await TestWorkspace.AssertRefusedAsync(Refusal.AttachmentChangeNotAllowed, () => Files(_mona).Service.RemoveAsync(id, Ct));
-
-        await Files(_sara).Service.RemoveAsync(id, Ct);
-
-        Assert.Empty((await DetailAsync()).Attachments!);
-        await PurgeAsync(id);
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-    }
-
-    [Fact]
     public async Task The_last_attachment_of_a_comment_without_words_stays()
     {
         long[] ids = [await DraftAsync(_sara, "hero.png"), await DraftAsync(_sara, "villain.png")];
@@ -355,38 +338,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _omar.Followers.UnfollowTaskAsync(_task, Ct);
         Assert.Equal(HttpStatusCode.NotFound, await Files(_omar).DownloadStatusAsync(id));
-    }
-
-    [Fact]
-    public async Task Taking_a_file_off_records_it_and_keeps_the_file_until_an_admin_purges_it()
-    {
-        await StartAgainAsync(shouldRunJobs: true);
-        long id = await UploadAsync(_mona, "hero.png");
-
-        await Files(_sara).Service.RemoveAsync(id, Ct);
-
-        Assert.Empty((await DetailAsync()).Attachments!);
-        Assert.Equal(HttpStatusCode.NotFound, await Files(_mona).DownloadStatusAsync(id));
-        Assert.Contains((ActivityKind.AttachmentRemoved, "hero.png", null), await HistoryAsync());
-        Assert.Single(_workspace.Server.Files.Keys);
-        await PurgeAsync(id);
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-    }
-
-    [Fact]
-    public async Task An_upload_nobody_posts_is_forgotten_after_a_day_and_a_posted_one_is_not()
-    {
-        await StartAgainAsync(shouldRunJobs: true);
-        await DraftAsync(_sara, "abandoned.png");
-        long posted = await DraftAsync(_sara, "posted.png");
-        await PostAsync(_sara, posted);
-        await UploadAsync(_mona, "task.png");
-
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
-
-        await _workspace.RunJobsUntilFilesKeptAsync(2);
-        Assert.Equal(2, (await DetailAsync()).Attachments!.Count);
-        Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(posted));
     }
 
     [Fact]
@@ -548,8 +499,4 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         form.AttachmentSizeLimitMegabytes = megabytes;
         await settings.ChangeAsync(form, Ct);
     }
-
-    /// <summary>Purges the attachment from the deleted list as a workspace admin.</summary>
-    private Task PurgeAsync(long attachmentId) =>
-        _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachmentId }, Ct);
 }

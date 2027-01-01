@@ -180,13 +180,6 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The live updates <paramref name="listener" /> receives from this server, as the Blazor client receives them.</summary>
     internal IChangeFeed ChangeFeed(Listener listener) => FeedOf(listener, Server.CreateHandler());
 
-    /// <summary>The live updates of <paramref name="listener" /> that reach this server through <paramref name="network" />.</summary>
-    internal IChangeFeed ChangeFeedThrough(Listener listener, BreakableNetwork network)
-    {
-        network.InnerHandler = Server.CreateHandler();
-        return FeedOf(listener with { Logger = network.Log, Hasana = network.Hasana }, network);
-    }
-
     /// <summary>
     ///     The live updates of <paramref name="listener" /> whose connection negotiates with the hub and
     ///     then fails on every transport, as behind a proxy that lets none through.

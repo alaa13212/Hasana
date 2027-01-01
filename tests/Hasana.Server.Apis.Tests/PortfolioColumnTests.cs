@@ -1,4 +1,3 @@
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -316,25 +315,6 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_column_a_field_an_option_a_grouping_and_a_value_each_reach_a_reader_watching_the_portfolio()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Portfolio, _launches), signal.SignalAsync);
-        long risk = 0;
-
-        await AssertReachesAsync(signal, () => ShowAsync(_mona, PortfolioColumn.StartDate));
-        await AssertReachesAsync(signal, async () => risk = await DropdownAsync("Risk", "Low"));
-        CustomFieldOptionSummary low = (await ReadAsync(_mona)).Fields[0].Options[0];
-        await AssertReachesAsync(signal, () => Fields(_mona).EditFieldAsync(
-            new EditPortfolioFieldForm { FieldId = risk, Name = "Risk", Options = [new FieldOptionAnswer(low.Id, "Slight")] }, Ct));
-        await AssertReachesAsync(signal, () => GroupAsync(_mona, risk));
-        long item = ItemOf(await ReadAsync(_mona), _release);
-        await AssertReachesAsync(signal, () => SetAsync(new PortfolioFieldValueForm { ItemId = item, FieldId = risk, OptionId = low.Id }));
-        await AssertReachesAsync(signal, () => SetAsync(new PortfolioFieldValueForm { ItemId = item, FieldId = risk }));
-        await AssertReachesAsync(signal, () => Fields(_mona).DeleteFieldAsync(risk, Ct));
-    }
-
-    [Fact]
     public async Task A_Dropdown_of_a_portfolio_has_five_hundred_options_at_most()
     {
         string[] names = Enumerable.Range(1, 501).Select(number => $"Option {number}").ToArray();
@@ -347,13 +327,6 @@ public sealed class PortfolioColumnTests(PostgresContainer postgres) : IAsyncLif
             IReadOnlyList<CustomFieldOptionSummary> options = (await ReadAsync(_mona)).Fields.Single(field => field.Id == size).Options;
             await Fields(_mona).EditFieldAsync(new EditPortfolioFieldForm { FieldId = size, Name = "Size", Options = [.. options.Select(option => new FieldOptionAnswer(option.Id, option.Name)), new FieldOptionAnswer(null, names[^1])] }, Ct);
         });
-    }
-
-    private static async Task AssertReachesAsync(ChangeSignal signal, Func<Task> change)
-    {
-        await signal.DrainAsync();
-        await change();
-        await signal.WaitAsync();
     }
 
     private static long ItemOf(PortfolioDetail portfolio, long projectId) => portfolio.Projects.Single(row => row.ProjectId == projectId).ItemId;

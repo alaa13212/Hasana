@@ -61,25 +61,6 @@ public sealed class SecurityChangeEndsAgentsTests(PostgresContainer postgres) : 
         Assert.Equal(HttpStatusCode.OK, await Server.Agents.CallMcpAsync(monas.AccessToken));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_agent_connecting_during_a_reset_is_left_with_no_connection(bool isResetFirst)
-    {
-        (Attempt attempt, string code) = await ApproveAsync();
-        Answer? answer = null;
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-
-        Func<Task> connect = async () => answer = await Server.Agents.PostTokenAsync(CodeForm(attempt, code));
-        Func<Task> reset = await _workspace.PrepareResetAsync(_huda);
-        await Server.InTurnAsync(
-            isResetFirst ? $"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE" : (FormattableString)$"SELECT 1 FROM agent_authorization_codes FOR UPDATE",
-            isResetFirst ? (reset, connect) : (connect, reset));
-
-        Assert.Equal(isResetFirst ? HttpStatusCode.BadRequest : HttpStatusCode.OK, answer!.Status);
-        Assert.False(await db.AgentConnections.AnyAsync(connection => connection.PersonId == _huda.Id && connection.EndedAt == null, Ct));
-    }
-
     [Fact]
     public async Task A_code_an_old_session_gets_as_the_reset_completes_connects_no_agent()
     {

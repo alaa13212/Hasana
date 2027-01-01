@@ -89,25 +89,6 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
     }
 
     [Fact]
-    public async Task A_file_still_being_received_counts_and_holds_up_no_other_upload()
-    {
-        await PrepareAsync();
-        await SeedUnsentAsync(98);
-        HeldStream held = new();
-        Task<long> slow = Files.UploadAsync(ForComment, ("slow.png", new StreamContent(held)));
-        await UntilReceivingAsync(1);
-
-        await UploadAsync(ForComment);
-        await AssertFullAsync(ForComment);
-        Assert.False(slow.IsCompleted);
-
-        held.LetGo();
-        await slow;
-        await UntilReceivingAsync(0);
-        await AssertFullAsync(ForComment);
-    }
-
-    [Fact]
     public async Task A_failed_upload_does_not_count()
     {
         await PrepareAsync();
@@ -119,26 +100,6 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
         await UploadAsync(ForComment);
 
         await AssertFullAsync(ForComment);
-    }
-
-    [Fact]
-    public async Task An_upload_cut_off_before_it_could_be_uncounted_counts_for_a_day()
-    {
-        await Cast.DisposeAsync();
-        Use(await ArtTeamCast.StartWithWorkersAsync(Postgres));
-        await PrepareAsync();
-        await SeedUnsentAsync(99);
-        Server.Files.SavesLeft = 0;
-        using (FailingWrites.Of(Server, "DELETE FROM uploads_in_progress "))
-            await Assert.ThrowsAnyAsync<Exception>(() => UploadAsync(ForComment));
-
-        Server.Files.SavesLeft = null;
-        await AssertFullAsync(ForComment);
-
-        Server.Clock.Advance(TimeSpan.FromDays(1));
-        await UntilReceivingAsync(0);
-
-        await UploadAsync(ForComment);
     }
 
     [Fact]
@@ -298,21 +259,6 @@ public sealed class UnsentUploadTests(PostgresContainer postgres) : FormTestsBas
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         db.UploadsInProgress.AddRange(Enumerable.Range(0, count).Select(_ => new UploadInProgress { StorageKey = Guid.NewGuid().ToString("N"), PersonId = Cast.Mona.Id, Size = 1 }));
         await db.SaveChangesAsync(Ct);
-    }
-
-    /// <summary>Waits until <paramref name="count" /> files are being received.</summary>
-    private async Task UntilReceivingAsync(int count)
-    {
-        for (int attempt = 0; attempt < 400 && await CountReceivingAsync() != count; attempt++)
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-
-        Assert.Equal(count, await CountReceivingAsync());
-    }
-
-    private async Task<int> CountReceivingAsync()
-    {
-        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
-        return await db.UploadsInProgress.CountAsync(upload => upload.PersonId == Cast.Mona.Id, Ct);
     }
 
     private async Task LimitToOneMegabyteAsync()

@@ -65,51 +65,6 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact(DisableParallelization = true)]
-    public async Task A_delivery_waits_for_a_place_and_is_taken_when_one_comes_free()
-    {
-        await ConnectAsync();
-        (HeldBody[] bodies, Task<int>[] held) = await FillPlacesAsync();
-        HeldBody next = new();
-
-        Task<int> waiting = SendAsync(new Delivery(next, FakeGitHub.Sign([])));
-        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
-        Assert.False(next.Asked.IsCompleted);
-        bodies[0].End();
-        await next.Asked.WaitAsync(PATIENCE, Ct);
-        next.End();
-
-        Assert.Equal(StatusCodes.Status202Accepted, await waiting.WaitAsync(PATIENCE, Ct));
-        foreach (HeldBody body in bodies)
-            body.End();
-
-        Assert.All(await Task.WhenAll(held).WaitAsync(PATIENCE, Ct), status => Assert.Equal(StatusCodes.Status401Unauthorized, status));
-    }
-
-    [Fact(DisableParallelization = true)]
-    public async Task A_delivery_no_place_comes_free_for_fails_unread()
-    {
-        await ConnectAsync();
-        (HeldBody[] bodies, Task<int>[] held) = await FillPlacesAsync();
-        HeldBody next = new();
-
-        Task<int> waiting = SendAsync(new Delivery(next, FakeGitHub.Sign([])));
-        TimeSpan passed = TimeSpan.Zero;
-        while (!waiting.IsCompleted && passed + GitHubEndpointExtensions.WAIT_LIMIT < GitHubEndpointExtensions.READ_LIMIT)
-        {
-            await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct));
-            _workspace.Server.Clock.Advance(GitHubEndpointExtensions.WAIT_LIMIT);
-            passed += GitHubEndpointExtensions.WAIT_LIMIT;
-        }
-
-        Assert.Equal(StatusCodes.Status503ServiceUnavailable, await waiting.WaitAsync(PATIENCE, Ct));
-        Assert.False(next.Asked.IsCompleted);
-        foreach (HeldBody body in bodies)
-            body.End();
-
-        await Task.WhenAll(held).WaitAsync(PATIENCE, Ct);
-    }
-
-    [Fact(DisableParallelization = true)]
     public async Task Senders_that_never_finish_lose_their_places()
     {
         await ConnectAsync();

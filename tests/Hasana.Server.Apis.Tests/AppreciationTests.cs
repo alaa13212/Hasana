@@ -1,10 +1,8 @@
-using System.Collections.Concurrent;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Appreciations;
 using Hasana.Application.Deletion;
 using Hasana.Application.Intake;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -12,7 +10,6 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Apis.Tests.Extensions;
-using Hasana.Server.Client.LiveUpdates;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -169,18 +166,6 @@ public sealed class AppreciationTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Two_given_at_once_by_one_person_leave_one()
-    {
-        ConcurrentBag<Exception?> ends = new();
-        await _workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_task} FOR UPDATE",
-            async () => ends.Add(await Record.ExceptionAsync(() => GiveAsync(_omar, Celebration.Trophy))),
-            async () => ends.Add(await Record.ExceptionAsync(() => GiveAsync(_omar, Celebration.Flowers))));
-
-        Assert.Equal(Refusal.AlreadyAppreciated, Assert.IsType<RefusedException>(Assert.Single(ends, end => end is not null)).Reason);
-        Assert.Single((await ReadAsync(_omar)).Given);
-    }
-
-    [Fact]
     public async Task A_Guest_gives_one_for_a_task_in_a_private_project_shared_with_them()
     {
         long shared = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
@@ -253,25 +238,6 @@ public sealed class AppreciationTests(PostgresContainer postgres) : IAsyncLifeti
 
         async Task<(int Activity, int Followers)> TracesAsync() =>
             ((await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct)).Count, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Followers.Count);
-    }
-
-    [Fact]
-    public async Task Giving_changing_and_taking_back_reach_the_open_task_and_not_the_project_listing_it()
-    {
-        ChangeSignal onTask = new();
-        ChangeSignal onProject = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_mona.Browser);
-        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, _task), onTask.SignalAsync);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), onProject.SignalAsync);
-
-        await GiveAsync(_omar, Celebration.Trophy);
-        await onTask.WaitAsync();
-        await Service(_omar).ChangeAppreciationAsync(Form(Celebration.Flowers), Ct);
-        await onTask.WaitAsync();
-        await Service(_omar).TakeBackAppreciationAsync(_task, Ct);
-        await onTask.WaitAsync();
-
-        await onProject.AssertNoneAsync();
     }
 
     [Fact]

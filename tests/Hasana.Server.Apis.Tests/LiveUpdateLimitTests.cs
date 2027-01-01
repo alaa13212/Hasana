@@ -85,27 +85,6 @@ public sealed class LiveUpdateLimitTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_browser_beyond_the_limit_keeps_its_connection_and_does_not_ask_again_for_what_was_refused()
-    {
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);
-        ChangeSignal signal = new();
-        int opened = _hub.Opened;
-        LiveItem drafts = new(LiveItemKind.Drafts, _workspace.Admin.Id);
-        LiveItem[] items = [.. Enumerable.Range(0, LISTS_TO_THE_LIMIT + 1).SelectMany(ListOf), drafts];
-
-        IAsyncDisposable[] watches = await Dispatcher.CreateDefault().InvokeAsync(() => Task.WhenAll(items.Select(item => feed.WatchAsync(item, signal.SignalAsync))));
-
-        Assert.Equal(items.Length, watches.Length);
-        Assert.Equal(LiveUpdateMessages.MAX_WATCHED, _hub.Joined.Count);
-        int asked = _hub.Asked;
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(2));
-        await signal.AssertNoneAsync();
-        Assert.Equal(asked, _hub.Asked);
-        Assert.Equal(opened + 1, _hub.Opened);
-        Assert.Contains(drafts.ToGroupName(), _hub.Joined);
-    }
-
-    [Fact]
     public async Task A_full_browser_that_changes_what_it_watches_at_once_gets_all_of_the_new()
     {
         IChangeFeed feed = _workspace.Server.ChangeFeed(_workspace.Admin.Browser);

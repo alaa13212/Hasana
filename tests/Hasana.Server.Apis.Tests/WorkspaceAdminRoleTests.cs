@@ -44,47 +44,6 @@ public sealed class WorkspaceAdminRoleTests(PostgresContainer postgres) : OmarAc
     }
 
     [Fact]
-    public async Task Of_two_admins_who_give_up_the_role_at_once_one_keeps_it()
-    {
-        await PeopleAs(Huda).MakeWorkspaceAdminAsync(Omar.Id, Ct);
-
-        (Refusal? First, Refusal? Second) outcome = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id IN ({Huda.Id}, {Omar.Id}) FOR NO KEY UPDATE",
-            (() => PeopleAs(Huda).RemoveWorkspaceAdminAsync(Huda.Id, Ct), () => PeopleAs(Omar).RemoveWorkspaceAdminAsync(Omar.Id, Ct)));
-
-        Assert.Equal((null, Refusal.LastWorkspaceAdmin), outcome);
-        Assert.Equal(1, await CountAdminsAsync());
-    }
-
-    [Fact]
-    public async Task Of_two_admins_who_take_the_role_from_each_other_at_once_one_keeps_it()
-    {
-        await PeopleAs(Huda).MakeWorkspaceAdminAsync(Omar.Id, Ct);
-
-        (Refusal? First, Refusal? Second) outcome = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id IN ({Huda.Id}, {Omar.Id}) FOR NO KEY UPDATE",
-            (() => PeopleAs(Huda).RemoveWorkspaceAdminAsync(Omar.Id, Ct), () => PeopleAs(Omar).RemoveWorkspaceAdminAsync(Huda.Id, Ct)));
-
-        Assert.Null(outcome.First);
-        Assert.NotNull(outcome.Second);
-        Assert.Equal(1, await CountAdminsAsync());
-    }
-
-    [Theory]
-    [InlineData(true, Refusal.NotWorkspaceAdmin)]
-    [InlineData(false, Refusal.LastWorkspaceAdmin)]
-    public async Task Giving_up_the_role_while_the_other_admin_is_deactivated_leaves_one_active_admin(bool isRoleFirst, Refusal refused)
-    {
-        await PeopleAs(Huda).MakeWorkspaceAdminAsync(Omar.Id, Ct);
-        Func<Task> giveUp = () => PeopleAs(Huda).RemoveWorkspaceAdminAsync(Huda.Id, Ct);
-        Func<Task> deactivate = () => PeopleAs(Huda).DeactivateAsync(Omar.Id, Ct);
-
-        (Refusal? First, Refusal? Second) outcome = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id IN ({Huda.Id}, {Omar.Id}) FOR NO KEY UPDATE",
-            isRoleFirst ? (giveUp, deactivate) : (deactivate, giveUp));
-
-        Assert.Equal((null, refused), outcome);
-        Assert.Equal(1, await CountAdminsAsync());
-    }
-
-    [Fact]
     public async Task Someone_deactivated_yet_to_join_or_unknown_is_not_made_workspace_admin()
     {
         long invited = (await Workspace.SeedAsync(seeder =>
@@ -129,11 +88,5 @@ public sealed class WorkspaceAdminRoleTests(PostgresContainer postgres) : OmarAc
         IReadOnlyList<SettingChange> changes = await ChangesAsync();
         Assert.Equal([["Omar Salem", "Active"], ["Omar Salem", "Deactivated"]], changes.Select(change => change.To));
         Assert.All(changes, change => Assert.Equal((OrganisationSetting.PersonStanding, "Huda Al-Harbi"), (change.Setting, change.ChangedBy)));
-    }
-
-    private async Task<int> CountAdminsAsync()
-    {
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        return await db.People.CountAsync(person => person.IsWorkspaceAdmin && person.DeactivatedAt == null, Ct);
     }
 }

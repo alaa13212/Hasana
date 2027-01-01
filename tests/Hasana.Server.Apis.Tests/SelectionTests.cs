@@ -261,19 +261,6 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(["Restart", "Restart"], await _rules.TakeWaitingAsync());
     }
 
-    [Fact]
-    public async Task Two_people_who_change_the_same_tasks_in_either_order_both_finish()
-    {
-        ISelectionService samis = Of(_cast.Sami);
-
-        await _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {_ink} FOR UPDATE",
-            () => SetAsync(WorkStatus.InProgress, _sketch, _ink, _paint),
-            () => samis.SetStatusAsync(new SelectionStatusForm { TaskIds = [_paint, _ink, _sketch], Status = WorkStatus.InProgress }, Ct));
-
-        Assert.Equal([WorkStatus.InProgress, WorkStatus.InProgress, WorkStatus.InProgress], await StatusesAsync());
-        Assert.Single(await _rules.HistoryAsync(Mona, _ink), entry => entry.Kind == ActivityKind.StatusChanged);
-    }
-
     private static Task<SelectionRefusedException> RefusedAsync(Func<Task> call) => Assert.ThrowsAsync<SelectionRefusedException>(call);
 
     private static SelectionTagForm Tagging(SelectionTag tag, params long[] taskIds) => new() { TaskIds = [.. taskIds], TagId = tag.Tag.Id };

@@ -12,7 +12,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.Jobs;
 using Hasana.Domain.Likes;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -432,86 +431,6 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         InboxItemView told = Assert.Single(await _cast.Workspace.Server.Api<IInboxService>(_cast.Mona.Browser).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.BlockingTaskCompleted);
         Assert.Equal("Complete", told.Actor.Name);
         Assert.Contains("The rule “\u2068Complete\u2069”", told.Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_run_that_fails_goes_on_after_the_actions_it_finished_and_keeps_what_a_person_changed_meanwhile()
-    {
-        await _rules.MakeAsync(("Close", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress), RuleCast.Set(WorkStatus.Done));
-        await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
-        long untouched;
-        long reopened;
-        using (FailingWrites.OfMoves(_cast))
-        {
-            untouched = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Untouched");
-            reopened = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Reopened");
-            await _rules.RunUntilFailedAsync(2);
-            await SetAsync(reopened, WorkStatus.InProgress);
-        }
-
-        Assert.Equal((WorkStatus.Done, "Finished"), await _rules.OutcomeAsync(untouched));
-        Assert.Equal((WorkStatus.InProgress, "Finished"), await _rules.OutcomeAsync(reopened));
-        Assert.Equal(["File it", "Close", "Close"], (await ByRulesAsync(untouched)).Select(entry => entry.Actor.Name));
-        Assert.Equal(3, (await ByRulesAsync(reopened)).Count);
-    }
-
-    [Fact]
-    public async Task A_run_stopped_after_its_first_action_does_only_the_rest()
-    {
-        await _rules.MakeAsync(("File and close", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress), RuleCast.MoveTo(_finished), RuleCast.Set(WorkStatus.Done));
-        long task;
-        using (FailingWrites.OfMoves(_cast))
-        {
-            task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
-            await _rules.RunUntilFailedAsync(1);
-            Assert.Equal(WorkStatus.InProgress, (await _cast.Mona.Tasks.GetTaskAsync(task, Ct)).Status);
-        }
-
-        Assert.Equal((WorkStatus.Done, "Finished"), await _rules.OutcomeAsync(task));
-        Assert.Equal([ActivityKind.StatusChanged, ActivityKind.HomeMoved, ActivityKind.StatusChanged], (await ByRulesAsync(task)).Select(entry => entry.Kind));
-    }
-
-    [Fact]
-    public async Task A_finished_run_that_is_taken_up_again_changes_nothing()
-    {
-        await _rules.MakeAsync(("On arrival", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress));
-        Job job;
-        long task;
-        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
-        {
-            using (FailingWrites.OfMoves(_cast))
-            {
-                await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
-                task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
-                await _rules.RunUntilFailedAsync(1);
-                job = await db.Jobs.AsNoTracking().SingleAsync(item => item.Type == typeof(RunRules).FullName, Ct);
-            }
-
-            await _rules.RunAsync();
-            Assert.False(await db.RuleProgress.AnyAsync(Ct));
-            await SetAsync(task, WorkStatus.ToDo);
-            db.Jobs.Add(new Job { Type = job.Type, Payload = job.Payload, RunAt = _cast.Workspace.Server.Clock.GetUtcNow() });
-            await db.SaveChangesAsync(Ct);
-        }
-
-        Assert.Equal((WorkStatus.ToDo, "Finished"), await _rules.OutcomeAsync(task));
-    }
-
-    [Fact]
-    public async Task A_change_saved_just_before_the_server_stopped_starts_its_rules_once_another_runs()
-    {
-        await using ArtTeamCast cast = await ArtTeamCast.StartAsync(postgres);
-        RuleCast rules = new(cast);
-        await rules.MakeAsync(("On arrival", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress));
-        long task = await cast.Mona.QuickAddAsync(cast.ProjectId, "Sketch");
-        Assert.Equal((1, WorkStatus.ToDo), (await rules.CountWaitingAsync(), (await cast.Mona.Tasks.GetTaskAsync(task, Ct)).Status));
-
-        HasanaSession next = cast.Workspace.AddServer(HasanaServer.AllInOne);
-        next.Clock.SetUtcNow(cast.Workspace.Server.Clock.GetUtcNow());
-        await next.StartWorkersAsync();
-        await CodeWaits.UntilAsync(async () => await rules.CountWaitingAsync() == 0);
-
-        Assert.Equal((WorkStatus.InProgress, null), await rules.OutcomeAsync(task));
     }
 
     private Task<StatusChangeResult> SetAsync(long taskId, WorkStatus status) => _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, Ct);

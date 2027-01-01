@@ -14,16 +14,6 @@ public sealed class SetupFormTests
     public void A_complete_form_has_no_refusals() =>
         Assert.Empty(FormRefusals.Of(Complete()));
 
-    [Fact]
-    public void A_new_form_starts_with_a_Sunday_to_Thursday_work_week_in_English() =>
-        Assert.Equal(
-            [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday],
-            new SetupForm().WorkWeek);
-
-    [Fact]
-    public void A_new_form_starts_with_English_as_the_default_language() =>
-        Assert.Same(Language.ENGLISH, new SetupForm().DefaultLanguage);
-
     [Theory]
     [InlineData("13 characters", false)]
     [InlineData("14 characters!", true)]

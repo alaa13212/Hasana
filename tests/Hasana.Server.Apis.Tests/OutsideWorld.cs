@@ -56,7 +56,6 @@ internal sealed class OutsideWorld
     /// <summary>Gives up what still runs for the test.</summary>
     public void End()
     {
-        Files.End();
         if (_scanner.IsValueCreated)
             _scanner.Value.Dispose();
     }

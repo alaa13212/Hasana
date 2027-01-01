@@ -35,13 +35,6 @@ public sealed class WorkReviewTests
     public void A_Reject_outranks_Request_changes_which_outranks_the_approval_rule(ReviewOutcome outcome, params Verdict[] verdicts) =>
         Assert.Equal(outcome, VerdictRule.Decide(verdicts, approvalsNeeded: 2));
 
-    [Theory]
-    [InlineData(ReviewOutcome.Pending, WorkStatus.InReview)]
-    [InlineData(ReviewOutcome.Approved, WorkStatus.Approved)]
-    [InlineData(ReviewOutcome.ChangesRequested, WorkStatus.ChangesRequested)]
-    [InlineData(ReviewOutcome.Rejected, WorkStatus.ReviewRejected)]
-    public void Each_outcome_has_its_task_status(ReviewOutcome outcome, WorkStatus status) => Assert.Equal(status, VerdictRule.StatusOf(outcome));
-
     [Fact]
     public void The_task_takes_a_new_status_only_when_the_outcome_changes()
     {

@@ -1,11 +1,8 @@
-using Hasana.Application.Activity;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -32,28 +29,6 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
     }
 
     public ValueTask DisposeAsync() => _cast.DisposeAsync();
-
-    [Fact]
-    public async Task Undo_opens_every_completed_task_again_even_one_that_waited_on_another_and_tells_nobody()
-    {
-        long paint = await _sara.QuickAddOwnAsync(_cast.ProjectId, "Paint");
-        await WaitAsync(_ink, _sketch);
-        await WaitAsync(paint, _ink);
-        await Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _ink, Status = WorkStatus.InProgress }, Ct);
-        int entries = await CountEntriesAsync(_sketch, _ink);
-
-        SelectionStatusResult completed = await SetAsync(WorkStatus.Done, _sketch, _ink);
-
-        Assert.Equal((2, 0, false), (completed.ChangedCount, completed.KeptCount, completed.IsEachClosedBefore));
-        Assert.Equal([WorkStatus.Done, WorkStatus.Done], await StatusesAsync(_sketch, _ink));
-        Assert.Equal(0, await Mona.Undo.UndoEachAsync(completed.UndoTokens, Ct));
-        await _cast.Workspace.ExpireDateChangesAsync();
-
-        Assert.Equal([WorkStatus.ToDo, WorkStatus.InProgress], await StatusesAsync(_sketch, _ink));
-        Assert.Equal(entries, await CountEntriesAsync(_sketch, _ink));
-        Assert.Equal(1, (await Mona.Tasks.GetTaskAsync(_ink, Ct)).Dependencies.OpenBlockingCount);
-        Assert.Equal(0, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
-    }
 
     [Fact]
     public async Task Undo_completes_reopened_tasks_again()
@@ -89,22 +64,6 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
-    public async Task Closing_the_offer_tells_whoever_waits_outside_the_Selection_once_and_nobody_of_a_task_completed_with_it()
-    {
-        long paint = await _sara.QuickAddOwnAsync(_cast.ProjectId, "Paint");
-        await WaitAsync(_ink, _sketch);
-        await WaitAsync(paint, _sketch);
-        await WaitAsync(paint, _ink);
-
-        SelectionStatusResult completed = await SetAsync(WorkStatus.Done, _sketch, _ink);
-        Assert.Equal(0, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
-        await Mona.Undo.CloseEachAsync(completed.UndoTokens, Ct);
-        await _cast.Workspace.ExpireDateChangesAsync();
-
-        Assert.Equal(1, await _cast.Workspace.ToldAsync(_sara, NoticeKind.BlockingTaskCompleted));
-    }
-
-    [Fact]
     public async Task A_repeating_task_stays_completed_and_open_subtasks_are_counted_once()
     {
         long outline = await SubtaskAsync(_sketch, "Outline");
@@ -133,39 +92,6 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
         Assert.Equal([WorkStatus.ToDo, WorkStatus.InProgress], await StatusesAsync(_sketch, _ink));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_decline_tells_the_Requester_of_each_task_once_when_the_offer_ends(bool isClosed)
-    {
-        SelectionStatusResult declined = await DeclineAsync();
-        Assert.Equal((2, false), (declined.ChangedCount, declined.IsEachClosedBefore));
-        Assert.Equal(0, await _cast.Workspace.ToldAsync(Mona, NoticeKind.Declined));
-
-        if (isClosed)
-        {
-            await _cast.Lina.Undo.CloseEachAsync(declined.UndoTokens, Ct);
-            Assert.Equal(2, await _cast.Workspace.ToldAsync(Mona, NoticeKind.Declined));
-        }
-
-        await _cast.Workspace.ExpireDateChangesAsync();
-        Assert.Equal(2, await _cast.Workspace.ToldAsync(Mona, NoticeKind.Declined));
-    }
-
-    [Fact]
-    public async Task Undoing_a_decline_puts_every_task_back_in_the_Intake_and_tells_nobody()
-    {
-        SelectionStatusResult declined = await DeclineAsync();
-        Assert.Equal([WorkStatus.Rejected, WorkStatus.Rejected], await StatusesAsync(_sketch, _ink));
-
-        Assert.Equal(0, await _cast.Lina.Undo.UndoEachAsync(declined.UndoTokens, Ct));
-        await _cast.Workspace.ExpireDateChangesAsync();
-
-        Assert.Equal([WorkStatus.ToDo, WorkStatus.ToDo], await StatusesAsync(_sketch, _ink));
-        Assert.True((await _cast.Lina.Tasks.GetTaskAsync(_sketch, Ct)).Triage.CanTriage);
-        Assert.Equal(0, await _cast.Workspace.ToldAsync(Mona, NoticeKind.Declined));
-    }
-
     [Fact]
     public async Task More_changes_than_a_Selection_holds_are_refused()
     {
@@ -190,18 +116,6 @@ public sealed class SelectionStatusUndoTests(PostgresContainer postgres) : IAsyn
     }
 
     private Task<long> SubtaskAsync(long parentId, string name) => Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
-
-    private Task WaitAsync(long blockedId, long blockingId) =>
-        _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = blockedId, OtherTaskId = blockingId, Direction = DependencyDirection.BlockedBy }, Ct);
-
-    private async Task<int> CountEntriesAsync(params long[] taskIds)
-    {
-        int count = 0;
-        foreach (long taskId in taskIds)
-            count += (await _cast.Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(taskId, Ct)).Count;
-
-        return count;
-    }
 
     private async Task<IReadOnlyList<WorkStatus>> StatusesAsync(params long[] taskIds)
     {

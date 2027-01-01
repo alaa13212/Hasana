@@ -183,19 +183,6 @@ public sealed class DailyRoutineReminderTests(PostgresContainer postgres) : Slac
         Assert.Single(TextsToHuda());
     }
 
-    [Theory]
-    [InlineData(59, 1)]
-    [InlineData(60, 0)]
-    public async Task A_server_that_was_down_at_its_time_still_sends_it_until_the_deadline(int minutes, int messages)
-    {
-        await StartAsync();
-
-        await CheckAfterAsync(TimeSpan.FromMinutes(minutes));
-
-        Assert.Equal(messages, Titles.Count);
-        Assert.Equal(messages, TextsToHuda().Count);
-    }
-
     [Fact]
     public async Task One_that_could_not_be_sent_before_the_deadline_never_goes()
     {

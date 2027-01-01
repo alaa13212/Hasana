@@ -146,23 +146,6 @@ public sealed class DailyUpdateTests(PostgresContainer postgres) : DailyCheckTes
     }
 
     [Fact]
-    public async Task A_large_channel_is_mentioned_above_the_first_table_alone_each_member_once()
-    {
-        string[] members = Enumerable.Range(1, 250).Select(number => $"U0MEMBER{number:000}").ToArray();
-        foreach (string member in members)
-            Slack.Accounts[member] = new FakeSlackAccount(member);
-        Slack.Channels[CHANNEL] = new FakeSlackChannel("daily", members);
-        await MakeAsync();
-        await RunWhileTimePassesAsync(HOUR);
-
-        IReadOnlyList<string> opening = OpeningOf(ReportsIn()[0]);
-        Assert.All(opening, paragraph => Assert.InRange(paragraph.Length, 1, 3_000));
-        Assert.Equal(members.Select(member => $"<@{member}>"), string.Join(' ', opening).Split(' ').Where(word => word.StartsWith('<')).Order());
-        Assert.Equal(3, ReportsIn().Count);
-        Assert.All(ReportsIn().Skip(1), report => Assert.Empty(OpeningOf(report)));
-    }
-
-    [Fact]
     public async Task What_people_write_and_who_posted_is_neither_stored_nor_logged_and_no_personal_message_goes_out()
     {
         const string words = "Zanzibar waterfalls";

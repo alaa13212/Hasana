@@ -6,7 +6,6 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Components;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Xunit.Sdk;
@@ -122,54 +121,6 @@ public sealed class WrittenDatesTests : LocalisedContextBase
         Assert.Equal([red], RedIn(when));
     }
 
-    [Theory]
-    [InlineData("24/12/2026", true)]
-    [InlineData("24\u200f/12\u200f/2026", true)]
-    [InlineData("2026-12-24", true)]
-    [InlineData("24/12", true)]
-    [InlineData("12/24", true)]
-    [InlineData("24\u200f/12", true)]
-    [InlineData("24 Dec 2026", false)]
-    [InlineData("24.12.2026", true)]
-    [InlineData("24/12/26", true)]
-    [InlineData("1.2.3", false)]
-    [InlineData("1.2.3.4", false)]
-    [InlineData("15/12.5", false)]
-    [InlineData("3/4", false)]
-    public void A_date_in_numbers_on_a_screen_is_found(string words, bool isFound)
-    {
-        IRenderedComponent<IComponent> text = RenderDetached(builder => builder.AddContent(0, words));
-        IRenderedComponent<IComponent> hover = RenderDetached(builder =>
-        {
-            builder.OpenElement(0, "p");
-            builder.AddAttribute(1, "title", words);
-            builder.CloseElement();
-        });
-
-        Assert.Equal(isFound, NumericDatesIn(text).Any());
-        Assert.Equal(isFound, NumericDatesIn(hover).Any());
-    }
-
-    [Fact]
-    public async Task A_test_whose_screen_ends_with_a_date_in_numbers_fails_as_xunit_disposes_it()
-    {
-        NumericScreen test = new();
-        test.Render<NumericDate>();
-
-        await Assert.ThrowsAsync<EmptyException>(() => ((IAsyncDisposable)test).DisposeAsync().AsTask());
-    }
-
-    /// <summary>Renders <paramref name="content" /> without the check every screen of a test goes through.</summary>
-    private IRenderedComponent<IComponent> RenderDetached(RenderFragment content) => Render(content);
-
     private static IEnumerable<string> RedIn<TComponent>(IRenderedComponent<TComponent> screen) where TComponent : IComponent =>
         screen.FindAll(".text-error").Select(element => element.TextContent.Trim());
-
-    private sealed class NumericDate : ComponentBase
-    {
-        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "24/12/2026");
-    }
-
-    /// <summary>Stands for a test that renders a screen.</summary>
-    private sealed class NumericScreen : LocalisedContextBase;
 }

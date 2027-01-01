@@ -34,7 +34,4 @@ internal sealed class ChangeSignal
         await change();
         await WaitAsync();
     }
-
-    /// <summary>Fails when a live update arrives within a short quiet time.</summary>
-    public async Task AssertNoneAsync() => Assert.False(await _received.WaitAsync(QUIET, TestContext.Current.CancellationToken), "A live update arrived.");
 }

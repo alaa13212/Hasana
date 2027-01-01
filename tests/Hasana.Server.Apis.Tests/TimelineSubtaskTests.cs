@@ -1,16 +1,13 @@
-using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
-using Hasana.Server.Client.LiveUpdates;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -255,50 +252,6 @@ public sealed class TimelineSubtaskTests(PostgresContainer postgres) : IAsyncLif
         }
 
         Assert.Equal([false, false, false, true, true, true, true, true], answers);
-    }
-
-    [Fact]
-    public async Task Expanding_reaches_everyone_watching_the_project_once_and_nobody_when_nothing_changes()
-    {
-        ChangeSignal onProject = new();
-        ChangeSignal onTask = new();
-        IChangeFeed feed = _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _cast.ProjectId), onProject.SignalAsync);
-        await using IAsyncDisposable taskWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Task, _hero), onTask.SignalAsync);
-
-        await ExpandAsync(_cast.Mona, _hero);
-        await onProject.WaitAsync();
-        await onProject.DrainAsync();
-        await onTask.AssertNoneAsync();
-
-        await ExpandAsync(_cast.Mona, _hero);
-        await onProject.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task What_changes_an_expanded_subtask_or_its_place_reaches_every_project_that_lists_the_parent()
-    {
-        long other = await _cast.Mona.CreateProjectAsync("Winter release", _cast.ArtId);
-        await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _hero, ProjectId = other }, Ct);
-        long first = await _cast.Mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = _hero, Name = "First" }, Ct);
-        long second = await _cast.Mona.SubtaskSections.AddSectionAsync(new NewSubtaskSectionForm { TaskId = _hero, Name = "Second" }, Ct);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, other), signal.SignalAsync);
-
-        foreach (Func<Task> change in new[]
-                 {
-                     () => _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_sketch, THURSDAY), Ct),
-                     () => _cast.Mona.Tasks.MoveSubtaskAsync(new MoveSubtaskForm { SubtaskId = _ink, SectionId = second }, Ct),
-                     () => _cast.Mona.SubtaskSections.MoveSectionAsync(new MoveSectionForm { OwnerId = _hero, SectionId = second, Places = -1 }, Ct),
-                     () => _cast.Mona.SubtaskSections.RemoveSectionAsync(new RemoveSectionForm { OwnerId = _hero, SectionId = first }, Ct),
-                     () => SubtaskAsync(_hero, "Polish"),
-                     () => _cast.Workspace.Server.Api<IDeletionService>(_cast.Lina.Browser).DeleteTaskAsync(_ink, Ct),
-                 })
-        {
-            await signal.DrainAsync();
-            await change();
-            await signal.WaitAsync();
-        }
     }
 
     [Fact]

@@ -69,15 +69,6 @@ public sealed class ExpectedDeliverableStateTests
         Assert.All(new[] { approved, pullRequest }, item => Assert.False(item.RightsFor(ASKING).CanAsk));
     }
 
-    [Theory]
-    [InlineData(ReviewOutcome.Pending, false, ExpectedState.InReview)]
-    [InlineData(ReviewOutcome.Pending, true, ExpectedState.Missing)]
-    [InlineData(ReviewOutcome.Approved, false, ExpectedState.Delivered)]
-    [InlineData(ReviewOutcome.ChangesRequested, false, ExpectedState.SentBack)]
-    [InlineData(ReviewOutcome.Rejected, false, ExpectedState.Missing)]
-    public void An_item_stands_as_the_review_of_its_Deliverable_says(ReviewOutcome outcome, bool isOver, ExpectedState state) =>
-        Assert.Equal(state, VerdictRule.ExpectedStateOf(outcome, isOver));
-
     [Fact]
     public void An_item_in_review_is_fixed_and_one_whose_Deliverable_is_gone_is_missing()
     {

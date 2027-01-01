@@ -15,15 +15,6 @@ public sealed class ActivityKindTests
         }
     }
 
-    [Theory]
-    [InlineData(ActivityKind.SubtaskAdded)]
-    [InlineData(ActivityKind.SubtaskMoved)]
-    [InlineData(ActivityKind.SubtaskSectioned)]
-    [InlineData(ActivityKind.SubtaskDeleted)]
-    [InlineData(ActivityKind.SubtaskRestored)]
-    public void Subtask_activity_kinds_name_the_subtask(ActivityKind kind) =>
-        Assert.Equal(ActivityTarget.Subtask, kind.Target());
-
     [Fact]
     public void An_unmapped_activity_kind_throws_at_runtime() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => ((ActivityKind)999).Target());

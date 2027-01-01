@@ -47,12 +47,6 @@ internal sealed class FakeSlack : HttpMessageHandler
     /// <summary>The channel that alone is refused with <see cref="Errors" />; null for all.</summary>
     public string? RefusedChannel { get; set; }
 
-    /// <summary>The methods of the Web API that are never answered.</summary>
-    public ConcurrentDictionary<string, bool> SilentMethods { get; } = new();
-
-    /// <summary>What the calls of each method wait for before they are answered, by the method's name.</summary>
-    public ConcurrentDictionary<string, Task> HeldMethods { get; } = new();
-
     /// <summary>The methods asked for, oldest first.</summary>
     public ConcurrentQueue<string> Calls { get; } = new();
 
@@ -73,15 +67,6 @@ internal sealed class FakeSlack : HttpMessageHandler
 
     /// <summary>How long an answer with <see cref="Status" /> asks to wait.</summary>
     public TimeSpan? RetryAfter { get; set; }
-
-    /// <summary>Whether no message is ever answered.</summary>
-    public bool IsSilent { get; set; }
-
-    /// <summary>The one account whose messages are answered while <see cref="IsSilent" />; null for none.</summary>
-    public string? AnsweredAccount { get; set; }
-
-    /// <summary>What every message waits for before it is answered; null for nothing.</summary>
-    public Task? HeldUntil { get; set; }
 
     /// <summary>Whether every call but a message is answered with a page that is no JSON.</summary>
     public bool IsDown { get; set; }
@@ -127,10 +112,6 @@ internal sealed class FakeSlack : HttpMessageHandler
     {
         Calls.Enqueue(method);
         NameValueCollection form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(cancellationToken));
-        if (SilentMethods.ContainsKey(method))
-            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
-        if (HeldMethods.TryGetValue(method, out Task? released))
-            await released.WaitAsync(cancellationToken);
         if (request.Headers.Authorization is not { Scheme: "Bearer", Parameter: TOKEN or NEW_TOKEN or OTHER_WORKSPACE_TOKEN })
             return Refuse("invalid_auth");
         if (Errors.TryGetValue(method, out string? error) && (RefusedChannel is null || RefusedChannel == form["channel"]))
@@ -259,16 +240,9 @@ internal sealed class FakeSlack : HttpMessageHandler
 
     private async Task<HttpResponseMessage> TakeAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Task? held = HeldUntil;
         Interlocked.Increment(ref _asked);
         JsonObject message = (await request.Content!.ReadFromJsonAsync<JsonObject>(cancellationToken))!;
         string account = message["channel"]!.GetValue<string>();
-        if (IsSilent && AnsweredAccount != account)
-            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
-
-        if (held is { } released)
-            await released.WaitAsync(cancellationToken);
-
         if (Status is { } status)
         {
             HttpResponseMessage trouble = new(status);

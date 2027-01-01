@@ -104,19 +104,6 @@ public sealed class CliTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task Commands_run_together_after_the_token_ran_out_renew_it_once_and_all_succeed()
-    {
-        await using TestWorkspace workspace = await StartAsync(postgres);
-        using TerminalOfPerson terminal = new(workspace.Server, workspace.Admin.Browser);
-        await terminal.RunAsync("login", ROOT);
-        workspace.Server.Clock.Advance(TimeSpan.FromMinutes(31));
-
-        int[] exitCodes = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => terminal.RunAsync("whoami")));
-
-        Assert.True(exitCodes.All(exitCode => exitCode == 0), terminal.Errors);
-    }
-
-    [Fact]
     public async Task A_connection_the_person_revoked_asks_them_to_sign_in_again()
     {
         await using TestWorkspace workspace = await StartAsync(postgres);

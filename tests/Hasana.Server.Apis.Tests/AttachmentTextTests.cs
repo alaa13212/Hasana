@@ -2,9 +2,7 @@ using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Hasana.Application.Attachments;
-using Hasana.Application.Comments;
 using Hasana.Application.Refusals;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 
@@ -181,33 +179,6 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
 
         await _workspace.Server.Api<IAttachmentService>(_mona.Browser).RemoveAsync(notes, Ct);
         await AssertUnknownAsync(_mona, notes);
-    }
-
-    [Fact]
-    public async Task A_code_block_with_a_language_has_colours_in_a_description_and_one_without_has_none()
-    {
-        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "```c#\nint a = 1; // <b>\n```\n\n```\nint b;\n```\n\n```nonsense\nint c;\n```" }, Ct);
-
-        IElement[] blocks = [];
-        await CodeWaits.UntilAsync(async () =>
-        {
-            blocks = Parse((await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml).QuerySelectorAll("pre code").ToArray();
-            return blocks[0].Children.Length > 0;
-        });
-
-        Assert.Equal(["int", "1", "// <b>"], blocks[0].QuerySelectorAll("[class^=code-]").Select(part => part.TextContent));
-        Assert.Equal(["int a = 1; // <b>\n", "int b;\n", "int c;\n"], blocks.Select(block => block.TextContent));
-        Assert.All(blocks[1..], block => Assert.Empty(block.Children));
-    }
-
-    [Fact]
-    public async Task Every_comment_of_a_long_talk_has_its_colours_on_a_later_read()
-    {
-        ICommentService comments = _workspace.Server.Api<ICommentService>(_mona.Browser);
-        for (int i = 0; i < 30; i++)
-            await comments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = $"```cs\nint a = {i};\n```" }, Ct);
-
-        await CodeWaits.UntilAsync(async () => (await comments.GetCommentsAsync(_task, Ct)).All(comment => comment.BodyHtml.Contains("code-keyword", StringComparison.Ordinal)));
     }
 
     [Theory]

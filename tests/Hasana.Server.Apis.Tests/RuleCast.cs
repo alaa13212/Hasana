@@ -158,14 +158,6 @@ internal sealed class RuleCast(ArtTeamCast cast)
         Assert.Empty(await db.Jobs.Where(job => (job.Type == typeof(RunRules).FullName || job.Type == typeof(CheckRules).FullName) && job.FailedAt != null).Select(job => job.LastError).ToListAsync(Ct));
     }
 
-    /// <summary>Runs the Rules until <paramref name="count" /> runs failed and wait for another attempt.</summary>
-    public async Task RunUntilFailedAsync(int count)
-    {
-        using DueJobs due = DueOn(cast.Workspace.Server);
-        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        await due.RunUntilAsync(async () => await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) >= count, "The Rules did not fail");
-    }
-
     /// <summary>How many runs of Rules wait.</summary>
     public async Task<int> CountWaitingAsync()
     {

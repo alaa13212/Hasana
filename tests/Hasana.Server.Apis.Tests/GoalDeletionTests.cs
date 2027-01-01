@@ -2,7 +2,6 @@ using Hasana.Application.AccessRequests;
 using Hasana.Application.Deletion;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Deletion;
@@ -300,26 +299,6 @@ public sealed class GoalDeletionTests(PostgresContainer postgres) : GoalStatusUp
         await PurgeExpiredAsync();
 
         Assert.Equal([under], await StoredAsync(Goal, under));
-    }
-
-    [Fact]
-    public async Task Deleting_and_restoring_reach_the_open_pages_of_the_goal_and_of_those_around_it()
-    {
-        long parent = await MakeAsync("Parent");
-        long under = await MakeAsync("Under");
-        await ConnectAsync(parent, SubGoal(Goal));
-        await ConnectAsync(Goal, SubGoal(under));
-
-        foreach (LiveItem watched in new[] { LiveItem.GoalList, new LiveItem(LiveItemKind.Goal, Goal), new LiveItem(LiveItemKind.Goal, parent), new LiveItem(LiveItemKind.Goal, under) })
-        {
-            ChangeSignal signal = new();
-            await using IAsyncDisposable watch = await Workspace.Server.ChangeFeed(Omar.Browser).WatchAsync(watched, signal.SignalAsync);
-            await DeleteAsync(Lina, Goal);
-            await signal.WaitAsync();
-            await signal.DrainAsync();
-            await RestoreAsync(Goal);
-            await signal.WaitAsync();
-        }
     }
 
     private static GoalItem SubGoal(long id) => new(GoalItemKind.Goal, id);

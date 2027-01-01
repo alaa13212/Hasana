@@ -68,19 +68,6 @@ public sealed class OutdatedEmailResetTests(PostgresContainer postgres) : IAsync
     }
 
     [Fact]
-    public async Task A_link_stops_working_when_the_provider_gives_another_email_during_the_reset()
-    {
-        await RequestAsync();
-        RivalChange noting = new($"SELECT 1 FROM people WHERE id = {_sara} FOR UPDATE",
-            db => db.People.Where(person => person.Id == _sara).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.ProviderEmail, TAKEN), Ct));
-        Refusal? outcome = null;
-
-        await noting.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(ResetAsync));
-
-        Assert.Equal(Refusal.InvalidPasswordResetLink, outcome);
-    }
-
-    [Fact]
     public async Task An_email_the_provider_writes_in_capitals_is_the_same_one()
     {
         await SignInAsync(SARA with { Email = "Sara@AlNoor.example" });

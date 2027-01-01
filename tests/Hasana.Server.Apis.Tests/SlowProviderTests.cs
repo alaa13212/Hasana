@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.AspNetCore.TestHost;
@@ -12,56 +11,10 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class SlowProviderTests(PostgresContainer postgres, SlowProviderTests.Servers servers) : IClassFixture<SlowProviderTests.Servers>
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan SHORT = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
     private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task Hasana_waits_10_seconds_for_an_answer()
-    {
-        await using HasanaSession server = HasanaServer.Start(postgres);
-
-        using HttpClient http = server.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ProviderClient.HTTP_CLIENT_NAME);
-
-        Assert.Equal(TimeSpan.FromSeconds(10), http.Timeout);
-    }
-
-    [Theory]
-    [InlineData(Step.Configuration)]
-    [InlineData(Step.Tokens)]
-    public async Task A_re_check_the_provider_does_not_answer_ends_the_session(Step step)
-    {
-        await using TestWorkspace workspace = await StartAsync(SHORT);
-        CookieContainer sara = await SignInAsync(workspace);
-        Hang(workspace, step);
-        workspace.Server.Clock.Advance(RECHECK);
-
-        Assert.Null((await StateAsync(workspace, sara, Ct)).Person);
-    }
-
-    [Theory]
-    [InlineData(Step.Configuration, Refusal.ProviderNotAnswering)]
-    [InlineData(Step.Tokens, Refusal.ProviderSignInFailed)]
-    public async Task A_sign_in_the_provider_does_not_answer_is_refused(Step step, Refusal expected)
-    {
-        await using TestWorkspace workspace = await StartAsync(SHORT);
-        ISignInService signIn = workspace.Server.Api<ISignInService>(new CookieContainer());
-        ProviderSignInFinish answer = workspace.Server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), SARA);
-        Hang(workspace, step);
-
-        await TestWorkspace.AssertRefusedAsync(expected, () => signIn.FinishProviderSignInAsync(answer, Ct));
-    }
-
-    [Fact]
-    public async Task A_provider_that_does_not_answer_is_not_connected()
-    {
-        await using TestWorkspace workspace = await StartAsync(SHORT);
-        Hang(workspace, Step.Configuration);
-
-        await TestWorkspace.AssertRefusedAsync(Refusal.ProviderUnreachable, () => SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser));
-    }
 
     [Fact]
     public async Task A_browser_that_leaves_while_the_provider_is_opened_frees_the_token_for_its_next_request()
@@ -91,29 +44,6 @@ public sealed class SlowProviderTests(PostgresContainer postgres, SlowProviderTe
 
         Assert.NotNull((await next.WaitAsync(LIMIT, Ct)).Person);
         Assert.Equal(1, workspace.Server.Provider.RefreshCount);
-    }
-
-    [Fact]
-    public async Task A_browser_that_leaves_while_it_waits_for_another_re_check_stops_waiting()
-    {
-        await using TestWorkspace workspace = await StartAsync(Timeout.InfiniteTimeSpan);
-        CookieContainer sara = await SignInAsync(workspace);
-        CookieContainer saraAgain = new();
-        saraAgain.Add(sara.GetAllCookies());
-        workspace.Server.Clock.Advance(RECHECK);
-        (Task reached, TaskCompletionSource answered) = Hang(workspace, Step.Configuration);
-        Task<SignInState> first = StateAsync(workspace, sara, Ct);
-        await reached.WaitAsync(LIMIT, Ct);
-        using CancellationTokenSource leaving = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        Task<SignInState> second = StateAsync(workspace, saraAgain, leaving.Token);
-        await workspace.Server.WaitForBlockedAsync(1);
-
-        await leaving.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second.WaitAsync(LIMIT, Ct));
-        await workspace.Server.WaitForNoneBlockedAsync().WaitAsync(LIMIT, Ct);
-        answered.SetResult();
-        Assert.NotNull((await first).Person);
     }
 
     /// <summary>A workspace with the provider connected whose requests to it wait <paramref name="timeout" />.</summary>

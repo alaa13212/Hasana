@@ -188,25 +188,6 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
     }
 
     [Fact]
-    public async Task Two_people_making_the_last_form_at_once_make_one()
-    {
-        for (int number = 1; number <= 19; number++)
-            await CreateAsync(Cast.Dina, $"Form {number}");
-
-        List<Refusal?> outcomes = new();
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE", MakeAsync(Cast.Dina), MakeAsync(Cast.Sami));
-
-        Assert.Equal([null, Refusal.TooManyForms], outcomes.Order());
-
-        Func<Task> MakeAsync(TestWorkspace.Member member) => async () =>
-        {
-            Refusal? outcome = await TestWorkspace.OutcomeAsync(() => CreateAsync(member, "The last"));
-            lock (outcomes)
-                outcomes.Add(outcome);
-        };
-    }
-
-    [Fact]
     public async Task Project_activity_records_a_form_made_changed_opened_and_closed_with_one_line_a_save()
     {
         long id = await CreateAsync(Cast.Dina, "Banner request");

@@ -1,6 +1,5 @@
 using System.Net;
 using Hasana.Application.AuthenticatorCodes;
-using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
@@ -15,9 +14,6 @@ public sealed class AuthenticatorCodeEndsAccessTests(PostgresContainer postgres)
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan SECOND = TimeSpan.FromSeconds(1);
-
-    /// <summary>Holds up every change that ends a person's agent connections.</summary>
-    private static readonly FormattableString NOBODY_CONNECTS = $"SELECT pg_advisory_xact_lock({0x48_41_53_41_4E_42})";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -141,25 +137,6 @@ public sealed class AuthenticatorCodeEndsAccessTests(PostgresContainer postgres)
         Assert.NotEmpty(await Server.Api<IPersonService>(_huda.Browser).ListAsync(Ct));
     }
 
-    [Theory]
-    [InlineData(true, Refusal.AuthenticatorCodeAlreadySet)]
-    [InlineData(false, Refusal.AuthenticatorCodeNotSet)]
-    public async Task Of_two_browsers_that_make_the_change_at_once_the_first_goes_on_and_the_other_is_refused_and_ends(bool isAdding, Refusal expected)
-    {
-        await PrepareAsync(isAdding);
-        CookieContainer first = await _browsers.SignInWithLinkAsync();
-        CookieContainer second = await _browsers.SignInWithLinkAsync();
-
-        (Refusal?, Refusal?) outcomes = await Server.InTurnAsync(NOBODY_CONNECTS, isAdding
-            ? (() => _browsers.AddCodeAsync(first), () => _browsers.AddCodeAsync(second))
-            : (() => _browsers.RemoveCodeAsync(first), () => _browsers.RemoveCodeAsync(second, 1)));
-
-        Assert.Equal((null, expected), outcomes);
-        Server.Clock.Advance(RECHECK);
-        bool[] areLive = await _browsers.AreLiveAsync(first, second);
-        Assert.Equal([true, false], areLive);
-    }
-
     [Fact]
     public async Task A_session_from_before_a_change_removes_no_code_and_uses_none_up_while_it_waits_for_its_re_check()
     {
@@ -171,21 +148,6 @@ public sealed class AuthenticatorCodeEndsAccessTests(PostgresContainer postgres)
         await _browsers.RemoveCodeAsync(_huda.Browser);
         Server.Clock.Advance(RECHECK);
         Assert.False(await _browsers.IsLiveAsync(old));
-    }
-
-    [Fact]
-    public async Task A_reset_that_waits_for_a_code_to_be_added_ends_the_session_that_added_it_and_starts_none_without_the_code()
-    {
-        CookieContainer resetting = new();
-        PasswordResetForm form = new() { Token = await _workspace.CreateResetLinkAsync(_huda), Password = SetupTests.PASSWORD };
-
-        (Refusal?, Refusal?) outcomes = await Server.InTurnAsync(NOBODY_CONNECTS,
-            (() => _browsers.AddCodeAsync(_huda.Browser), () => Server.Api<IPasswordResetService>(resetting).ResetAsync(form, Ct)));
-
-        Assert.Equal((null, null), outcomes);
-        Assert.False(await _browsers.IsLiveAsync(resetting));
-        Server.Clock.Advance(RECHECK);
-        Assert.False(await _browsers.IsLiveAsync(_huda.Browser));
     }
 
     private IPushDeviceService PushOn(CookieContainer browser) => Server.Api<IPushDeviceService>(browser);

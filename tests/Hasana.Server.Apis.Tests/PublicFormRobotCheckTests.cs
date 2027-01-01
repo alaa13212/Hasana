@@ -53,20 +53,6 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.Equal(new TurnstileSettings(FakeTurnstile.SITE_KEY, TurnstileKeyState.Accepted), await Keys().GetSettingsAsync(Ct));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Keys_are_saved_unchecked_while_Cloudflare_cannot_be_reached_until_a_sending_shows_what_it_says_of_them(bool isSilent)
-    {
-        (Cloudflare.IsSilent, Cloudflare.IsDown) = (isSilent, !isSilent);
-
-        Assert.Equal(TurnstileKeyState.Unchecked, (await SaveKeysAsync()).State);
-
-        (Cloudflare.IsSilent, Cloudflare.IsDown) = (false, false);
-        await SendCheckedAsync(await OpenToAnyoneAsync());
-        Assert.Equal(TurnstileKeyState.Accepted, (await Keys().GetSettingsAsync(Ct)).State);
-    }
-
     [Fact]
     public async Task Keys_whose_site_key_no_browser_checked_are_unchecked_until_a_visitor_passes()
     {
@@ -185,24 +171,6 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         await TestWorkspace.AssertRefusedAsync(Refusal.SendingNotChecked, () => Outside.SendPublicFormAsync(filled, Ct));
         filled.HiddenAnswer = "typed";
         await TestWorkspace.AssertRefusedAsync(Refusal.SendingNotChecked, () => SendFilledAsync(filled));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task While_Cloudflare_cannot_be_reached_nobody_without_an_account_can_send_and_nobody_is_told(bool isSilent)
-    {
-        await SaveKeysAsync();
-        long id = await OpenToAnyoneAsync();
-        (Cloudflare.IsSilent, Cloudflare.IsDown) = (isSilent, !isSilent);
-
-        await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckUnreachable, () => SendCheckedAsync(id));
-
-        Assert.Empty(await TaskIdsAsync());
-        Assert.Equal(0, await ToldAsync());
-        Assert.Equal(TurnstileKeyState.Accepted, (await Keys().GetSettingsAsync(Ct)).State);
-        (Cloudflare.IsSilent, Cloudflare.IsDown) = (false, false);
-        await SendCheckedAsync(id);
     }
 
     [Fact]

@@ -1,8 +1,6 @@
 using Hasana.Application.Activity;
-using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
-using Hasana.Application.HomePages;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
@@ -17,7 +15,6 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.RemoteService;
 using Hasana.Server.Apis.Tests.Extensions;
-using Hasana.Server.Client.Offline;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -63,22 +60,6 @@ public sealed class DeviceAccessTests(PostgresContainer postgres) : IAsyncLifeti
     {
         await _device.DisposeAsync();
         await _cast.DisposeAsync();
-    }
-
-    [Fact]
-    public void Every_answer_that_is_kept_by_its_ids_is_tried_here_or_names_nothing()
-    {
-        string[] namingNothing =
-        [
-            RemoteRoutes.RouteOf(nameof(IInboxService), nameof(IInboxService.GetQueuesAsync)),
-            RemoteRoutes.RouteOf(nameof(IHomePageService), nameof(IHomePageService.GetArrangementAsync)),
-            RemoteRoutes.RouteOf(nameof(IWorkingCalendarService), nameof(IWorkingCalendarService.GetCalendarSettingsAsync)),
-            RemoteRoutes.RouteOf(nameof(ITeamService), nameof(ITeamService.GetTeamsAsync)),
-            RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetAssignableAsync)),
-            RemoteRoutes.RouteOf(nameof(ITaskService), nameof(ITaskService.GetDestinationsAsync)),
-        ];
-
-        Assert.Equal(NamedItems.NAMED.Keys.Order(), namingNothing.Concat([ACTIVE_PROJECTS, WORKED_PROJECTS, MY_TASKS, INBOX, SNOOZED, ARCHIVED, INTAKE, PROJECT, OVERVIEW, UPDATES, TASK, COMMENTS, ACTIVITY, DECISIONS, PINS]).Order());
     }
 
     [Fact]

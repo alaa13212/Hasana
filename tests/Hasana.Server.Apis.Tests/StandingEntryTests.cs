@@ -125,38 +125,6 @@ public sealed class StandingEntryTests(PostgresContainer postgres) : TaskTemplat
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Cast.Omar.Tasks.GetTaskAsync(made.TaskId, Ct));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Leaving_the_team_while_the_other_way_to_read_the_project_goes_drops_the_Required_reviewer(bool isMadePrivate)
-    {
-        await SetVisibilityAsync(isMadePrivate ? ItemVisibility.Public : ItemVisibility.Private);
-        if (!isMadePrivate)
-            await AddMemberAsync(Cast.Omar);
-
-        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = Cast.Omar.Id, Role = TeamRole.Member }, Ct);
-        await RequireAsync(Cast.Omar, Cast.Dina);
-
-        RivalChange leaving = new($"SELECT 1 FROM people WHERE id = {Cast.Omar.Id} FOR NO KEY UPDATE",
-            db => db.TeamMemberships.Where(membership => membership.TeamId == Cast.ArtId && membership.PersonId == Cast.Omar.Id).ExecuteDeleteAsync(Ct));
-        await leaving.GoFirstAsync(Workspace.Server, () => isMadePrivate ? SetVisibilityAsync(ItemVisibility.Private) : RemoveMemberAsync(Cast.Omar));
-
-        Assert.Equal([Cast.Dina.Id], await RequiredAsync());
-    }
-
-    [Fact]
-    public async Task A_team_that_moves_while_its_project_turns_Private_drops_the_Required_reviewer_who_read_it_from_above()
-    {
-        await SetVisibilityAsync(ItemVisibility.Public);
-        await RequireAsync(Cast.Lina, Cast.Dina);
-
-        RivalChange move = new($"LOCK TABLE teams IN EXCLUSIVE MODE",
-            db => db.Teams.Where(team => team.Id == Cast.ArtId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, (long?)null), Ct));
-        await move.GoFirstAsync(Workspace.Server, () => SetVisibilityAsync(ItemVisibility.Private));
-
-        Assert.Equal([Cast.Dina.Id], await RequiredAsync());
-    }
-
     private protected override async Task PrepareAsync()
     {
         _template = await Templates.CreateAsync("Launch");

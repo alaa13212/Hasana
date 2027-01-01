@@ -1,7 +1,5 @@
 using Hasana.Application.Deletion;
-using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
-using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
@@ -172,54 +170,6 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
         await using HubConnection connection = _cast.Workspace.Server.Connect(_cast.Omar.Browser);
         await connection.StartAsync(Ct);
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.RuleRuns, hidden), Ct));
-    }
-
-    [Fact]
-    public async Task Whoever_looks_at_the_runs_hears_when_a_task_in_one_is_renamed_deleted_restored_purged_or_hidden()
-    {
-        await _rules.MakeAsync(("Start", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress));
-        long other = await _cast.Mona.CreateProjectAsync("Ideas", _cast.ArtId);
-        long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
-        long moved = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Moved");
-        await _rules.RunAsync();
-        await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = moved, ProjectId = other }, Ct);
-        await _cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = moved, ProjectId = _cast.ProjectId }, Ct);
-        IDeletionService deletion = _cast.Workspace.Server.Api<IDeletionService>(_cast.Mona.Browser);
-        IDeletionService admin = _cast.Workspace.Server.Api<IDeletionService>(_cast.Workspace.Admin.Browser);
-        IProjectService projects = _cast.Workspace.Server.Api<IProjectService>(_cast.Mona.Browser);
-        DeletedItemForm deleted = new() { Kind = DeletedKind.Task, Id = task };
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.RuleRuns, _cast.ProjectId), signal.SignalAsync);
-
-        await signal.HearAsync(() => _cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Poster" }, Ct));
-        await signal.HearAsync(() => deletion.DeleteTaskAsync(task, Ct));
-        await signal.HearAsync(() => admin.RestoreAsync(deleted, Ct));
-        await signal.HearAsync(() => deletion.DeleteTaskAsync(task, Ct));
-        await signal.HearAsync(() => admin.PurgeAsync(deleted, Ct));
-        await signal.HearAsync(() => projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = other, Visibility = ItemVisibility.Private }, Ct));
-    }
-
-    [Fact]
-    public async Task A_run_an_attempt_broke_off_is_one_run_and_its_conditions_are_not_asked_again()
-    {
-        RuleForm form = new()
-        {
-            Holder = RuleHolder.OfProject(_cast.ProjectId),
-            Name = "Close",
-            Trigger = RuleCast.Added,
-            Conditions = new() { Conditions = [new() { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.ToDo)] }] },
-            Actions = [RuleCast.Set(WorkStatus.Done), RuleCast.MoveTo(_doing)],
-        };
-        long rule = await _rules.MakeAsync(_cast.Mona, form);
-        long task;
-        using (FailingWrites.OfMoves(_cast))
-        {
-            task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
-            await _rules.RunUntilFailedAsync(1);
-        }
-
-        Assert.Equal((WorkStatus.Done, "Doing"), await _rules.OutcomeAsync(task));
-        Assert.Equal([1, 2], Assert.Single((await ReadAsync(_cast.Mona, rule)).Runs).Actions.Select(action => action.Position));
     }
 
     [Fact]

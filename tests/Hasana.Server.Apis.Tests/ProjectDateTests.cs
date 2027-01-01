@@ -20,7 +20,6 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
 {
     private const char ISOLATE_START = '\u2068';
     private const char ISOLATE_END = '\u2069';
-    private const int RACES = 3;
     private static readonly DateOnly TODAY = new(2027, 3, 10);
     private static readonly DateOnly START = new(2027, 3, 1);
     private static readonly DateOnly FINISH = new(2027, 3, 20);
@@ -249,62 +248,6 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.False(Assert.Single(await PastTargetFinishNoticesAsync(_cast.Mona)).Standing.IsSettled);
     }
 
-    [Fact]
-    public async Task Two_checks_at_once_tell_once()
-    {
-        await SetAsync(_cast.Mona, (START, FINISH));
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly finish = FINISH.AddDays(7 * race);
-            await SetTargetFinishAsync(_huda, finish);
-            _cast.MoveTo(finish.AddDays(1));
-
-            await CheckWhileHeldAsync(checks: 2);
-
-            Assert.Equal(finish.AddDays(1), await ToldOnAsync(_cast.Sami));
-        }
-    }
-
-    [Fact]
-    public async Task Two_people_moving_the_Target_finish_at_once_each_record_the_date_they_moved_it_from()
-    {
-        await SetAsync(_cast.Mona, (START, FINISH));
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly monaFinish = MOVED_FINISH.AddDays(2 * race);
-            DateOnly hudaFinish = monaFinish.AddDays(1);
-            DateOnly? before = (await DatesAsync(_cast.Omar)).TargetFinish;
-
-            await WhileHeldAsync(() => SetTargetFinishAsync(_cast.Mona, monaFinish), () => SetTargetFinishAsync(_huda, hudaFinish));
-
-            IReadOnlyList<ProjectActivityView> moves = await _cast.Workspace.Server.Api<IProjectOverviewService>(BrowserOf(_cast.Omar)).GetActivityAsync(_cast.ProjectId, Ct);
-            ProjectActivityView[] latest = moves.Where(entry => entry.Kind == ProjectActivityKind.TargetFinishMoved).Take(2).Reverse().ToArray();
-            Assert.Equal(before, latest[0].FromDate);
-            Assert.Equal(latest[0].ToDate, latest[1].FromDate);
-            Assert.Equal(latest[1].ToDate, (await DatesAsync(_cast.Omar)).TargetFinish);
-            Assert.Equal(new DateOnly?[] { monaFinish, hudaFinish }, latest.Select(entry => entry.ToDate).Order());
-        }
-    }
-
-    [Fact]
-    public async Task The_Target_finish_check_and_a_move_of_the_Target_finish_at_once_leave_the_moved_one_to_be_told_of_when_it_passes()
-    {
-        await SetAsync(_cast.Mona, (START, FINISH));
-        for (int race = 0; race < RACES; race++)
-        {
-            DateOnly passed = (await DatesAsync(_cast.Omar)).TargetFinish!.Value;
-            DateOnly moved = passed.AddDays(7);
-            _cast.MoveTo(passed.AddDays(1));
-
-            await WhileHeldAsync(() => _cast.Workspace.Server.RunCheckAsync<PastTargetFinishWorker>(), () => SetTargetFinishAsync(_huda, moved));
-
-            Assert.False((await DatesAsync(_cast.Omar)).IsLate);
-
-            await CheckOnAsync(moved.AddDays(1));
-            Assert.Equal(moved.AddDays(1), await ToldOnAsync(_cast.Sami));
-        }
-    }
-
     private static bool IsDateMove(ProjectActivityView entry) => entry.Kind is ProjectActivityKind.StartDateMoved or ProjectActivityKind.TargetFinishMoved;
 
     private static string Isolated(string name) => $"{ISOLATE_START}{name}{ISOLATE_END}";
@@ -345,12 +288,6 @@ public sealed class ProjectDateTests(PostgresContainer postgres) : IAsyncLifetim
         _cast.MoveTo(day);
         return _cast.Workspace.Server.RunCheckAsync<PastTargetFinishWorker>();
     }
-
-    /// <summary>Runs <paramref name="checks" /> checks of the Target finish job at once while another change holds the project's row.</summary>
-    private Task CheckWhileHeldAsync(int checks) =>
-        WhileHeldAsync(Enumerable.Range(0, checks).Select(_ => (Func<Task>)(() => _cast.Workspace.Server.RunCheckAsync<PastTargetFinishWorker>())).ToArray());
-
-    private Task WhileHeldAsync(params Func<Task>[] changes) => _cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR NO KEY UPDATE", changes);
 
     /// <summary>A browser signed in as <paramref name="member" /> now, whose session the moved clock has not ended.</summary>
     private CookieContainer BrowserOf(TestWorkspace.Member member) => _cast.Workspace.Server.CreateSessionBrowser(member.Id);

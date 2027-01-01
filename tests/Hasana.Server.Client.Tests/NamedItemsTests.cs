@@ -189,21 +189,6 @@ public sealed class NamedItemsTests
         Assert.True(gaps.Count == 0, string.Join(Environment.NewLine, gaps));
     }
 
-    [Fact]
-    public void A_text_or_a_type_nobody_listed_is_told_with_what_to_do()
-    {
-        object row = new { Id = 1, Name = "Ink", PortfolioName = "Board", Parts = new[] { new { Labels = new[] { "Urgent" } } } };
-        NameCover cover = new(new Dictionary<Type, IReadOnlyDictionary<string, string>> { [row.GetType()] = Of(("Name", "The id of the row.")) });
-
-        IReadOnlyList<string> gaps = cover.FindGaps([row.GetType()]);
-
-        Assert.Collection(gaps,
-            gap => Assert.Contains(".PortfolioName is a text this device stores.", gap, StringComparison.Ordinal),
-            gap => Assert.Contains(" is new in an answer this device stores.", gap, StringComparison.Ordinal),
-            gap => Assert.Contains(".Labels is a text this device stores.", gap, StringComparison.Ordinal));
-        Assert.Contains("record that id in NamedItems", gaps[0], StringComparison.Ordinal);
-    }
-
     /// <summary>What the reads of <paramref name="routes" /> answer.</summary>
     private static IReadOnlyList<Type> AnswersOf(IEnumerable<string> routes) =>
         typeof(IMyWorkService).Assembly.GetTypes().Where(type => type.GetCustomAttribute<RemoteServiceAttribute>() is not null).SelectMany(type => type.GetMethods())

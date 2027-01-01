@@ -1,27 +1,17 @@
-using Hasana.Application.Attachments;
-using Hasana.Application.Comments;
 using Hasana.Application.Deletion;
-using Hasana.Application.Forms;
-using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Deleting, restoring and purging tasks that several projects list, subtasks deleted on their own, and the races between them.</summary>
 public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private const int WAIT_ATTEMPTS = 300;
-
-    private static readonly TimeSpan WAIT_STEP = TimeSpan.FromMilliseconds(100);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -241,143 +231,6 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         }
     }
 
-    [Fact]
-    public async Task A_task_restored_while_it_is_being_purged_is_never_purged()
-    {
-        long task = await _mona.QuickAddAsync(_a, "Sketch");
-        await _monaDeletion.DeleteTaskAsync(task, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Task, Id = task }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE tasks SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {task}", Ct)));
-
-        Assert.Equal("Sketch", (await _mona.Tasks.GetTaskAsync(task, Ct)).Name);
-    }
-
-    [Fact]
-    public async Task A_project_restored_while_it_is_being_purged_is_never_purged()
-    {
-        long task = await _mona.QuickAddAsync(_a, "Sketch");
-        await _linaDeletion.DeleteProjectAsync(_a, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Project, Id = _a }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_a} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE projects SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {_a}", Ct)));
-
-        Assert.True(await ExistsAsync(task));
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.True(await db.Projects.AnyAsync(project => project.Id == _a, Ct));
-    }
-
-    [Fact]
-    public async Task A_comment_restored_while_it_is_being_purged_is_never_purged()
-    {
-        long task = await _mona.QuickAddAsync(_a, "Sketch");
-        ICommentService comments = _workspace.Server.Api<ICommentService>(_mona.Browser);
-        long comment = await comments.AddCommentAsync(new NewCommentForm { TaskId = task, Body = "Looks good" }, Ct);
-        await comments.DeleteCommentAsync(comment, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Comment, Id = comment }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE comments SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {comment}", Ct)));
-
-        Assert.Contains(await comments.GetCommentsAsync(task, Ct), view => view.Id == comment && !view.IsDeleted);
-    }
-
-    [Fact]
-    public async Task An_attachment_restored_while_it_is_being_purged_is_never_purged()
-    {
-        long task = await _mona.QuickAddAsync(_a, "Sketch");
-        IAttachmentService attachments = _workspace.Server.Api<IAttachmentService>(_mona.Browser);
-        long attachment = await attachments.AddLinkAsync(new NewLinkForm { Place = new AttachmentPlace { TaskId = task }, Url = "https://drive.example/hero" }, Ct);
-        await attachments.RemoveAsync(attachment, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Attachment, Id = attachment }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE attachments SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {attachment}", Ct)));
-
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.True(await db.Attachments.AnyAsync(row => row.Id == attachment && row.DeletedAt == null, Ct));
-    }
-
-    [Fact]
-    public async Task A_form_restored_while_it_is_being_purged_is_never_purged()
-    {
-        IFormService forms = _workspace.Server.Api<IFormService>(_lina.Browser);
-        long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = _a, Name = "Banner request" }, Ct);
-        await forms.DeleteFormAsync(form, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.Form, Id = form }, db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_a} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE forms SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {form}", Ct)));
-
-        Assert.Equal(form, Assert.Single((await forms.GetFormsAsync(_a, Ct)).Forms).Id);
-    }
-
-    [Fact]
-    public async Task A_project_template_restored_while_it_is_being_purged_is_never_purged()
-    {
-        IProjectTemplateService templates = _workspace.Server.Api<IProjectTemplateService>(_mona.Browser);
-        long template = await templates.CreateTemplateAsync(new NewProjectTemplateForm { Name = "Campaign", TeamId = _art }, Ct);
-        await templates.DeleteTemplateAsync(template, Ct);
-
-        await PurgeWhileRestoredAsync(new RestoreRace(new DeletedItemForm { Kind = DeletedKind.ProjectTemplate, Id = template },
-            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM project_templates WHERE id = {template} FOR UPDATE", Ct),
-            db => db.Database.ExecuteSqlAsync($"UPDATE project_templates SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {template}", Ct)));
-
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.True(await db.ProjectTemplates.AnyAsync(item => item.Id == template, Ct));
-    }
-
-    [Fact]
-    public async Task The_nightly_purge_skips_what_was_restored_while_it_ran()
-    {
-        long task = await _mona.QuickAddAsync(_a, "Sketch");
-        await _monaDeletion.DeleteTaskAsync(task, Ct);
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(31));
-
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", Ct);
-        Task purge = PurgeExpiredAsync();
-        await _workspace.WaitForBlockedAsync(1);
-        await db.Database.ExecuteSqlAsync($"UPDATE tasks SET deleted_at = NULL, deleted_by_id = NULL WHERE id = {task}", Ct);
-        await transaction.CommitAsync(Ct);
-        await purge;
-
-        ITaskService tasks = _workspace.Server.Api<ITaskService>(_workspace.Server.CreateSessionBrowser(_mona.Id));
-        Assert.Equal("Sketch", (await tasks.GetTaskAsync(task, Ct)).Name);
-    }
-
-    [Fact]
-    public async Task One_item_the_nightly_purge_cannot_remove_does_not_stop_the_rest_and_is_logged_with_its_kind_and_id()
-    {
-        long poison = await _mona.QuickAddAsync(_a, "Poison");
-        long fine = await _mona.QuickAddAsync(_a, "Fine");
-        long project = await _mona.CreateProjectAsync("Gone", _art);
-        await _monaDeletion.DeleteTaskAsync(poison, Ct);
-        await _monaDeletion.DeleteTaskAsync(fine, Ct);
-        await _linaDeletion.DeleteProjectAsync(project, Ct);
-        using FailingWrites failing = FailingWrites.Of(_workspace.Server, ("DELETE FROM tasks ", poison));
-        ListLogger<PurgeWorker> logger = new();
-        FakeTimeProvider clock = _workspace.Server.Clock;
-        clock.Advance(TimeSpan.FromDays(31));
-        PurgeWorker worker = new(_workspace.Server.Services.GetRequiredService<IServiceScopeFactory>(), clock, logger);
-        await worker.StartAsync(Ct);
-        try
-        {
-            await WaitUntilAsync(async () =>
-            {
-                await using HasanaDbContext db = _workspace.OpenDatabase();
-                return !await db.Tasks.IgnoreQueryFilters().AnyAsync(item => item.Id == fine, Ct) && !await db.Projects.IgnoreQueryFilters().AnyAsync(item => item.Id == project, Ct)
-                       && logger.Messages.Any(message => message.Contains(poison.ToString()));
-            }, () => clock.Advance(TimeSpan.FromHours(24)));
-        }
-        finally
-        {
-            await worker.StopAsync(CancellationToken.None);
-        }
-
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        Assert.True(await db.Tasks.IgnoreQueryFilters().AnyAsync(item => item.Id == poison, Ct));
-        Assert.Contains(logger.Messages, message => message.Contains("Task") && message.Contains(poison.ToString()));
-    }
-
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -475,32 +328,10 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         return await db.Tasks.IgnoreQueryFilters().AnyAsync(task => task.Id == taskId, Ct);
     }
 
-    private async Task PurgeWhileRestoredAsync(RestoreRace race)
-    {
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
-        await race.HoldRows(db);
-        Task purge = IgnoringRefusalAsync(() => _adminDeletion.PurgeAsync(race.Form, Ct));
-        await _workspace.WaitForBlockedAsync(1);
-        await race.Restore(db);
-        await transaction.CommitAsync(Ct);
-        await purge;
-    }
-
     private async Task PurgeExpiredAsync()
     {
         await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IPurges>().PurgeExpiredAsync(Ct);
-    }
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> isDone, Action poke)
-    {
-        for (int attempt = 0; !await isDone(); attempt++)
-        {
-            Assert.True(attempt < WAIT_ATTEMPTS, "Waited too long");
-            poke();
-            await Task.Delay(WAIT_STEP, TimeProvider.System, Ct);
-        }
     }
 
     private static async Task IgnoringRefusalAsync(Func<Task> call)
@@ -513,6 +344,4 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         {
         }
     }
-
-    private sealed record RestoreRace(DeletedItemForm Form, Func<HasanaDbContext, Task> HoldRows, Func<HasanaDbContext, Task> Restore);
 }

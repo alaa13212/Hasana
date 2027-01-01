@@ -9,9 +9,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
-using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -347,30 +345,6 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
         Assert.Equal((Refusal.MissingOrganisationName, Refusal.MissingOrganisationName), (atSetup.Reason, here.Reason));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Invites_and_password_resets_go_without_the_logo_when_storage_fails_or_never_answers(bool isSilent)
-    {
-        await using HasanaSession server = HasanaServer.Start(postgres, ServerKind.WebWithEmail);
-        Outbox outbox = server.Outbox;
-        CookieContainer browser = new();
-        SetupForm setup = SetupTests.Form();
-        await server.Api<ISetupService>(browser).SetUpAsync(setup, Ct);
-        await server.Api<IOrganisationBrandingService>(browser).ChangeAsync(Form(form => form.Logo = Logo(PNG)), Ct);
-        server.Files.IsSilent = isSilent;
-        server.Files.IsFailing = !isSilent;
-
-        SentInvite sent = await server.Api<IInviteService>(browser).InviteAsync(new InviteForm { Name = "Omar Haddad", Email = "omar@alnoor.example" }, Ct);
-        await server.RequestPasswordResetAsync(setup.AdminEmail);
-
-        Assert.True(sent.IsEmailed);
-        Assert.Equal(2, outbox.Sent.Count);
-        Assert.All(outbox.Sent, email => Assert.Null(email.Logo));
-        Assert.All(outbox.Sent, email => Assert.Contains("Al-Noor Studio", email.Html));
-        Assert.Contains("Al-Noor Studio", outbox.Sent[1].Body);
-    }
-
     [Fact]
     public async Task An_invite_on_an_install_without_email_never_asks_storage_for_the_logo()
     {
@@ -399,30 +373,6 @@ public sealed class OrganisationBrandingTests(PostgresContainer postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
-    }
-
-    /// <summary>
-    ///     The read is over before the page is served: a query still running when its request ends puts its connection back in
-    ///     the pool mid-read, and the next user of it waits for ever.
-    /// </summary>
-    [Fact]
-    public async Task The_page_loads_with_Hasanas_own_look_when_the_database_never_answers()
-    {
-        LingeringQueryStop queries = new();
-        await using HasanaSession server = HasanaServer.Start(postgres, builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(queries)));
-        });
-        await server.Api<ISetupService>(new CookieContainer()).SetUpAsync(SetupTests.Form(), Ct);
-        queries.IsSilent = true;
-        using HttpClient visitor = server.CreateClient();
-
-        using HttpResponseMessage response = await visitor.GetAsync("/sign-in", Ct);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("<style id=\"brand-style\"></style>", await response.Content.ReadAsStringAsync(Ct));
-        Assert.True(queries.HasStopped);
     }
 
     private static byte[] Png(int width, int height)

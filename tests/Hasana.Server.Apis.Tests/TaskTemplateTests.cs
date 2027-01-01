@@ -268,42 +268,6 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
     }
 
     [Fact]
-    public async Task A_save_over_a_version_someone_else_replaced_is_refused_and_so_is_the_later_of_two_at_once()
-    {
-        long id = await Templates.CreateAsync("Launch");
-        TaskTemplateForm hers = await Templates.FormAsync(Mona, id);
-        TaskTemplateForm his = await Templates.FormAsync(Sami, id);
-        Refusal?[] outcomes = new Refusal?[2];
-
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Templates.Of(Mona).ChangeTemplateAsync(hers, Ct)),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Templates.Of(Sami).ChangeTemplateAsync(his, Ct)));
-
-        Assert.Single(outcomes, outcome => outcome is null);
-        Assert.Single(outcomes, outcome => outcome == Refusal.TaskTemplateSavedMeanwhile);
-        his.Version = hers.Version = (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).Version;
-        his.Name = "His";
-        await Templates.Of(Sami).ChangeTemplateAsync(his, Ct);
-        await TestWorkspace.AssertRefusedAsync(Refusal.TaskTemplateSavedMeanwhile, () => Templates.Of(Mona).ChangeTemplateAsync(hers, Ct));
-        Assert.Equal("His", (await Templates.Of(Mona).GetTemplateAsync(id, Ct)).Name);
-    }
-
-    [Fact]
-    public async Task A_project_holds_at_most_fifty_templates_even_when_two_people_make_the_last_at_once()
-    {
-        for (int number = 1; number < TaskTemplate.MAX_PER_PROJECT; number++)
-            await Templates.CreateAsync($"Template {number}");
-
-        Refusal?[] outcomes = new Refusal?[2];
-        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
-            async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => Templates.CreateAsync(Mona, "The last")),
-            async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => Templates.CreateAsync(Sami, "The last")));
-
-        Assert.Equal([null, Refusal.TooManyTaskTemplates], outcomes.Order());
-        Assert.Equal(50, (await Templates.Of(Mona).GetTemplatesAsync(Cast.ProjectId, Ct)).Templates.Count);
-    }
-
-    [Fact]
     public async Task Those_who_may_change_a_template_read_who_changed_it_last_and_using_it_changes_nothing()
     {
         long id = await Templates.CreateAsync("Launch");

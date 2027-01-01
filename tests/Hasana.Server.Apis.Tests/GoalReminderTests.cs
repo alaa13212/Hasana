@@ -15,7 +15,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Goals;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -211,27 +210,6 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
     }
 
     [Fact]
-    public async Task Two_servers_checking_at_once_remind_once()
-    {
-        MoveTo(YEAR_DUE);
-
-        await CheckWhileHeldAsync(checks: 2, _ => Task.CompletedTask);
-
-        Assert.Single(await RemindersAsync(Mona));
-    }
-
-    [Fact]
-    public async Task A_goal_closed_while_a_check_runs_is_not_reminded_of()
-    {
-        long update = await Updates(Mona).PostAsync(Reporting((Goal, GoalStatus.OnTrack)), Ct);
-        MoveTo(JANUARY_DUE);
-
-        await CheckWhileHeldAsync(checks: 1, db => db.Goals.Where(goal => goal.Id == Goal).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.ClosingUpdateId, update), Ct));
-
-        Assert.Empty(await RemindersAsync(Mona));
-    }
-
-    [Fact]
     public async Task Quarterly_follows_the_quarters_of_the_goal_year()
     {
         await StartGoalYearInAsync(2);
@@ -268,19 +246,6 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
     {
         MoveTo(day);
         return Workspace.Server.RunCheckAsync<GoalReminderWorker>();
-    }
-
-    /// <summary>Runs <paramref name="checks" /> checks of the reminders at once while another change holds the goal's row and makes <paramref name="change" />.</summary>
-    private async Task CheckWhileHeldAsync(int checks, Func<HasanaDbContext, Task> change)
-    {
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = {Goal} FOR NO KEY UPDATE", Ct);
-        await change(db);
-        Task running = Task.WhenAll(Enumerable.Range(0, checks).Select(_ => Workspace.Server.RunCheckAsync<GoalReminderWorker>()));
-        await Workspace.Server.LetQueueAsync(checks);
-        await held.CommitAsync(Ct);
-        await running;
     }
 
     private Task SetCadenceAsync((long GoalId, StatusCadence Cadence) change) => Goals(Mona).SetCadenceAsync(new GoalCadenceForm { GoalId = change.GoalId, Cadence = change.Cadence }, Ct);

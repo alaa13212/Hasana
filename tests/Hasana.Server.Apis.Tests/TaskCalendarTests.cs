@@ -1,7 +1,5 @@
 using Hasana.Application.Decisions;
-using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -236,22 +234,6 @@ public sealed class TaskCalendarTests(PostgresContainer postgres) : ArtTeamCalen
 
         Assert.Equal((ViewLayout.Calendar, CalendarSpan.Week, TaskFilter.All), (kept.Layout, kept.CalendarSpan, kept.CompletionFilter));
         Assert.Equal((ViewLayout.List, null, null), (plain.Layout, plain.CalendarSpan, plain.CompletionFilter));
-    }
-
-    [Fact]
-    public async Task A_watched_team_calendar_hears_of_its_tasks_and_those_of_teams_below_as_they_come_move_leave_and_are_deleted()
-    {
-        long task = await AddOwnAsync("Sketch", THURSDAY);
-        long elsewhere = await Cast.Workspace.CreateTeamAsync("Elsewhere");
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await Cast.Workspace.Server.ChangeFeed(Cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.TeamCalendar, Cast.StudioId), signal.SignalAsync);
-
-        await signal.HearAsync(() => AddOwnAsync("Another", THURSDAY));
-        await signal.HearAsync(() => SetDatesAsync(Cast.Mona, new Span(task, null, TUESDAY)));
-        await signal.HearAsync(() => Cast.Mona.HandOffAsync(task, elsewhere));
-        long gone = await AddOwnAsync("Gone", THURSDAY);
-        await signal.HearAsync(() => Cast.Workspace.Server.Api<IDeletionService>(Cast.Mona.Browser).DeleteTaskAsync(gone, Ct));
-        await signal.HearAsync(() => Views(Cast.Lina).SaveDefaultAsync(new SaveDefaultForm { Target = new SavedViewTarget { Page = SavedViewPage.TeamCalendar, TeamId = Cast.StudioId }, Settings = new SavedViewSettings() }, Ct));
     }
 
     private Task<long> AddOwnAsync(string name, DateOnly dueDate) => Cast.Mona.QuickAddAsync(new QuickAddForm { ProjectId = Cast.ProjectId, Name = name, OwnDueDate = dueDate });

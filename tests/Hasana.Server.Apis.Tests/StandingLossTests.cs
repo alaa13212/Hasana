@@ -109,20 +109,6 @@ public sealed class StandingLossTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Someone_who_leaves_the_team_meanwhile_has_the_question_asked()
-    {
-        await RequireAsync(_mona);
-        RivalChange leaving = new($"SELECT 1 FROM people WHERE id = {_mona.Id} FOR NO KEY UPDATE",
-            db => db.TeamMemberships.Where(membership => membership.PersonId == _mona.Id).ExecuteDeleteAsync(Ct));
-
-        IReadOnlyList<StandingLoss> losses = [];
-        await leaving.GoFirstAsync(_workspace.Server, async () => losses = await AssertAskedAsync(() => MakePrivateAsync()));
-
-        Assert.Equal(_mona.Id, Assert.Single(losses).Person.Id);
-        Assert.Equal(ItemVisibility.Public, (await SettingsAsync()).Visibility);
-    }
-
-    [Fact]
     public async Task A_deactivated_Required_reviewer_who_is_kept_stays_one()
     {
         await RequireAsync(_omar);

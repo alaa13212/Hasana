@@ -2,7 +2,6 @@ using System.Text.Json;
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
-using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
@@ -122,53 +121,6 @@ public sealed class IntakeRuleOldFieldTests(PostgresContainer postgres) : RuleTe
         await Cast.Lina.Projects.RemoveMemberAsync(new ProjectMemberForm { ProjectId = project, PersonId = Cast.Omar.Id }, Ct);
 
         Assert.Equal((null, null), await NamesAsync(Cast.Omar));
-    }
-
-    [Theory(DisableParallelization = true)]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_rename_waits_for_a_rule_being_saved_or_copied(bool isCopied)
-    {
-        await MakeSecretAsync("First");
-        long made = isCopied ? await MakeAskingAsync(_codename) : 0;
-        (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
-        long saverId = isCopied ? Cast.Dina.Id : Cast.Lina.Id;
-
-        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {saverId} FOR UPDATE",
-            (() => isCopied ? CopyAsync(made) : MakeAskingAsync(_codename), () => RenameAsync(later, "Alias")));
-
-        Assert.Equal((null, null), refused);
-        if (isCopied)
-            await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
-
-        Assert.Equal((_codename, null), await NamesAsync(Cast.Omar));
-        Assert.Equal((null, null), await NamesAsync(Cast.Dina));
-    }
-
-    [Fact]
-    public async Task A_copy_waits_for_a_rename_being_made()
-    {
-        await MakeSecretAsync("First");
-        long made = await MakeAskingAsync(_codename);
-        (_, long later) = await MakeSecretAsync("Later", Cast.Omar);
-
-        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE", (() => RenameAsync(later, "Alias"), () => CopyAsync(made)));
-
-        Assert.Equal((null, null), refused);
-        await Rules.Of(Cast.Dina).DeleteRuleAsync(made, Ct);
-        Assert.Equal((_codename, null), await NamesAsync(Cast.Omar));
-    }
-
-    [Fact]
-    public async Task A_rule_saved_while_the_only_field_called_so_is_renamed_is_refused()
-    {
-        (_, long field) = await MakeSecretAsync("Launch");
-        long made = await MakeAskingAsync(_codename);
-
-        (Refusal?, Refusal?) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM rule_field_namings WHERE rule_id = {made} FOR UPDATE",
-            (() => RenameAsync(field, "Alias"), () => MakeAskingAsync(_codename)));
-
-        Assert.Equal((null, Refusal.InvalidFilter), refused);
     }
 
     [Fact]

@@ -18,23 +18,11 @@ internal sealed class FailingWrites : DbCommandInterceptor, IDisposable
         server.Intercept(this);
     }
 
-    /// <summary>Fails every move of a task in a project.</summary>
-    public static FailingWrites OfMoves(ArtTeamCast cast) => new(cast.Workspace.Server, ["UPDATE task_homes "]);
-
-    /// <summary>Fails every move of a task on someone's My Tasks.</summary>
-    public static FailingWrites OfMyTasks(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO my_task_places ", "UPDATE my_task_places "]);
-
-    /// <summary>Fails every Tag added to a task.</summary>
-    public static FailingWrites OfTags(ArtTeamCast cast) => new(cast.Workspace.Server, ["INSERT INTO task_tags "]);
-
     /// <summary>Fails every statement <paramref name="server" /> sends.</summary>
     public static FailingWrites OfEverything(HasanaSession server) => new(server, [string.Empty]);
 
     /// <summary>Fails every write on <paramref name="server" /> that holds <paramref name="write" />.</summary>
     public static FailingWrites Of(HasanaSession server, string write) => new(server, [write]);
-
-    /// <summary>Fails every write on <paramref name="server" /> that holds the text of <paramref name="write" /> and is of the row with its id.</summary>
-    public static FailingWrites Of(HasanaSession server, (string Text, long Id) write) => new(server, [write.Text], write.Id);
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {

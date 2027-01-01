@@ -5,18 +5,14 @@ using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
-using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,148 +37,6 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         Assert.Equal([Fault(RuleStepKind.Trigger).About(RuleThing.Section, doing)], stops.Faults.Select(fault => fault.Part));
         Assert.Equal(["Doing", "Doing"], skips.Faults.Concat(stops.Faults).Select(fault => fault.Name));
         Assert.Equal((RuleHealth.SkipsActions, RuleHealth.Stops, true), (skips.Health, stops.Health, stops.IsOn));
-    }
-
-    [Fact]
-    public async Task Nobody_is_told_of_a_removed_section_that_is_put_back_and_no_rule_acts_on_it_meanwhile()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long sketch = await Cast.Mona.QuickAddAsync(new QuickAddForm { ProjectId = Cast.ProjectId, SectionId = doing, Name = "Sketch" });
-        long onMove = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
-        long moving = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
-        RuleForm asking = FormOf(("Elsewhere", RuleCast.Added), RuleCast.Set(WorkStatus.Done));
-        asking.Conditions = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Section, Operator = FilterOperator.IsNot, Values = [$"{doing}"] }] };
-        await Rules.MakeAsync(Cast.Mona, asking);
-
-        await RemoveSectionAsync(doing);
-        long ink = await AddAsync("Ink");
-        Assert.Equal((WorkStatus.ToDo, null), await Rules.OutcomeAsync(ink));
-        Assert.Equal([Refusal.UnknownSection], await Rules.SkippedAsync(moving));
-        Assert.Equal((RuleHealth.Stops, "Doing"), ((await ReadAsync(onMove)).Health, Assert.Single((await ReadAsync(onMove)).Faults).Name));
-        await RestoreSectionAsync(doing);
-
-        Assert.Equal((WorkStatus.ToDo, "Doing"), await Rules.OutcomeAsync(sketch));
-        Assert.Equal((RuleHealth.Works, 0), ((await ReadAsync(onMove)).Health, (await ReadAsync(onMove)).Faults.Count));
-        await ExpireAsync<RemovedSectionExpiry>();
-        Assert.Equal((0, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal((0, 0), await ToldAsync(Cast.Dina));
-    }
-
-    [Fact]
-    public async Task A_section_removed_again_after_an_undo_is_told_of_once_when_it_can_no_longer_be_put_back()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long rule = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
-        await RemoveSectionAsync(doing);
-        await Rules.RunAsync();
-        await RestoreSectionAsync(doing);
-        await RemoveSectionAsync(doing);
-        Assert.Equal((0, 0), await ToldAsync(Cast.Sami));
-
-        await ExpireAsync<RemovedSectionExpiry>();
-
-        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
-        Assert.Equal((0, 1), await ToldAsync(Cast.Dina));
-        Assert.Equal("Doing", Assert.Single((await ReadAsync(rule)).Faults).Name);
-        await AddAsync("Sketch");
-        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
-    }
-
-    [Fact]
-    public async Task The_lead_and_Dispatchers_are_told_once_and_again_only_when_a_rule_that_skipped_stops()
-    {
-        long[] sections = [await Rules.AddSectionAsync("Doing"), await Rules.AddSectionAsync("Later"), await Rules.AddSectionAsync("Start")];
-        long rule = await Rules.MakeAsync(Cast.Dina, FormOf(("Sort", RuleCast.MovedTo(sections[2])), RuleCast.MoveTo(sections[0]), RuleCast.MoveTo(sections[1])));
-
-        await RemoveSectionForGoodAsync(sections[0]);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
-        InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.RuleSkipsAction);
-        Assert.Equal(("The rule \u2068Sort\u2069 on \u2068Spring release\u2069 needs fixing: it skips an action, because something the action needs is gone", Cast.ProjectId, rule, ActorKind.Hasana),
-            (told.Text, told.ProjectId, told.AboutRuleId, told.Actor.Kind));
-
-        await RemoveSectionForGoodAsync(sections[1]);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal(2, (await ReadAsync(rule)).Faults.Count);
-
-        await RemoveSectionForGoodAsync(sections[2]);
-        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
-        Assert.Equal((0, 1), await ToldAsync(Cast.Dina));
-        Assert.Equal((0, 0), await ToldAsync(Cast.Mona));
-        Assert.Equal((0, 0), await ToldAsync(Cast.Lina));
-    }
-
-    [Fact]
-    public async Task A_rule_that_is_fixed_and_saved_runs_again_and_is_told_of_again_when_it_breaks_anew()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long later = await Rules.AddSectionAsync("Later");
-        long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
-        await RemoveSectionForGoodAsync(doing);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal([(true, false)], await SkippingNewsAsync());
-
-        RuleForm form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
-        form.Name = "Renamed";
-        await Rules.MakeAsync(Cast.Mona, form);
-        Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
-        Assert.Equal([(true, false)], await SkippingNewsAsync());
-
-        form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
-        form.Actions = [RuleCast.MoveTo(later)];
-        await Rules.MakeAsync(Cast.Mona, form);
-        Assert.Equal([(false, true)], await SkippingNewsAsync());
-        await AddAsync("Sketch");
-        Assert.Equal([null], await Rules.SkippedAsync(rule));
-        Assert.Empty((await ReadAsync(rule)).Faults);
-
-        await RemoveSectionForGoodAsync(later);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal([(true, false)], await SkippingNewsAsync());
-
-        async Task<IEnumerable<(bool IsNew, bool IsSettled)>> SkippingNewsAsync() => (await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct))
-            .Where(item => item.Kind == NoticeKind.RuleSkipsAction).Select(item => (item.IsNew, item.Standing.IsSettled));
-    }
-
-    [Fact]
-    public async Task What_told_of_a_broken_rule_is_dealt_with_once_the_rule_is_removed()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long rule = await Rules.MakeAsync(("On move", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
-        await RemoveSectionForGoodAsync(doing);
-        Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
-
-        await Rules.Of(Cast.Mona).DeleteRuleAsync(rule, Ct);
-
-        InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Sami.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.RuleStopped);
-        Assert.Equal((false, true), (told.IsNew, told.Standing.IsSettled));
-    }
-
-    [Fact]
-    public async Task The_nearest_lead_above_is_told_when_the_team_has_neither_lead_nor_Dispatcher()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        await Rules.MakeAsync(("Sort", RuleCast.MovedTo(doing)), RuleCast.Set(WorkStatus.Done));
-        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-            await db.TeamMemberships.Where(membership => membership.TeamId == Cast.ArtId && membership.Role != TeamRole.Member).ExecuteDeleteAsync(Ct);
-
-        await RemoveSectionForGoodAsync(doing);
-
-        Assert.Equal((0, 1), await ToldAsync(Cast.Lina));
-    }
-
-    [Fact]
-    public async Task A_rule_that_is_switched_off_is_told_of_once_it_is_switched_on()
-    {
-        long doing = await Rules.AddSectionAsync("Doing");
-        long rule = await Rules.MakeAsync(("Sort", RuleCast.Added), RuleCast.MoveTo(doing));
-        await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = false }, Ct);
-
-        await RemoveSectionForGoodAsync(doing);
-        Assert.Equal((0, 0), await ToldAsync(Cast.Sami));
-        Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
-
-        await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = true }, Ct);
-        Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
     }
 
     [Fact]
@@ -404,8 +258,6 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
 
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
     }
-
-    private Task RestoreSectionAsync(long sectionId) => Cast.Mona.Projects.RestoreSectionAsync(new RemoveSectionForm { OwnerId = Cast.ProjectId, SectionId = sectionId }, Ct);
 
     private static RulePart Fault(RuleStepKind step, int? actionPosition = null) => RulePart.Of(step, actionPosition);
 

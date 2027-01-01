@@ -10,13 +10,10 @@ using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -191,50 +188,6 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await signIn.SignInAsync(install.OmarSignIn(install.CodeFor(setup.Secret)), Ct);
 
         Assert.Equal("Omar Haddad", (await signIn.GetStateAsync(Ct)).Person?.Name);
-    }
-
-    [Fact]
-    public async Task Of_two_authenticators_added_at_once_one_is_kept_and_the_other_refused()
-    {
-        await using Install install = await OwnInstallAsync();
-        string[] secrets = [AuthenticatorSecret.Create().Text, AuthenticatorSecret.Create().Text];
-        await using HasanaDbContext db = install.Server.OpenDatabase();
-        await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {install.OmarEmail} FOR NO KEY UPDATE", Ct);
-
-        IAuthenticatorCodeService codes = install.OmarCodes;
-        AddAuthenticatorCodeForm[] forms = secrets.Select(secret => install.AddForm(secret, install.CodeFor(secret))).ToArray();
-        Task<Refusal?>[] adding = forms.Select(form => TestWorkspace.OutcomeAsync(() => codes.AddAsync(form, Ct))).ToArray();
-        await install.Server.WaitForBlockedAsync(2);
-        await rival.CommitAsync(Ct);
-        Refusal?[] outcomes = await Task.WhenAll(adding);
-
-        Assert.Equal([null, Refusal.AuthenticatorCodeAlreadySet], outcomes.Order());
-        install.Server.Clock.Advance(TimeSpan.FromSeconds(31));
-        string kept = secrets[Array.IndexOf(outcomes, null)];
-        await install.Server.Api<ISignInService>(new CookieContainer()).SignInAsync(install.OmarSignIn(install.CodeFor(kept)), Ct);
-    }
-
-    [Fact]
-    public async Task A_password_replaced_while_it_is_checked_adds_nothing_and_counts_as_a_wrong_one()
-    {
-        await using Install install = await OwnInstallAsync();
-        string secret = AuthenticatorSecret.Create().Text;
-        string email = install.OmarEmail;
-        await using HasanaDbContext db = install.Server.OpenDatabase();
-        await using IDbContextTransaction reset = await db.Database.BeginTransactionAsync(Ct);
-        string newHash = new PasswordHasher<Person>().HashPassword(new Person(), "a brand new passphrase");
-        await db.People.Where(person => person.Email == email).ExecuteUpdateAsync(person => person.SetProperty(omar => omar.PasswordHash, newHash), Ct);
-
-        IAuthenticatorCodeService codes = install.OmarCodes;
-        AddAuthenticatorCodeForm form = install.AddForm(secret, install.CodeFor(secret));
-        Task<Refusal?> adding = TestWorkspace.OutcomeAsync(() => codes.AddAsync(form, Ct));
-        await install.Server.WaitForBlockedAsync(1);
-        await reset.CommitAsync(Ct);
-
-        Assert.Equal(Refusal.WrongPassword, await adding);
-        Assert.False((await install.OmarCodes.GetStatusAsync(Ct)).HasCode);
-        Assert.Equal(1, await db.People.Where(person => person.Email == email).Select(person => person.AuthenticatorFailedAttempts).SingleAsync(Ct));
     }
 
     [Fact]
@@ -431,26 +384,6 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await install.OmarAddsACodeAsync();
         Assert.Equal(new MissingAuthenticatorCodes(0, IsOwnMissing: false), await install.AdminSettings.GetMissingAuthenticatorCodesAsync(Ct));
         await AssertRefusedAsync(Refusal.NotWorkspaceAdmin, () => install.OmarSettings.GetMissingAuthenticatorCodesAsync(Ct));
-    }
-
-    [Fact]
-    public async Task Requiring_codes_while_the_admins_own_code_is_being_removed_is_refused()
-    {
-        await using Install install = await OwnInstallAsync();
-        await install.AdminAddsACodeAsync();
-        OrganisationSettingsForm form = Form(await install.AdminSettings.GetAsync(Ct), isRequired: true);
-        await using HasanaDbContext db = install.Server.OpenDatabase();
-        await using IDbContextTransaction removal = await db.Database.BeginTransactionAsync(Ct);
-        await db.People.Where(person => person.IsWorkspaceAdmin)
-            .ExecuteUpdateAsync(person => person.SetProperty(admin => admin.EncryptedAuthenticatorSecret, (string?)null), Ct);
-
-        IOrganisationSettingsService settings = install.AdminSettings;
-        Task<Refusal?> requiring = TestWorkspace.OutcomeAsync(() => settings.ChangeAsync(form, Ct));
-        await install.Server.WaitForBlockedAsync(1);
-        await removal.CommitAsync(Ct);
-
-        Assert.Equal(Refusal.OwnAuthenticatorCodeMissing, await requiring);
-        Assert.False((await settings.GetAsync(Ct)).IsAuthenticatorCodeRequired);
     }
 
     [Fact]

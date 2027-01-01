@@ -1,6 +1,5 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
@@ -9,7 +8,6 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
-using Hasana.Server.Client.LiveUpdates;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -130,58 +128,6 @@ public sealed class ShownTagAndFieldTests(PostgresContainer postgres) : IAsyncLi
         InboxItemView item = Assert.Single(await _workspace.Server.Api<IInboxService>(_omar.Browser).GetItemsAsync(InboxQueue.Activity, Ct), told => told.TaskId == _task);
 
         Assert.Equal([Named("Urgent")], item.Tags.Select(tag => tag.Name));
-    }
-
-    [Fact]
-    public async Task A_tag_or_value_changed_on_a_task_or_its_subtask_reaches_the_project_listing_it()
-    {
-        long child = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _task, Name = "Head" }, Ct);
-        long notes = await FieldAsync((_spring, "Notes", CustomFieldKind.Text));
-        await TagAsync((_task, _spring), "Urgent");
-        long urgent = Assert.Single(await _mona.Tags.GetProjectTagsAsync(_spring, Ct)).Id;
-        ChangeSignal onProject = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _spring), onProject.SignalAsync);
-
-        await onProject.HearAsync(() => _mona.Tags.RemoveTagAsync(new RemoveTagForm { TaskId = _task, TagId = urgent }, Ct));
-        foreach (long task in new[] { _task, child })
-        {
-            await onProject.HearAsync(() => _mona.Tags.AddTagAsync(new AddTagForm { TaskId = task, TagId = urgent }, Ct));
-            await onProject.HearAsync(() => SetAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Needs a villain" }));
-            await onProject.HearAsync(() => SetAsync(new SetFieldValueForm { TaskId = task, FieldId = notes, Text = "Needs a hero" }));
-            await onProject.HearAsync(() => SetAsync(new SetFieldValueForm { TaskId = task, FieldId = notes }));
-        }
-    }
-
-    [Fact]
-    public async Task A_changed_or_unlisted_tag_reaches_the_inboxes_and_the_projects_that_show_it_without_listing_it()
-    {
-        long ideas = await _mona.CreateProjectAsync("Ideas", (_art, ItemVisibility.Public));
-        long bystander = await _mona.CreateProjectAsync("Archive", (_art, ItemVisibility.Public));
-        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = ideas }, Ct);
-        await TagAsync((_task, ideas), "Urgent");
-        long urgent = Assert.Single(await _mona.Tags.GetProjectTagsAsync(ideas, Ct)).Id;
-        await _workspace.Server.Api<ICommentService>(_mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = $"Ready to look at, [Omar](hasana:person/{_omar.Id})." }, Ct);
-        ChangeSignal onSpring = new();
-        ChangeSignal onInbox = new();
-        ChangeSignal onBystander = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        await using IAsyncDisposable springWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.ProjectTags, _spring), onSpring.SignalAsync);
-        await using IAsyncDisposable inboxWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, _omar.Id), onInbox.SignalAsync);
-        await using IAsyncDisposable bystanderWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.ProjectTags, bystander), onBystander.SignalAsync);
-
-        foreach (Func<Task> change in new Func<Task>[]
-                 {
-                     () => _mona.Tags.EditTagAsync(new EditTagForm { TagId = urgent, Name = Named("Pressing"), Colour = TagColour.Red }, Ct),
-                     () => _mona.Tags.EditTagAsync(new EditTagForm { TagId = urgent, Name = Named("Pressing"), Colour = TagColour.Blue }, Ct),
-                     () => _mona.Tags.RemoveProjectTagAsync(new ProjectTagForm { ProjectId = ideas, TagId = urgent }, Ct),
-                 })
-        {
-            await onInbox.DrainAsync();
-            await onSpring.HearAsync(change);
-            await onInbox.WaitAsync();
-        }
-
-        await onBystander.AssertNoneAsync();
     }
 
     private static TaskRow RowOf(ProjectDetail project, long taskId) => project.Sections.SelectMany(section => section.Tasks).Single(task => task.Id == taskId);

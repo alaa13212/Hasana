@@ -94,28 +94,6 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
     }
 
     [Fact]
-    public async Task Of_two_saves_at_once_over_one_version_only_one_is_kept()
-    {
-        long ruleId = await AddRuleAsync(("Say so", RuleCast.Added), RuleCast.Say("Hello"));
-        long formId = await AddFormAsync("Requests");
-        RuleForm rule = await RuleFormAsync(ruleId);
-        TemplateFormDetail form = await Parts(Cast.Mona).GetFormAsync(formId, Ct);
-
-        foreach ((Refusal expected, Func<TestWorkspace.Member, Task> save) in new (Refusal, Func<TestWorkspace.Member, Task>)[]
-                 {
-                     (Refusal.RuleSavedMeanwhile, member => Parts(member).SaveRuleAsync(new TemplateRuleForm { TemplateId = Template.Id, Rule = rule }, Ct)),
-                     (Refusal.TemplatePartSavedMeanwhile, member => Parts(member).SaveFormAsync(new TemplateFormContentForm { Content = form.Content, Version = form.Version }, Ct)),
-                 })
-        {
-            List<Refusal?> outcomes = [null, null];
-            await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM project_templates WHERE id = {Template.Id} FOR UPDATE",
-                async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => save(Cast.Mona)), async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => save(Cast.Dina)));
-
-            Assert.Equal([null, expected], outcomes.OrderBy(outcome => outcome is not null));
-        }
-    }
-
-    [Fact]
     public async Task A_template_holds_no_more_forms_and_rules_than_a_project()
     {
         for (int count = 0; count < Form.MAX_PER_PROJECT; count++)

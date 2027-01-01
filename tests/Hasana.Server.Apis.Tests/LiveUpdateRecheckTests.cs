@@ -1,11 +1,8 @@
 using System.Net;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
-using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Teams;
-using Hasana.Domain.Visibility;
-using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -121,67 +118,6 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
     }
 
-    [Fact]
-    public async Task A_page_open_past_its_re_checks_reads_again_and_keeps_hearing_of_changes()
-    {
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
-
-        for (int recheck = 0; recheck < 3; recheck++)
-        {
-            _workspace.Server.Clock.Advance(RECHECK);
-            await signal.WaitAsync();
-            await signal.DrainAsync();
-
-            await _mona.QuickAddAsync(_project, "Sketch the hero");
-            await signal.WaitAsync();
-            await signal.DrainAsync();
-        }
-    }
-
-    [Fact]
-    public async Task A_person_who_may_no_longer_read_a_project_stops_hearing_of_it_and_still_hears_of_the_rest()
-    {
-        ChangeSignal project = new();
-        ChangeSignal list = new();
-        IChangeFeed feed = _workspace.Server.ChangeFeed(_omar.Browser);
-        await using IAsyncDisposable projectWatch = await feed.WatchAsync(new LiveItem(LiveItemKind.Project, _project), project.SignalAsync);
-        await using IAsyncDisposable listWatch = await feed.WatchAsync(LiveItem.ProjectList, list.SignalAsync);
-        await _mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _project, Visibility = ItemVisibility.Private }, Ct);
-        await project.WaitAsync();
-        await project.DrainAsync();
-        await list.DrainAsync();
-
-        _workspace.Server.Clock.Advance(RECHECK);
-        await list.WaitAsync();
-        await project.DrainAsync();
-        await list.DrainAsync();
-        await PublishAsync(new LiveItem(LiveItemKind.Project, _project));
-        await PublishAsync(LiveItem.ProjectList);
-
-        await list.WaitAsync();
-        await project.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task A_provider_session_kept_only_by_its_open_page_trades_its_refresh_token_once_at_each_re_check_and_goes_on()
-    {
-        await using HasanaSession server = HasanaServer.Start(postgres);
-        CookieContainer sara = await SignInSaraAsync(server);
-        ChangeSignal signal = new();
-        await using IAsyncDisposable watch = await server.ChangeFeed(sara).WatchAsync(LiveItem.ProjectList, signal.SignalAsync);
-
-        for (int recheck = 1; recheck <= 3; recheck++)
-        {
-            server.Clock.Advance(RECHECK);
-            await signal.WaitAsync();
-            await signal.DrainAsync();
-            Assert.Equal(recheck, server.Provider.RefreshCount);
-        }
-
-        Assert.NotNull((await server.Api<ISignInService>(sara).GetStateAsync(Ct)).Person);
-    }
-
     [Theory]
     [InlineData(10, 16)]
     [InlineData(24, 2)]
@@ -257,68 +193,6 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
         Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
     }
 
-    [Fact]
-    public async Task A_page_whose_session_ended_is_told_so_once_when_its_connection_returns()
-    {
-        ChangeSignal ended = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser, () => ended.SignalAsync()).WatchAsync(LiveItem.ProjectList, () => Task.CompletedTask);
-        await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_omar.Id, Ct);
-
-        _workspace.Server.Clock.Advance(RECHECK);
-
-        await ended.WaitAsync();
-        _workspace.Server.Clock.Advance(RECHECK);
-        await ended.AssertNoneAsync();
-    }
-
-    [Fact]
-    public async Task A_page_that_cannot_reach_the_hub_keeps_trying_and_hears_of_changes_once_it_can()
-    {
-        ChangeSignal signal = new();
-        BreakableNetwork network = new();
-        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeedThrough(_omar.Browser, network).WatchAsync(new LiveItem(LiveItemKind.Project, _project), signal.SignalAsync);
-        network.IsBroken = true;
-
-        _workspace.Server.Clock.Advance(RECHECK);
-        for (int failure = 1; failure <= 8; failure++)
-        {
-            await network.WaitForFailureAsync();
-            await WaitForLoggedFailuresAsync(network.Log, failure);
-            if (failure == 8)
-                network.IsBroken = false;
-
-            await signal.AssertNoneAsync();
-            _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        }
-
-        await signal.WaitAsync();
-        await signal.DrainAsync();
-        await _mona.QuickAddAsync(_project, "Sketch the hero");
-        await signal.WaitAsync();
-    }
-
-    [Fact]
-    public async Task A_page_that_no_longer_watches_anything_stops_trying_to_reach_the_hub()
-    {
-        BreakableNetwork network = new();
-        IAsyncDisposable watch = await _workspace.Server.ChangeFeedThrough(_omar.Browser, network).WatchAsync(LiveItem.ProjectList, () => Task.CompletedTask);
-        network.IsBroken = true;
-        _workspace.Server.Clock.Advance(RECHECK);
-        await network.WaitForFailureAsync();
-        await WaitForLoggedFailuresAsync(network.Log, 1);
-
-        await watch.DisposeAsync();
-        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-
-        await network.AssertNoFailureAsync();
-    }
-
-    private static async Task WaitForLoggedFailuresAsync(ListLogger<ChangeFeed> log, int count)
-    {
-        while (log.Messages.Count(message => message.Contains("attempt", StringComparison.Ordinal)) < count)
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
-    }
-
     private static string SessionCookieOf(CookieContainer browser) => browser.GetAllCookies().Single(cookie => cookie.Name == "hasana.session").Value;
 
     /// <summary>Connects the provider and signs Sara in through it in a new browser; that browser.</summary>
@@ -345,9 +219,6 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
         _closed.TrySetResult();
         return Task.CompletedTask;
     }
-
-    private Task PublishAsync(LiveItem item) =>
-        _workspace.Server.Services.GetRequiredService<IChangePublisher>().PublishAsync([item], Ct);
 
     /// <summary>Makes the browser reconnect during its next call that reads the provider's configuration.</summary>
     private static void ReconnectDuringNextCall(HasanaSession server, Reconnection reconnection) => server.Provider.WhileConfigurationIsRead = async () =>

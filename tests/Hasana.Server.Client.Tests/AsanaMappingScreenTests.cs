@@ -19,9 +19,9 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     private static readonly PersonSummary LINA = new(2, "Lina Haddad", "lina@alnoor.example");
     private static readonly DateTimeOffset DECIDED = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
 
-    private static readonly ProjectMappingRow AWAITING = new(1, "Spring release", false, "Art", ART, "Art", MappingSignOff.Awaiting, null, null, null, [LINA], false, true);
-    private static readonly ProjectMappingRow SENT_BACK = new(2, "Old site", true, "Web", ENGINEERING, "Engineering", MappingSignOff.SentBack, "Wrong team", LINA, DECIDED, [], true, false);
-    private static readonly ProjectMappingRow NO_TEAM = new(3, "Brand audit", false, "Brand", null, null, MappingSignOff.Awaiting, null, null, null, [], false, false);
+    private static readonly ProjectMappingRow AWAITING = new(1, "Spring release", false, "Art", ART, "Art", MappingSignOff.Awaiting, null, null, [LINA], false, true);
+    private static readonly ProjectMappingRow SENT_BACK = new(2, "Old site", true, "Web", ENGINEERING, "Engineering", MappingSignOff.SentBack, "Wrong team", LINA, [], true, false);
+    private static readonly ProjectMappingRow NO_TEAM = new(3, "Brand audit", false, "Brand", null, null, MappingSignOff.Awaiting, null, null, [], false, false);
 
     private static readonly AsanaUserRow NEW_PERSON = new(10, "Noura", "noura@alnoor.example", false, true, PersonArrival.AwaitsInvite, null, false, true);
     private static readonly AsanaUserRow NO_EMAIL = new(11, "Contractor", null, true, true, PersonArrival.Deactivated, null, false, false);
@@ -326,7 +326,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
     public void A_lead_is_told_whether_any_row_waits_and_signs_off_only_rows_not_signed_off(string code, int awaiting, int sentBack, string words)
     {
         UseLanguage(code);
-        ProjectMappingRow signed = AWAITING with { SignOff = MappingSignOff.SignedOff, DecidedBy = LINA, DecidedAt = DECIDED };
+        ProjectMappingRow signed = AWAITING with { SignOff = MappingSignOff.SignedOff, DecidedBy = LINA };
         ProjectMappingRow returned = SENT_BACK with { CanSignOff = true };
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.GetAsync(default!, default), new AsanaMappingView([signed, returned], 3, [], [], 0) { AwaitingCount = awaiting, SentBackCount = sentBack });
 

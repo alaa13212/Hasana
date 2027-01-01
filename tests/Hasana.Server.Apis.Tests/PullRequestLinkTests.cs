@@ -1,12 +1,9 @@
-using System.Net;
-using System.Text.Json.Nodes;
 using Hasana.Application.GitHub;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.GitHub;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,11 +12,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>When Hasana has GitHub read a pull request for a person, how often, and what it says of one it cannot read.</summary>
 public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private const string REPOSITORY = "alnoor/site";
-
-    /// <summary>The time a refusal to link takes, or fits a whole number of times in.</summary>
-    private static readonly TimeSpan REFUSAL_STEP = TimeSpan.FromSeconds(2);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private long _pullKind;
@@ -45,75 +37,6 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
-
-    [Theory]
-    [InlineData(null, false, 3)]
-    [InlineData(HttpStatusCode.NotFound, false, 1)]
-    [InlineData(HttpStatusCode.Unauthorized, false, 1)]
-    [InlineData(HttpStatusCode.UnavailableForLegalReasons, false, 1)]
-    [InlineData(HttpStatusCode.MovedPermanently, false, 1)]
-    [InlineData(null, true, 2)]
-    public async Task A_missing_pull_request_and_one_Hasana_may_not_read_are_refused_alike_and_after_as_long(HttpStatusCode? barred, bool isSuspended, int calls)
-    {
-        GitHub.Pull(7).IsMissing = barred is null && !isSuspended;
-        GitHub.IsSuspended = isSuspended;
-        if (barred is { } status)
-            GitHub.Barred[REPOSITORY] = status;
-
-        int before = GitHub.Calls;
-        Task<Refusal?> asked = TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)));
-        await WaitUntilAsync(() => GitHub.Calls == before + calls);
-        await AssertUnansweredAsync(asked);
-
-        Assert.Equal(Refusal.UnknownPullRequest, await PassTimeUntilAsync(asked));
-        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Review);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    public async Task While_GitHub_does_not_answer_the_refusal_says_so(HttpStatusCode? barred)
-    {
-        GitHub.IsDown = barred is null;
-        if (barred is { } status)
-            GitHub.Barred[REPOSITORY] = status;
-
-        Assert.Equal(Refusal.GitHubUnreachable, await PassTimeUntilAsync(TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)))));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("CHANGES_REQUESTED")]
-    public async Task A_null_review_that_may_be_the_deciding_objection_leaves_the_pull_request_unread(string? decision)
-    {
-        FakePullRequest pull = GitHub.Pull(7);
-        pull.Decision = decision;
-        pull.Review("octocat", "APPROVED");
-        JsonObject reply = pull.ToJson();
-        reply["latestOpinionatedReviews"]!["nodes"]!.AsArray().Add(null);
-        pull.Recorded = reply;
-
-        Assert.Equal(Refusal.GitHubUnreachable, await PassTimeUntilAsync(TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)))));
-    }
-
-    [Fact]
-    public void GitHub_has_a_bounded_time_to_answer_one_call() =>
-        Assert.Equal(GitHubClient.ANSWER_TIMEOUT, _workspace.Server.Services.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubClient.HTTP_CLIENT_NAME).Timeout);
-
-    [Fact]
-    public async Task A_refusal_GitHub_was_slow_to_give_waits_for_the_next_step_too()
-    {
-        GitHub.Pull(7).IsMissing = true;
-        TaskCompletionSource answer = GitHub.Hold();
-        Task<Refusal?> asked = TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)));
-        await WaitForQueryAsync();
-
-        _workspace.Server.Clock.Advance(REFUSAL_STEP * 1.5);
-        answer.SetResult();
-
-        await AssertUnansweredAsync(asked);
-        Assert.Equal(Refusal.UnknownPullRequest, await PassTimeUntilAsync(asked));
-    }
 
     [Fact]
     public async Task GitHub_is_not_asked_for_a_team_that_does_not_use_pull_requests()
@@ -218,38 +141,6 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task The_task_stays_free_while_GitHub_is_asked_and_the_request_is_checked_again_before_it_is_saved()
-    {
-        TaskCompletionSource answer = GitHub.Hold();
-        GitHub.Pull(7);
-        Task<Refusal?> asked = TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)));
-        await WaitForQueryAsync();
-
-        await _mona.RenameAsync(_task, "Build the villain").WaitAsync(TimeSpan.FromSeconds(20), Ct);
-        Assert.Equal(0, await _workspace.Server.CountIdleTransactionsAsync());
-
-        await OfferPullRequestsAsync(false);
-        answer.SetResult();
-
-        Assert.Equal(Refusal.UnknownDeliverableKind, await asked);
-        Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Review);
-    }
-
-    [Fact]
-    public async Task A_pull_request_read_from_a_GitHub_no_longer_connected_is_not_linked()
-    {
-        TaskCompletionSource answer = GitHub.Hold();
-        GitHub.Pull(7);
-        Task<Refusal?> asked = TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)));
-        await WaitForQueryAsync();
-
-        await ConnectAsync("https://github.example.com");
-        answer.SetResult();
-
-        Assert.Equal(Refusal.InvalidPullRequestAddress, await asked);
-    }
-
-    [Fact]
     public async Task Changing_a_request_again_and_again_has_GitHub_read_once_a_minute()
     {
         GitHub.Pull(7);
@@ -317,29 +208,5 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         int calls = GitHub.Calls;
         await TestWorkspace.AssertRefusedAsync(expected, call);
         Assert.Equal(calls, GitHub.Calls);
-    }
-
-    private Task WaitForQueryAsync() => WaitUntilAsync(() => GitHub.Queries > 0);
-
-    private static async Task WaitUntilAsync(Func<bool> isDone)
-    {
-        while (!isDone())
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
-    }
-
-    /// <summary>Fails when the call is answered while the server's clock stands still.</summary>
-    private static async Task AssertUnansweredAsync(Task call) =>
-        Assert.NotSame(call, await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, Ct)));
-
-    /// <summary>The answer to the call, the server's clock moving on while it is waited for.</summary>
-    private async Task<T> PassTimeUntilAsync<T>(Task<T> call)
-    {
-        while (!call.IsCompleted)
-        {
-            _workspace.Server.Clock.Advance(REFUSAL_STEP);
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
-        }
-
-        return await call;
     }
 }

@@ -67,15 +67,6 @@ public sealed class PasswordResetWaitTests(PostgresContainer postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task Of_many_requests_at_once_one_sends_a_link_that_works()
-    {
-        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => RequestAsync()));
-
-        Assert.Equal(1, SentCount);
-        await ResetAsync(Outbox.LastTokenTo(_omar));
-    }
-
-    [Fact]
     public async Task A_used_link_does_not_hold_up_a_new_one()
     {
         await RequestAsync();

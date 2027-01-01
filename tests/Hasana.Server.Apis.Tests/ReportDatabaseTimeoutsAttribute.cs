@@ -19,7 +19,7 @@ internal sealed class ReportDatabaseTimeoutsAttribute : BeforeAfterTestAttribute
     }
 
     /// <summary>The report for a test that ended as <paramref name="state" />; null when it gets none.</summary>
-    internal static string? ReportOn(TestResultState? state)
+    private static string? ReportOn(TestResultState? state)
     {
         if (state?.ExceptionTypes?.Any(type => REPORTED.Contains(type)) != true)
             return null;

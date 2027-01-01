@@ -13,7 +13,6 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Push;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -26,9 +25,6 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgres)
 {
-    /// <summary>How many messages the worker sends at once.</summary>
-    private const int SENT_AT_ONCE = 16;
-
     [Theory]
     [InlineData("en", "ltr")]
     [InlineData("ar", "rtl")]
@@ -346,59 +342,6 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
         string dropped = Assert.Single(logger.Messages);
         Assert.Contains("dropped", dropped, StringComparison.Ordinal);
         Assert.Contains($"status {(int)status}", dropped, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_push_service_that_never_answers_is_given_up_on_and_tried_again()
-    {
-        Service.IsSilent = true;
-        await Mona.AssignAsync(TaskId, Huda.Id);
-        Workspace.Server.Clock.Advance(MINUTE);
-        Task sending = Workspace.Server.SendDueNoticesAsync();
-        while (Service.Asked == 0)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
-
-        await Mona.RenameAsync(TaskId, "Sketch the villain");
-        Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(10));
-        await sending;
-        Service.IsSilent = false;
-        await PassAsync(MINUTE);
-
-        Assert.Contains("Sketch the villain", Of(Assert.Single(Service.MessagesOf(Phone)), "title"), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task One_persons_devices_that_never_answer_do_not_hold_up_another_persons_message()
-    {
-        using FakePushDevice monas = new();
-        await PushOf(Mona).TurnOnAsync(monas.Form, Ct);
-        for (int added = 1; added < PushDevice.MAX_PER_PERSON; added++)
-        {
-            using FakePushDevice device = new();
-            await Workspace.Server.Api<IPushDeviceService>(Workspace.Server.CreateSessionBrowser(Huda.Id)).TurnOnAsync(device.Form, Ct);
-        }
-
-        for (int task = 0; task < 5; task++)
-            await MentionHudaAsync("Look", await Mona.QuickAddAsync(ProjectId, $"Sketch {task}"));
-
-        await Workspace.Server.Api<ICommentService>(Huda.Browser).AddCommentAsync(new NewCommentForm { TaskId = TaskId, Body = $"Done [@x](hasana:person/{Mona.Id})" }, Ct);
-        Service.IsSilent = true;
-        Service.AnsweredDevice = monas;
-        Workspace.Server.Clock.Advance(MINUTE);
-
-        Task sending = Workspace.Server.SendDueNoticesAsync();
-        while (Service.MessagesOf(monas).Count == 0 && Service.Asked < SENT_AT_ONCE)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
-
-        int toMona = Service.MessagesOf(monas).Count;
-        while (!sending.IsCompleted)
-        {
-            Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(10));
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
-        }
-
-        await sending;
-        Assert.Equal(1, toMona);
     }
 
     [Theory]

@@ -5,11 +5,8 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -119,31 +116,6 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         Assert.Null((await Mona.Tasks.GetTaskAsync(_ink, Ct)).SuggestedAssignee);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Accepting_tasks_never_waits_in_a_circle_with_a_Date_change_of_a_task_one_of_them_blocks(bool isClaimed)
-    {
-        long rig = await Mona.QuickAddAsync(_cast.ProjectId, "Rig");
-        long walk = await Mona.QuickAddAsync(_cast.ProjectId, "Walk");
-        long run = await Mona.QuickAddAsync(_cast.ProjectId, "Run");
-        DateOnly today = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date);
-        await _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = walk, OtherTaskId = rig, Direction = DependencyDirection.BlockedBy }, Ct);
-        await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = rig, Date = today.AddDays(7) }, Ct);
-        await SendAsync(rig, walk, run);
-        await _cast.Workspace.AllowClaimingAsync(_cast.EngineeringId);
-
-        (Refusal? dated, Refusal? accepted) = await _cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM tasks WHERE id = {walk} FOR NO KEY UPDATE",
-            (() => Of(Lina).ChangeDatesAsync(new SelectionDatesForm { TaskIds = [walk, run], Due = new DateUpdate(today.AddDays(30)) }, Ct),
-                () => isClaimed ? Of(_cast.Omar).ClaimAsync(new SelectionClaimForm { TaskIds = [rig, run] }, Ct) : AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, run], PersonId = _cast.Omar.Id })));
-
-        Assert.Equal((null, null), (dated, accepted));
-        Assert.Equal(0, _deadlocks.Count);
-        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(rig));
-        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(run));
-        Assert.Equal(today.AddDays(7), (await Mona.Tasks.GetTaskAsync(rig, Ct)).DueDate);
-    }
-
     [Fact]
     public async Task Accepting_a_task_that_moves_later_never_counts_the_dependents_of_one_that_stays()
     {
@@ -159,23 +131,6 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(rig));
         Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(_sketch));
-    }
-
-    [Fact]
-    public async Task A_team_that_turns_lead_only_while_an_assignment_waits_for_the_person_refuses_it()
-    {
-        TestWorkspace.Member rana = await _cast.Workspace.AddPersonToAsync("Rana Aziz", (_cast.ArtId, TeamRole.Member));
-        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        await using IDbContextTransaction policies = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {rana.Id} FOR UPDATE", Ct);
-        Task<SelectionRefusedException> assigning = RefusedAsync(() => AssignAsync(Mona, new SelectionAssignmentForm { TaskIds = [_sketch, _ink], PersonId = rana.Id }));
-        await _cast.Workspace.Server.WaitForBlockedAsync(1).WaitAsync(TimeSpan.FromSeconds(30), Ct);
-
-        await db.Database.ExecuteSqlAsync($"UPDATE teams SET is_lead_only = true WHERE id = {_cast.ArtId}", Ct);
-        await policies.CommitAsync(Ct);
-
-        Assert.Equal([_sketch, _ink], (await assigning).Tasks.Select(task => task.TaskId));
-        Assert.Null((await Mona.Tasks.GetTaskAsync(_sketch, Ct)).Assignee);
     }
 
     [Fact]

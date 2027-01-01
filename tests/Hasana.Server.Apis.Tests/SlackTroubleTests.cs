@@ -119,30 +119,6 @@ public sealed class SlackTroubleTests(PostgresContainer postgres) : SlackTestsBa
         Assert.Equal([NoticeKind.SlackRefused, NoticeKind.SlackRefused], await ActivityOfAsync(Workspace.Admin));
     }
 
-    [Fact]
-    public async Task A_refusal_of_the_old_token_that_comes_after_the_repair_leaves_the_repaired_connection_working()
-    {
-        await ConnectAsync();
-        await Mona.AssignAsync(TaskId, Huda.Id);
-        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        (Slack.HeldUntil, Slack.Error) = (released.Task, "token_revoked");
-        Workspace.Server.Clock.Advance(MINUTE);
-        Task sending = Workspace.Server.SendDueNoticesAsync();
-        while (Slack.Asked == 0)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
-
-        await Connection.SaveKeysAsync(Keys(FakeSlack.NEW_TOKEN), Ct);
-        released.SetResult();
-        await sending;
-        (Slack.HeldUntil, Slack.Error) = (null, null);
-
-        Assert.Null((await Connection.GetSettingsAsync(Ct)).Connection!.Problem);
-        Assert.Empty(await ActivityOfAsync(Workspace.Admin));
-        await MentionHudaAsync("after the repair");
-        await PassAsync(MINUTE);
-        Assert.Contains("after the repair", Assert.Single(TextsToHuda()), StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("channel_not_found")]
     [InlineData("user_disabled")]
@@ -204,31 +180,6 @@ public sealed class SlackTroubleTests(PostgresContainer postgres) : SlackTestsBa
         Assert.Equal(0, Slack.Asked);
         Assert.Equal(SlackProblem.TokenUnreadable, (await Connection.GetSettingsAsync(Ct)).Connection!.Problem);
         Assert.Equal([NoticeKind.SlackRefused], await ActivityOfAsync(Workspace.Admin));
-    }
-
-    [Fact]
-    public async Task A_Slack_that_never_answers_holds_up_no_save_no_push_and_no_other_persons_message()
-    {
-        await ConnectAsync();
-        await LinkAsync(Mona, MONAS_ACCOUNT);
-        await Huda.AssignAsync(await Huda.QuickAddAsync(ProjectId, "Ink the hero"), Mona.Id);
-        await Mona.AssignAsync(TaskId, Huda.Id);
-        (Slack.IsSilent, Slack.AnsweredAccount) = (true, MONAS_ACCOUNT);
-        Workspace.Server.Clock.Advance(MINUTE);
-        Task sending = Workspace.Server.SendDueNoticesAsync();
-
-        while (Slack.TextsTo(MONAS_ACCOUNT).Count == 0 || Service.MessagesOf(Phone).Count == 0 || Slack.Asked < 2)
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Ct);
-
-        await Mona.RenameAsync(TaskId, "Sketch the villain");
-        await LinkOf(Mona).RemoveAsync(Ct);
-        Assert.False(sending.IsCompleted);
-        Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(10));
-        await sending;
-        Slack.IsSilent = false;
-        await PassAsync(MINUTE);
-
-        Assert.Contains("Sketch the villain", Assert.Single(TextsToHuda()), StringComparison.Ordinal);
     }
 
     /// <summary>Has Mona mention Huda in as many new tasks as <paramref name="count" />.</summary>

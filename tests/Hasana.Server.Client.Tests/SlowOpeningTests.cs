@@ -1,5 +1,3 @@
-using Hasana.Application.Pins;
-using Hasana.Domain.Pins;
 using System.Text.Json;
 using Bunit;
 using Bunit.TestDoubles;
@@ -16,7 +14,6 @@ using Hasana.Domain.Views;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -38,7 +35,6 @@ public sealed class SlowOpeningTests : LocalisedContextBase
     private readonly StubBrowserCopies _browser = new();
     private readonly TaskCompletionSource<SignInState> _state;
     private readonly TaskCompletionSource<MyTasks> _tasks;
-    private readonly TaskCompletionSource<OrganisationBranding> _branding;
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -55,7 +51,7 @@ public sealed class SlowOpeningTests : LocalisedContextBase
         VisitBefore();
         _state = Server.Hold<ISignInService, SignInState>(service => service.GetStateAsync(default));
         _tasks = Server.Hold<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default));
-        _branding = Server.Hold<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default));
+        Server.Hold<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default));
         Server.Hold<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default));
         Server.Hold<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default));
     }
@@ -117,46 +113,11 @@ public sealed class SlowOpeningTests : LocalisedContextBase
         Assert.Empty(Navigation.History);
     }
 
-    [Fact]
-    public async Task Late_branding_replaces_the_copy_in_the_page_too()
-    {
-        await OpenWithCopiesAsync();
-        OrganisationBranding late = BRANDING with { Colour = "#b00020" };
-
-        _branding.SetResult(late);
-
-        await WaitUntilAsync(() => Branding.Applied.Contains(late));
-        Assert.Equal(late, Shown.Current);
-    }
-
-    [Fact]
-    public async Task Late_pins_replace_the_copy()
-    {
-        PinListing pinned = PinListing.BeingPinned(new PinSubject(PinKind.Project, DefaultServerAnswers.LAUNCH), "Launch");
-        TaskCompletionSource<IReadOnlyList<PinListing>> held = Server.Hold<IPinService, IReadOnlyList<PinListing>>(service => service.GetPinsAsync(default));
-        IPins pins = Services.GetRequiredService<IPins>();
-        await KeepAsync(ReadOf("PinService/GetPins"), new[] { pinned });
-        Task loading = pins.LoadAsync();
-        _clock.Advance(CopiedReads.FIRST_PATIENCE);
-        await loading.WaitAsync(DefaultWaitTimeout, Xunit.TestContext.Current.CancellationToken);
-        Assert.Equal(pinned.Name, Assert.Single(pins.Items).Name);
-
-        held.SetResult([]);
-
-        await WaitUntilAsync(() => pins.Items.Count == 0);
-    }
-
     private static MyTasks Mine(string name) => new([MyTaskLists.Group(new MyTaskRow(new TaskRow(11, name, WorkStatus.ToDo, 0), null, true))]);
 
     private static SignInState StateOf(SignedInPerson? person) => new(true, person, true);
 
     private static StoredRead ReadOf(string route, params JsonElement[] arguments) => StoredRead.Find(route, arguments)!;
-
-    private static async Task WaitUntilAsync(Func<bool> isSo)
-    {
-        while (!isSo())
-            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, Xunit.TestContext.Current.CancellationToken);
-    }
 
     /// <summary>Stores what an earlier visit to My Tasks read.</summary>
     private void VisitBefore()

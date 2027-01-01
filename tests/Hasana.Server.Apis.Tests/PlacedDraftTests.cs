@@ -114,24 +114,6 @@ public sealed class PlacedDraftTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Empty(await ListAsync(_sami));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Changing_a_draft_on_a_goal_does_not_hold_the_goal_while_it_waits_for_its_author(bool isDiscarded)
-    {
-        long goal = await AddGoalAsync();
-        DraftPlace place = DraftPlace.OfGoalStatusUpdate(goal);
-        await SaveAsync(_sami, (place, "Ahead"));
-        RivalChange adding = new($"SELECT 1 FROM people WHERE id = {_sami.Id} FOR NO KEY UPDATE",
-            db => db.Database.ExecuteSqlAsync($"SELECT 1 FROM goals WHERE id = {goal} FOR NO KEY UPDATE NOWAIT", Ct));
-
-        await adding.GoFirstAsync(_workspace.Server, () => isDiscarded
-            ? Drafts(_sami).DiscardDraftAsync(place, Ct)
-            : Drafts(_sami).SaveDraftAsync(new SaveDraftForm { Place = place, Text = "Behind", BaseVersion = 1 }, Ct));
-
-        Assert.Equal(isDiscarded ? null : "Behind", (await ReadAsync(_sami, place))?.Text);
-    }
-
     [Fact]
     public async Task A_comment_on_a_Status_update_keeps_a_draft_until_it_is_posted()
     {

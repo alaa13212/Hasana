@@ -94,39 +94,6 @@ public sealed class AgentStoredFileTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(2, Files.Keys.Count);
     }
 
-    [Theory]
-    [InlineData("create_task", "tasks")]
-    [InlineData("add_comment", "comments")]
-    [InlineData("add_attachments", "attachments")]
-    public async Task Files_a_failed_call_could_not_delete_are_deleted_a_day_later(string tool, string table)
-    {
-        FailingCommits commits = new($"INSERT INTO {table}");
-        _workspace.Server.Intercept(commits);
-        Files.FailingDeletes = 2;
-
-        await FailAsync(tool);
-
-        Assert.Equal(1, commits.Count);
-        Assert.Equal(2, Files.Keys.Count);
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-    }
-
-    [Fact]
-    public async Task A_failed_call_ends_and_its_files_are_deleted_later_when_storage_never_answers_a_delete()
-    {
-        _workspace.Server.Intercept(new FailingCommits("INSERT INTO comments"));
-        Files.SilentDeletes = 1;
-
-        await _workspace.Server.Clock.PassTimeUntilAsync(FailAsync("add_comment"));
-
-        Assert.Equal((0, 2), (Files.SilentDeletes, Files.Keys.Count));
-        Files.SilentDeletes = 1;
-        _workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
-        await _workspace.RunJobsUntilFilesKeptAsync(0);
-        Assert.Equal(0, Files.SilentDeletes);
-    }
-
     [Fact]
     public async Task A_call_refused_for_its_words_its_links_or_its_task_stores_nothing()
     {

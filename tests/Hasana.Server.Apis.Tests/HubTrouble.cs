@@ -24,12 +24,6 @@ internal sealed class HubTrouble
     /// <summary>Whether everyone may watch every task and project, those that do not exist too.</summary>
     public bool IsEveryItemReadable { get; init; }
 
-    /// <summary>How many lists the hub was asked for.</summary>
-    public int Asked => _asked;
-
-    /// <summary>How many connections were opened.</summary>
-    public int Opened => _opened;
-
     /// <summary>The groups that the connection opened last is in, while it is open; the server takes a while to notice that an earlier one broke.</summary>
     public IReadOnlyList<string> Joined => _last is { } last && _groups.TryGetValue(last, out ConcurrentDictionary<string, byte>? groups) ? groups.Keys.Order().ToList() : [];
 

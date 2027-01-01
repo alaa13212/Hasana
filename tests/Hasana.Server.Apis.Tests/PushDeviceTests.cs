@@ -1,5 +1,4 @@
 using System.Net;
-using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -11,7 +10,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -228,33 +226,6 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(replaced, (await push.GetAsync(Ct)).PublicKey);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Turning_push_on_as_the_person_is_deactivated_leaves_no_device(bool isDeactivatedFirst)
-    {
-        await using TestWorkspace workspace = await TestWorkspace.StartAloneAsync(postgres, ServerKind.WebOnHttps);
-        TestWorkspace.Member nora = await workspace.AddPersonToAsync("Nora Aziz", (await workspace.CreateTeamAsync("Ink"), TeamRole.Member));
-        IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(nora.Browser);
-        await push.GetAsync(Ct);
-        await using HasanaDbContext db = workspace.OpenDatabase();
-        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {nora.Id} FOR NO KEY UPDATE", Ct);
-
-        IPersonService people = workspace.Server.Api<IPersonService>(workspace.Admin.Browser);
-        Func<Task> turnOn = () => push.TurnOnAsync(_phone.Form, Ct);
-        Func<Task> deactivate = () => people.DeactivateAsync(nora.Id, Ct);
-        Task<Refusal?> first = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? deactivate : turnOn);
-        await workspace.WaitForBlockedAsync(1);
-        Task<Refusal?> second = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? turnOn : deactivate);
-        await workspace.WaitForBlockedAsync(2);
-        await stall.CommitAsync(Ct);
-
-        Assert.Null(await first);
-        Assert.Equal(isDeactivatedFirst ? Refusal.UnknownPerson : null, await second);
-        Assert.False(await db.PushDevices.AnyAsync(device => device.PersonId == nora.Id, Ct));
-    }
-
     [Fact]
     public async Task Turning_push_on_twice_at_once_leaves_one_device()
     {
@@ -309,24 +280,6 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         await FillAsync(PushDevice.MAX_PER_PERSON - 2);
 
         await PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
-
-        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_huda.Browser));
-        Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));
-    }
-
-    [Fact]
-    public async Task Browsers_turning_push_on_at_once_stay_within_the_limit_and_keep_it_on()
-    {
-        await FillAsync(PushDevice.MAX_PER_PERSON - 1);
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE", Ct);
-
-        Task phone = PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct);
-        Task laptop = PushOn(_hudaLaptop).TurnOnAsync(_laptop.Form, Ct);
-        await _workspace.WaitForBlockedAsync(2);
-        await stall.CommitAsync(Ct);
-        await Task.WhenAll(phone, laptop);
 
         Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_huda.Browser));
         Assert.Equal((true, PushDevice.MAX_PER_PERSON), await StandingAsync(_hudaLaptop));

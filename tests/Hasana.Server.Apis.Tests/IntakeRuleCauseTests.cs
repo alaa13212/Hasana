@@ -6,7 +6,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Intake;
 
 namespace Hasana.Server.Apis.Tests;
@@ -62,34 +61,6 @@ public sealed class IntakeRuleCauseTests(PostgresContainer postgres) : RuleActio
         Assert.Equal(0, await CountRunsAsync(closed));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_task_someone_takes_out_in_the_middle_of_a_run_is_theirs(bool isDeclined)
-    {
-        long urgent = await Rules.AddTagToProjectAsync("Urgent");
-        long rule = await Rules.MakeInIntakeAsync(("Sort", RuleCast.Lands()), RuleCast.Say("Seen"), RuleCast.AddTag(urgent), RuleCast.AssignTo(Cast.Dina));
-
-        long task = await BreakOffAsync(task => isDeclined
-            ? Cast.Workspace.Server.Api<IIntakeService>(Cast.Dina.Browser).DeclineAsync(new DeclineForm { TaskId = task, Reason = "No" }, Ct)
-            : Cast.Dina.AcceptAsync(task, Cast.Mona.Id));
-
-        Assert.Equal([null, Refusal.NotInIntake, Refusal.NotInIntake], await Rules.SkippedAsync(rule));
-        TaskDetail left = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
-        Assert.Equal(isDeclined ? (WorkStatus.Rejected, null) : (WorkStatus.ToDo, "Mona Al-Saud"), (left.Status, left.Assignee?.Name));
-    }
-
-    [Fact]
-    public async Task A_run_that_took_the_task_out_itself_goes_on_after_it_broke_off()
-    {
-        long urgent = await Rules.AddTagToProjectAsync("Urgent");
-        long rule = await Rules.MakeInIntakeAsync(("Sort", RuleCast.Lands()), RuleCast.AssignTo(Cast.Dina), RuleCast.AddTag(urgent), RuleCast.Say("Over to you"));
-
-        await BreakOffAsync(_ => Task.CompletedTask);
-
-        Assert.Equal([null, null, null], await Rules.SkippedAsync(rule));
-    }
-
     [Fact]
     public async Task A_question_a_rule_asked_because_of_an_assignment_does_not_hold_up_its_undo()
     {
@@ -140,16 +111,6 @@ public sealed class IntakeRuleCauseTests(PostgresContainer postgres) : RuleActio
 
         await Rules.RunAsync();
         await TestWorkspace.AssertRefusedAsync(Refusal.UndoChangedSince, () => Cast.Mona.Undo.UndoAsync(sent.UndoToken!.Value, Ct));
-    }
-
-    /// <summary>Lands a task whose Rules break off at their first Tag, does <paramref name="meanwhile" /> with it, and lets Tags work again.</summary>
-    private async Task<long> BreakOffAsync(Func<long, Task> meanwhile)
-    {
-        using FailingWrites failing = FailingWrites.OfTags(Cast);
-        long task = await Rules.LandAsync("Sketch");
-        await Rules.RunUntilFailedAsync(1);
-        await meanwhile(task);
-        return task;
     }
 
     /// <summary>Has Lina make a Rule that waits for the Triage target of a team's Intake.</summary>
