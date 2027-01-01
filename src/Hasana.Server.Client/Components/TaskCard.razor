@@ -45,6 +45,10 @@
                 <TaskFlags Task="Task"/>
             </span>
         }
+        else
+        {
+            <TaskFlags Task="Task"/>
+        }
         @if (HasLikes)
         {
             <TaskRowLikes Id="@($"board-task-like-{Task.Id}")" Task="Task" OnChanged="OnLiked"/>
