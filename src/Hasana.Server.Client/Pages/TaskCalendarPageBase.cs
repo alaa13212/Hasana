@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Calendar;
@@ -30,7 +31,11 @@ public abstract class TaskCalendarPageBase : CalendarPageBase
     /// <summary>What the Calendar view shows; null before the first read.</summary>
     protected CalendarSource? Source => _source.Shown;
 
+    /// <summary>The completion filter the person chose, or the one the page starts with.</summary>
     protected TaskFilter CompletionFilter => WithoutWindow(PickedCompletionFilter ?? OwnCompletionFilter) ?? TaskFilter.All;
+
+    /// <summary>Whether the filter asks for completed tasks, which then show though <see cref="CompletionFilter" /> may hide them.</summary>
+    protected bool IsCompletedAsked => AskedCompletion.IsOver(CompletionFilter, Filter);
 
     /// <summary>Whether a filter, the completion filter included, may hide some of the tasks.</summary>
     protected bool IsNarrowed => IsFiltered || CompletionFilter != TaskFilter.All;

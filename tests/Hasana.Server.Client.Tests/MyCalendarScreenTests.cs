@@ -79,6 +79,18 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         Assert.Contains($"task={WALK}", Navigation.Uri);
     }
 
+    [Theory]
+    [InlineData("en", "Completed tasks shown because of the filter")]
+    [InlineData("ar", "تظهر المهام المكتملة بسبب عامل التصفية")]
+    public async Task A_filter_by_a_completed_status_says_so_and_keeps_Incomplete(string code, string shown)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar($"&filter={FILTER_DONE}");
+
+        await AssertCompletedAskedAsync(page, shown);
+        Assert.True(Asked()[^1].IsOpenOnly);
+    }
+
     [Fact]
     public async Task A_task_drags_wherever_the_reader_may_change_its_date_and_Unscheduled_gives_one()
     {

@@ -3,9 +3,11 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +17,11 @@ namespace Hasana.Server.Client.Tests;
 public sealed class CompletionAddressScreenTests : ProjectPageContextBase
 {
     private const int OWN_WINDOW = 14;
+
+    private static readonly string DONE = FilterAddress.Write(new FilterGroup
+    {
+        Conditions = [new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.Done)] }],
+    })!;
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -204,6 +211,50 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         IRenderedComponent<IComponent> page = Show();
 
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en", "", "Completed tasks shown because of the filter", "Incomplete tasks")]
+    [InlineData("ar", "", "تظهر المهام المكتملة بسبب عامل التصفية", "المهام غير المكتملة")]
+    [InlineData("en", "&view=board", "Completed tasks shown because of the filter", "Incomplete tasks")]
+    [InlineData("en", "&view=timeline", "Completed tasks shown because of the filter", "Incomplete tasks")]
+    [InlineData("en", "&view=calendar", "Completed tasks shown because of the filter", "Incomplete tasks")]
+    public async Task A_filter_by_a_completed_status_says_so_and_keeps_what_the_person_chose(string code, string layout, string shown, string chosen)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query => DefaultServerAnswers.LAUNCH_DETAIL with
+        {
+            Filter = query.Filter ?? TaskFilter.All,
+            IsCompletedAsked = query.Where is not null,
+        });
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=Incomplete&filter={Uri.EscapeDataString(DONE)}{layout}");
+        IRenderedComponent<ProjectPage> page = Show();
+
+        Assert.Equal(shown, page.Find("#show-tasks-button").TextContent.Trim());
+        Assert.Equal(TaskFilter.Incomplete, ProjectLoads()[^1].Filter);
+        Assert.Contains("show=Incomplete", Query);
+        await page.Find("#show-tasks-button").ClickAsync();
+        Assert.True(page.Find("#task-filter-Incomplete").HasAttribute("checked"));
+        Assert.Equal(shown, page.Find("#task-filter-asked").TextContent);
+
+        await page.InvokeAsync(() => page.FindComponent<FilterBar>().Instance.TextChanged.InvokeAsync(null));
+
+        Assert.Equal(chosen, page.Find("#show-tasks-button").TextContent.Trim());
+        Assert.Empty(page.FindAll("#task-filter-asked"));
+        Assert.Contains("show=Incomplete", Query);
+    }
+
+    [Fact]
+    public void A_view_saved_under_a_filter_by_a_completed_status_holds_what_the_person_chose()
+    {
+        Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=Incomplete&filter={Uri.EscapeDataString(DONE)}");
+        IRenderedComponent<IComponent> page = Show();
+
+        OpenViewMenu(page);
+        page.EnterName("new-view-name", "Done work");
+
+        SavedViewSettings saved = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default))).Settings;
+        Assert.Equal((TaskFilter.Incomplete, DONE), (saved.CompletionFilter, FilterAddress.Write(saved.Where)));
     }
 
     private void AnswerDefault(SavedViewSettings settings) =>

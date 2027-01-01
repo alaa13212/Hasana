@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Calendar;
+using Hasana.Application.Filtering;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.TaskCalendars;
@@ -26,6 +27,12 @@ public abstract class TaskCalendarContextBase : LocalisedContextBase
 
     protected static readonly DateOnly NINTH = new(2026, 12, 9);
     protected static readonly DateOnly TENTH = new(2026, 12, 10);
+
+    /// <summary>The filter by the status Done, as an address holds it.</summary>
+    protected static readonly string FILTER_DONE = Uri.EscapeDataString(FilterAddress.Write(new FilterGroup
+    {
+        Conditions = [new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.Done)] }],
+    })!);
 
     /// <summary>The tasks of two projects: a bar, a subtask, one whose dates stay and one with no dates.</summary>
     protected static readonly IReadOnlyList<CalendarTaskView> TASKS =
@@ -67,6 +74,15 @@ public abstract class TaskCalendarContextBase : LocalisedContextBase
         Server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
         await DisposeComponentsAsync();
         Assert.NotEmpty(show().FindAll("#calendar"));
+    }
+
+    /// <summary>Checks that the page says with <paramref name="shown" /> that its filter shows completed tasks, while Incomplete stays picked.</summary>
+    private protected static async Task AssertCompletedAskedAsync<TPage>(IRenderedComponent<TPage> page, string shown) where TPage : IComponent
+    {
+        Assert.Equal(shown, page.Find("#show-tasks-button").TextContent.Trim());
+        await page.Find("#show-tasks-button").ClickAsync();
+        Assert.True(page.Find("#task-filter-Incomplete").HasAttribute("checked"));
+        Assert.Equal(shown, page.Find("#task-filter-asked").TextContent);
     }
 
     /// <summary>The names in a week or list, in order.</summary>

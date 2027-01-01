@@ -482,7 +482,7 @@
     {
         if (IsCalendar)
         {
-            <ShowTasksMenu Summary="@Localizer.Name(CompletionFilter)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+            <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(CompletionFilter, IsCompletedAsked, Localizer)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickCompletionFilterAsync"/>
         }
 
         <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>

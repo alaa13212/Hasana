@@ -50,7 +50,7 @@ public sealed class ProjectQuery
     /// <summary>The date completed work counts from, which wins over <see cref="WindowDays" />; null for none.</summary>
     public DateOnly? Since { get; set; }
 
-    /// <summary>The filter builder's conditions, on top of the completion filter; null for none.</summary>
+    /// <summary>The filter builder's conditions, on top of the completion filter, which gives way where <see cref="AskedCompletion" /> says; null for none.</summary>
     public FilterGroup? Where { get; set; }
 
     /// <summary>How to order tasks in each section.</summary>

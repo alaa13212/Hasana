@@ -44,6 +44,7 @@ public sealed record SectionProgress(long Id, string Name, int TaskCount, int Co
     /// <summary>The filter that, under <see cref="ShowOf" />, lists the tasks in <paramref name="part" />.</summary>
     public FilterGroup FilterOf(SectionPart part) => part switch
     {
+        SectionPart.Completed when WindowDays is not null => FilterWith(),
         SectionPart.Completed => FilterWith(new FilterCondition { Field = FilterField.CompletedOn, Operator = FilterOperator.IsNotEmpty }),
         SectionPart.InReview => FilterWith(StatusIs(FilterOperator.Is, OverviewCounts.ReviewStatuses), IsLate(false)),
         SectionPart.AwaitingDecision => FilterWith(StatusIs(FilterOperator.Is, [WorkStatus.AwaitingDecision]), IsLate(false)),
