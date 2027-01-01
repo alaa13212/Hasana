@@ -15,7 +15,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ShortcutList/>
-<CommandPalette @ref="_palette" Me="Me"/>
 <div id="shortcut-message" class="shortcut-message" role="status">
     @if (_words is not null)
     {
@@ -33,7 +32,6 @@
     ];
 
     private IShortcutListener? _listener;
-    private CommandPalette _palette = null!;
     private Countdown _countdown = null!;
     private string? _words;
     private bool _isDisposed;
@@ -81,8 +79,8 @@
         bool isLeftToRight = Language.Current.Direction == TextDirection.Ltr;
         return shortcut switch
         {
-            Shortcut.OpenPalette => _palette.OpenAsync(),
-            Shortcut.GoToSearch => Elements.FocusAsync(SearchBox.ID),
+            Shortcut.OpenPalette => Shortcuts.Box?.OpenAsync() ?? Task.CompletedTask,
+            Shortcut.GoToSearch => Shortcuts.Box?.GoToAsync() ?? Task.CompletedTask,
             Shortcut.ShowList => Elements.ShowDialogAsync(ShortcutList.ID),
             Shortcut.GoHome => GoTo(Home.ROUTE),
             Shortcut.GoToMyTasks => GoTo(MyTasksPage.ROUTE),

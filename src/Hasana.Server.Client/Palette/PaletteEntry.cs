@@ -31,6 +31,9 @@ public sealed record PaletteEntry
     /// <summary>The key of the entry that creates a portfolio.</summary>
     public const string CREATE_PORTFOLIO_KEY = "CreatePortfolio";
 
+    /// <summary>What tells the entry of all the results from the others.</summary>
+    public const string RESULTS_KEY = "search";
+
     private const string INTAKE_KEY = "IntakeOf";
     private const string APPEARANCE_KEY = "Appearance";
     private const string THEME_KEY = "Theme";
@@ -115,13 +118,22 @@ public sealed record PaletteEntry
         };
     }
 
-    /// <summary>The search for <paramref name="text" /> on the search page.</summary>
-    public static PaletteEntry OfSearch(IStringLocalizer<Strings> localizer, string text) => new()
+    /// <summary>All the results for <paramref name="text" /> on the search page.</summary>
+    public static PaletteEntry OfResults(IStringLocalizer<Strings> localizer, string text) => new()
     {
-        Key = "search",
-        Label = localizer.WithUserText("PaletteSearchFor", text),
+        Key = RESULTS_KEY,
+        Label = localizer.WithUserText("SearchSeeAllFor", text),
         Icon = IconName.Search,
         Href = SearchAddress.Write(SearchQuery.ByWords(text)),
+    };
+
+    /// <summary>The results within one place alone, on the search page.</summary>
+    public static PaletteEntry OfResults(IStringLocalizer<Strings> localizer, PaletteResults results) => new()
+    {
+        Key = "search-place",
+        Label = localizer.WithUserText($"PaletteResultsIn{results.Place.Scope.Kind}", results.Place.Name),
+        Icon = IconName.Search,
+        Href = SearchAddress.Write(SearchQuery.ByWords(results.Text).In(results.Place.Scope)),
     };
 
     private static RenderFragment UserTextOf(string name) => builder =>

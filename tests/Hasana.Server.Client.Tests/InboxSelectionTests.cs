@@ -5,7 +5,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Palette;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -149,7 +149,7 @@ public sealed class InboxSelectionTests : ShortcutContextBase
     {
         UseLanguage(code);
         ShowInbox(InboxView.All);
-        IRenderedComponent<CommandPalette> palette = Render<CommandPalette>(parameters => parameters.Add(shown => shown.Me, ME));
+        IRenderedComponent<SearchBox> palette = RenderSignedIn<SearchBox>(ME);
         await _mouse.ToggleAsync("inbox-item-1", "inbox-item-2");
 
         await palette.InvokeAsync(palette.Instance.OpenAsync);

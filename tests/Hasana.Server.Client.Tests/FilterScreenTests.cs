@@ -417,24 +417,6 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Equal(["my-recently-assigned", "my-section-6"], page.FindAll(".task-section").Select(section => section.Id));
     }
 
-    [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void Clicking_the_search_box_shows_where_to_start_and_Escape_closes_it(string code)
-    {
-        UseLanguage(code);
-        string before = Navigation.Uri;
-        IRenderedComponent<SearchBox> box = Render<SearchBox>();
-
-        box.Find("#search-box").Click();
-
-        Assert.Equal(before, Navigation.Uri);
-        Assert.Equal(5, box.FindAll("#search-panel #ready-filters a").Count);
-        Assert.NotEmpty(box.FindAll("#search-panel #search-examples a"));
-        box.Find("#search-box").KeyDown("Escape");
-        Assert.Empty(box.FindAll("#search-panel"));
-        AssertFitsAPhone(box);
-    }
-
     [Fact]
     public void A_retired_team_is_a_choice_only_of_a_filter_that_already_has_it()
     {

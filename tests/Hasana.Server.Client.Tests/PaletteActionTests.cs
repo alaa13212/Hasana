@@ -21,9 +21,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Shortcuts;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -33,14 +31,14 @@ namespace Hasana.Server.Client.Tests;
 public sealed class PaletteActionTests : ShortcutContextBase
 {
     private const string PALETTE = "#command-palette";
-    private const string FIELD = "#palette-text";
+    private const string FIELD = "#search-box";
 
     /// <summary>A task to do that the person may delete and mark as a milestone too.</summary>
     private static readonly TaskDetail TO_DO = MINE_TO_CHANGE with { Status = WorkStatus.ToDo, CanDelete = true, CanMarkMilestone = true };
 
     private readonly StubBrowserClipboard _clipboard = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
-    private IRenderedComponent<CommandPalette> _palette = null!;
+    private IRenderedComponent<SearchBox> _palette = null!;
 
     private BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();
 
@@ -69,7 +67,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await OpenAsync();
 
-        Assert.Equal([heading, pages], Headings);
+        Assert.Equal((heading, pages), (Headings[0], Headings[^1]));
         Assert.Equal(complete, Names[0]);
         Assert.Contains("Ctrl", _palette.Find($"{PALETTE} [role=option]").TextContent, StringComparison.Ordinal);
         Assert.Superset(new HashSet<string> { start, approval, delete }, Names.ToHashSet());
@@ -216,7 +214,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
     {
         IRenderedComponent<ProjectPage> page = await ShowRowAsync();
         await OpenAsync();
-        Assert.Equal(["Task: Set up the rig", "Project: Launch", "Pages"], Headings);
+        Assert.Equal(["Task: Set up the rig", "Project: Launch", "Create", "Pages"], Headings);
 
         await PickFirstAsync("Like");
 
@@ -299,12 +297,12 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         Task opening = OpenAsync();
 
-        Assert.Equal(["Project: Launch", "Pages"], Headings);
+        Assert.Equal(["Project: Launch", "Create", "Pages"], Headings);
         Assert.NotEmpty(_palette.FindAll(".palette-waiting"));
         Assert.Empty(_palette.FindAll("[aria-selected=true]"));
         reading.SetResult(TO_DO);
         await opening;
-        Assert.Equal(["Task: Set up the rig", "Project: Launch", "Pages"], Headings);
+        Assert.Equal(["Task: Set up the rig", "Project: Launch", "Create", "Pages"], Headings);
         Assert.Empty(_palette.FindAll(".palette-waiting"));
     }
 
@@ -334,7 +332,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await OpenAsync();
 
-        Assert.Equal(["Highlighted item", "Pages"], Headings);
+        Assert.Equal(["Highlighted item", "Create", "Pages"], Headings);
         Assert.Equal(["Archive", "Snooze"], Names.Take(2));
         Assert.Empty(_palette.FindAll(".palette-none"));
     }
@@ -350,7 +348,24 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await OpenAsync();
 
-        Assert.Equal(["Project: Launch", "Pages"], Headings);
+        Assert.Equal(["Project: Launch", "Create", "Pages"], Headings);
+    }
+
+    [Fact]
+    public async Task The_first_action_of_the_project_is_highlighted_while_what_was_opened_last_is_read_though_the_task_cannot_be()
+    {
+        StubBrowserStorage storage = new();
+        storage.Values["hasana.recent.1"] = "hasana:task/118";
+        Services.AddSingleton<IBrowserStorage>(storage);
+        TaskCompletionSource<IReadOnlyList<PaletteItem>> reading = Server.HoldNext<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
+        Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+        await ShowRowAsync();
+
+        Task opening = OpenAsync();
+
+        Assert.Equal("true", _palette.Find("[id^=palette-act-]").GetAttribute("aria-selected"));
+        reading.SetResult([]);
+        await opening;
     }
 
     [Theory]
@@ -398,7 +413,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await OpenAsync();
 
-        Assert.Equal(["Pages"], Headings);
+        Assert.Equal(["Create", "Pages"], Headings);
     }
 
     [Theory]
@@ -425,7 +440,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         ShowPane();
         Task opening = OpenAsync();
 
-        Assert.Equal(["Task: Set up the rig", "Opened recently", "Pages"], _palette.FindAll(".palette-heading").Select(heading => Plain(heading.TextContent)));
+        Assert.Equal(["Task: Set up the rig", "Opened recently", "Create", "Pages"], _palette.FindAll(".palette-heading").Select(heading => Plain(heading.TextContent)));
         Assert.Equal("true", _palette.Find("[id^=palette-act-]").GetAttribute("aria-selected"));
 
         reading.SetResult([]);
@@ -495,7 +510,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await OpenAsync();
 
-        Assert.Equal(["Pages"], Headings);
+        Assert.Equal(["Create", "Pages"], Headings);
     }
 
     [Theory]
@@ -507,7 +522,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
         UseLanguage(code);
         ShowKeys();
         await OpenAsync();
-        Assert.DoesNotContain(heading, Headings);
+        Assert.Equal(heading, Headings[0]);
+        Assert.Equal(creates.Order(), Names.Take(3).Order());
 
         await SearchAsync(typed);
 
@@ -596,7 +612,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
     private protected override void ShowKeys()
     {
         base.ShowKeys();
-        _palette = Render<CommandPalette>(parameters => parameters.Add(palette => palette.Me, ME));
+        _palette = RenderSignedIn<SearchBox>(ME);
     }
 
     private Task OpenAsync() => _palette.InvokeAsync(_palette.Instance.OpenAsync);
@@ -608,7 +624,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         await typing;
     }
 
-    private Task PressEnterAsync() => _palette.Find(FIELD).KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+    private Task PressEnterAsync() => _palette.Find("form").SubmitAsync();
 
     /// <summary>Types <paramref name="text" /> and picks the first entry with Enter.</summary>
     private async Task PickFirstAsync(string text)

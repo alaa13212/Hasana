@@ -11,10 +11,8 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
-using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -28,7 +26,7 @@ public sealed class SelectionKeyTests : ShortcutContextBase
 
     private readonly StubBrowserSelecting _mouse = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
-    private IRenderedComponent<CommandPalette> _palette = null!;
+    private IRenderedComponent<SearchBox> _palette = null!;
 
     private List<string> Headings => _palette.FindAll("#command-palette [role=group] > .palette-heading").Select(heading => heading.TextContent.Trim()).ToList();
 
@@ -357,7 +355,7 @@ public sealed class SelectionKeyTests : ShortcutContextBase
         Assert.DoesNotContain(Actions, name => name.StartsWith(handOff, StringComparison.Ordinal));
         AssertFitsAPhone(_palette);
 
-        await _palette.Find("#palette-text").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        await _palette.Find("form").SubmitAsync();
 
         Assert.Equal([12L, 13L], Assert.Single(Server.Sent<ISelectionService, SelectionStatusForm>(service => service.SetStatusAsync(default!, default))).TaskIds);
     }
@@ -388,7 +386,7 @@ public sealed class SelectionKeyTests : ShortcutContextBase
     private protected override void ShowKeys()
     {
         base.ShowKeys();
-        _palette = Render<CommandPalette>(parameters => parameters.Add(palette => palette.Me, ME));
+        _palette = RenderSignedIn<SearchBox>(ME);
     }
 
     /// <summary>Shows the project and selects 12 and 13.</summary>

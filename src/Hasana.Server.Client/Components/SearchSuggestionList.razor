@@ -1,25 +1,28 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="search-suggestions" class="search-panel z-20 flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+<div id="search-suggestions" class="search-panel z-20 flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg" @onmousedown:preventDefault>
     @if (Items.Count == 0)
     {
-        <p id="search-no-match" class="text-muted px-2 py-1 text-sm">@Localizer.WithUserText("SearchNoMatch", Typed)</p>
+        <p id="search-no-match" role="status" class="text-muted px-2 py-1 text-sm">@Localizer.WithUserText("SearchNoMatch", Typed)</p>
     }
     else
     {
-        <ItemList TItem="SuggestedValue" Items="Items" Label="@Localizer["SearchSuggestions"]" IsPlain="true" EmptyText="@string.Empty">
-            <ItemTemplate Context="item">
-                <ActionButton Text="@item.Text" Id="@($"search-suggestion-{_listed.IndexOf(item)}")" aria-current="@(IsHighlighted(item) ? "true" : null)" Class="@ButtonClass(item)" OnClick="() => OnPick.InvokeAsync(item)">
+        <div id="@LIST_ID" class="flex flex-col gap-1" role="listbox" aria-label="@Localizer["SearchSuggestions"]">
+            @foreach ((int index, SuggestedValue item) in Items.Index())
+            {
+                <ActionButton @key="index" Text="@item.Text" Id="@IdOf(index)" role="option" tabindex="-1" aria-selected="@(index == Highlighted ? "true" : "false")" Class="@ButtonClass(index)" OnClick="() => OnPick.InvokeAsync(item)">
                     <NameAndDetail Name="@item.Text" Detail="@item.Detail"/>
                 </ActionButton>
-            </ItemTemplate>
-        </ItemList>
+            }
+        </div>
     }
 </div>
 
 @code {
-    private List<SuggestedValue> _listed = [];
+    /// <summary>The element id of the list whose values the arrows move through.</summary>
+    public const string LIST_ID = "search-suggestion-list";
 
     /// <summary>The values that may be picked.</summary>
     [Parameter, EditorRequired]
@@ -37,9 +40,8 @@
     [Parameter, EditorRequired]
     public EventCallback<SuggestedValue> OnPick { get; set; }
 
-    protected override void OnParametersSet() => _listed = Items.ToList();
+    /// <summary>The element id of the value at <paramref name="index" />; null for none.</summary>
+    public static string? IdOf(int index) => index < 0 ? null : $"search-suggestion-{index.ToInvariantString()}";
 
-    private bool IsHighlighted(SuggestedValue item) => _listed.IndexOf(item) == Highlighted;
-
-    private string ButtonClass(SuggestedValue item) => $"btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(IsHighlighted(item) ? "bg-base-200" : null)}";
+    private string ButtonClass(int index) => $"btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(index == Highlighted ? "bg-base-200" : null)}";
 }

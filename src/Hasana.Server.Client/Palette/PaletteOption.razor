@@ -28,6 +28,10 @@
     {
         <span class="palette-keys"><KeyCaps Key="key"/></span>
     }
+    else if (Caps.Count > 0)
+    {
+        <span class="palette-keys" aria-hidden="true">@KeyCaps.Caps(Caps)</span>
+    }
 </div>
 
 @code {
@@ -38,6 +42,10 @@
     /// <summary>Whether Enter picks the entry.</summary>
     [Parameter]
     public bool IsHighlighted { get; set; }
+
+    /// <summary>The keycaps that pick the entry from the list, shown when no Shortcut does the same; empty for none.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Caps { get; set; } = [];
 
     /// <summary>Runs when the person clicks the entry.</summary>
     [Parameter, EditorRequired]

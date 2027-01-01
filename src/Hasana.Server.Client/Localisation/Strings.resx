@@ -5073,24 +5073,6 @@
   <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
     <value>No Requested date</value>
   </data>
-  <data name="ReadyFilters" xml:space="preserve">
-    <value>Ready-made filters</value>
-  </data>
-  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
-    <value>Waiting on me</value>
-  </data>
-  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
-    <value>Requested by me</value>
-  </data>
-  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
-    <value>In my team's intake</value>
-  </data>
-  <data name="ReadyFilterLate" xml:space="preserve">
-    <value>Late (excluding review wait)</value>
-  </data>
-  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
-    <value>Stale approvals</value>
-  </data>
   <data name="NoFilterResults" xml:space="preserve">
     <value>No tasks match this filter.</value>
   </data>
@@ -9625,16 +9607,13 @@
     <value>{0} ({1})</value>
   </data>
   <data name="ShortcutOpenPalette" xml:space="preserve">
-    <value>Act, create or go to anything by name</value>
-  </data>
-  <data name="CommandPalette" xml:space="preserve">
-    <value>Command palette</value>
+    <value>Search, act, create or go to anything</value>
   </data>
   <data name="PaletteGoalClosed" xml:space="preserve">
     <value>Closed</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
-    <value>Act, create or go to anything</value>
+    <value>Search or go to anything</value>
   </data>
   <data name="PalettePages" xml:space="preserve">
     <value>Pages</value>
@@ -9648,14 +9627,44 @@
   <data name="PaletteRecent" xml:space="preserve">
     <value>Opened recently</value>
   </data>
-  <data name="PaletteSearchFor" xml:space="preserve">
-    <value>Search for {0}</value>
-  </data>
   <data name="PaletteNothing" xml:space="preserve">
     <value>Nothing here has {0} in its name.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
     <value>Couldn't read everything just now, so something may be missing here.</value>
+  </data>
+  <data name="PaletteKinds" xml:space="preserve">
+    <value>Kinds</value>
+  </data>
+  <data name="PaletteActions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="PaletteKindResults" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PaletteResultsInProject" xml:space="preserve">
+    <value>Results in project: {0}</value>
+  </data>
+  <data name="PaletteResultsInTeam" xml:space="preserve">
+    <value>Results in team: {0}</value>
+  </data>
+  <data name="PaletteResultsInIntake" xml:space="preserve">
+    <value>Results in Intake: {0}</value>
+  </data>
+  <data name="PaletteHintMove" xml:space="preserve">
+    <value>move</value>
+  </data>
+  <data name="PaletteHintOpen" xml:space="preserve">
+    <value>open</value>
+  </data>
+  <data name="PaletteHintKind" xml:space="preserve">
+    <value>next kind</value>
+  </data>
+  <data name="PaletteHintResults" xml:space="preserve">
+    <value>all results</value>
+  </data>
+  <data name="PaletteHintClose" xml:space="preserve">
+    <value>close</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>Anywhere</value>
@@ -16286,9 +16295,6 @@
   </data>
   <data name="SearchNearSimilar" xml:space="preserve">
     <value>Nothing matches “{0}”. These come closest:</value>
-  </data>
-  <data name="SearchFindsNothing" xml:space="preserve">
-    <value>Nothing found. Try fewer words.</value>
   </data>
   <data name="SearchEverywhere" xml:space="preserve">
     <value>Search the whole workspace</value>

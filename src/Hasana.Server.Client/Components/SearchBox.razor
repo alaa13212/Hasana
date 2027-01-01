@@ -1,147 +1,257 @@
-@using Hasana.Server.Client.Browser
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Reports
 @using Hasana.Application.Search
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Palette
 @inject NavigationManager Navigation
 @inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 @inject TimeProvider Clock
 @inject IShortcuts Shortcuts
-@implements IDisposable
+@inject IBrowserElements Elements
+@inject IBrowserSearchBox Browser
+@implements IShortcutBox
+@implements IAsyncDisposable
 
-@if (Scope is not null)
+@if (Scope is not null && (_isOpen || IsOnPage))
 {
-    <LiveWatch Item="LiveItem.ProjectList" OnChanged="RenameChipsAsync"/>
+    <LiveWatch Item="LiveItem.ProjectList" OnChanged="RenameAsync"/>
 }
 
-<div class="relative flex w-full max-w-xl" @onkeydown="OnKeyDown">
-    <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
-        <label class="@($"search-field input input-sm {(IsSearching ? "flex-wrap" : null)}")">
-            <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-            <SearchChips Scope="Scope" Report="Report" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveReport="RemoveReport"/>
-            <input id="@ID" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
-                   aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.GoToSearch)" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.GoToSearch)" value="@_text" @oninput="Typed" @onclick="Open"/>
-        </label>
-    </form>
-    @if (IsOverlaid)
-    {
-        <MenuBackdrop OnClick="Close"/>
-        @if (_suggestions.Active is { } active)
+<dialog @ref="_box" class="@($"search-layer {(IsOverlaid ? "is-open" : null)}".TrimEnd())" role="group">
+    <div class="relative flex w-full max-w-xl" data-closes-on-escape="@(IsOverlaid ? "true" : null)" @onkeydown="PressAsync">
+        <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}".TrimEnd())" @onsubmit="SubmitAsync">
+            <label class="@($"search-field input input-sm {(IsOnPage ? "flex-wrap" : null)}".TrimEnd())">
+                <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
+                @if (IsOnPage)
+                {
+                    <SearchChips Scope="Scope" Report="Report" Names="_names.Names" OnRemoveScope="RemoveScopeAsync" OnRemoveReport="RemoveReportAsync"/>
+                }
+                <input id="@ID" @ref="_field" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer[IsOnPage ? "SearchPlaceholder" : "PalettePlaceholder"]"
+                       aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.OpenPalette)" aria-keyshortcuts="@KeyShortcuts" role="combobox" aria-autocomplete="list"
+                       aria-expanded="@(IsOverlaid ? "true" : "false")" aria-controls="@ListId" aria-activedescendant="@HighlightedId" data-holds-tab="@(_isOpen ? "true" : null)"
+                       value="@_text" @oninput="TypeAsync" @onclick="ClickAsync"/>
+                @if (!IsOverlaid && Shortcuts.WorkingKeyOf(Shortcut.OpenPalette) is { } key)
+                {
+                    <span class="search-key" aria-hidden="true"><KeyCaps Key="key"/></span>
+                }
+            </label>
+        </form>
+        @if (IsOverlaid)
         {
-            @if (_suggestions.IsLoaded)
-            {
-                <SearchSuggestionList Items="_suggestions.Items" Highlighted="_suggestions.Highlighted" Typed="@active.Value" OnPick="Pick"/>
-            }
+            <MenuBackdrop OnClick="CloseAsync"/>
         }
-        else if (_finds.Words is not null)
+        @if (_suggestions is { IsShown: true, Active: { } active })
         {
-            <SearchFindList Finds="_finds" OnSeeAll="() => Search(true)" OnOpened="Close"/>
+            <SearchSuggestionList Items="_suggestions.Items" Highlighted="_suggestions.Highlighted" Typed="@active.Value" OnPick="PickAsync"/>
         }
-        else
+        @if (Me is { } me)
         {
-            <div id="search-panel" class="search-panel z-20 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
-                <SearchStart Search="SearchQuery.EMPTY.WithWords(_text).In(Scope)" AreFiltersOffered="true"/>
-            </div>
+            <CommandPalette @ref="_palette" Me="me" Place="Place" IsShown="_suggestions.Active is null" OnPicking="CloseAsync" OnHighlighted="StateHasChanged"/>
         }
-    }
-</div>
+    </div>
+</dialog>
 
 @code {
     /// <summary>The id of the box the words are typed in.</summary>
     public const string ID = "search-box";
 
+    private readonly TypingPause _typing = new();
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
-    private SearchFinds _finds = null!;
+    private CommandPalette? _palette;
+    private ISearchBoxHandle? _handle;
+    private ElementReference _box;
+    private ElementReference _field;
     private SearchQuery _query = SearchQuery.EMPTY;
-    private string _text = string.Empty;
-    private bool _isPanelOpen;
     private SearchScope? _place;
-    private bool _isPlaceDismissed;
-    private readonly TypingPause _typing = new();
+    private string _path = string.Empty;
+    private string _text = string.Empty;
+    private string _pageText = string.Empty;
+    private bool _isOpen;
+    private bool _isDisposed;
+
+    /// <summary>The person signed in, for whom the list under the box opens; null while the page is not theirs yet.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     private IReadOnlyDictionary<string, SearchOperator> OperatorNames => SearchOperatorNames.Of(Localizer);
 
     private bool IsSearching => SearchPage.IsSearching(Navigation);
 
+    /// <summary>Whether the box holds the words and chips of the search page, rather than what is typed to open something.</summary>
+    private bool IsOnPage => IsSearching && !_isOpen;
+
     /// <summary>The link key of the saved search the page open shows or edits; null for none.</summary>
     private Guid? SavedKey => SearchPage.SavedKeyOf(Navigation);
 
-    private SearchScope? Scope => IsSearching ? _query.Scope : _isPlaceDismissed ? null : _place;
+    /// <summary>The place the search page is limited to, or that of any other page open.</summary>
+    private SearchScope? Scope => IsOnPage ? _query.Scope : _place;
 
-    private FilterGroup? Where => IsSearching ? _query.Where : null;
+    /// <summary>The search that what is typed goes on from: that of the search page, or a new one.</summary>
+    private SearchQuery Base => IsOnPage ? _query : SearchQuery.EMPTY;
 
-    private ReportCondition? Report => IsSearching ? _query.Report : null;
+    private FilterGroup? Where => Base.Where;
 
-    private bool IsOverlaid => _isPanelOpen || _suggestions.IsShown || _finds.Words is not null;
+    private ReportCondition? Report => Base.Report;
 
-    public void Dispose()
+    private PalettePlace? Place => _place is { } place ? new PalettePlace(place, Localizer.NamesIn(_names.Names)(place.ValueType, place.Id)) : null;
+
+    /// <summary>What the operators typed stand for.</summary>
+    private TypedConditions Reading => TypedConditions.For(Where?.Of ?? FilterOf.Tasks);
+
+    /// <summary>Whether a list covers the page under the box.</summary>
+    private bool IsOverlaid => _isOpen || _suggestions.IsShown;
+
+    private string? ListId => _suggestions.IsShown ? SearchSuggestionList.LIST_ID : _isOpen ? CommandPalette.LIST_ID : null;
+
+    private string? HighlightedId => _suggestions.Active is not null ? SearchSuggestionList.IdOf(_suggestions.Highlighted) : _isOpen ? _palette?.HighlightedId : null;
+
+    private string? KeyShortcuts => string.Join(' ', new[] { Shortcuts.AriaKeysOf(Shortcut.OpenPalette), Shortcuts.AriaKeysOf(Shortcut.GoToSearch) }.OfType<string>());
+
+    public async ValueTask DisposeAsync()
     {
+        _isDisposed = true;
         Navigation.LocationChanged -= ReadLocation;
         Shortcuts.Changed -= Refresh;
+        Shortcuts.Leave(this);
         _typing.Dispose();
+        if (_handle is not null)
+            await _handle.DisposeAsync();
     }
+
+    public async Task OpenAsync()
+    {
+        if (_isOpen)
+        {
+            await EnterAsync();
+            return;
+        }
+
+        if (Me is null)
+            return;
+
+        if (IsSearching && _suggestions.Active is null && _text != _query.Text)
+            await SearchAsync(false);
+
+        await OpenAsync(string.Empty);
+    }
+
+    public Task GoToAsync() => IsSearching ? Elements.FocusAsync(ID) : OpenAsync();
 
     protected override void OnInitialized()
     {
         _names = new SearchNameLookup(Searching);
         _suggestions = new SearchValueSuggestions(Searching, Localizer);
-        _finds = new SearchFinds(Searching);
         Navigation.LocationChanged += ReadLocation;
         Shortcuts.Changed += Refresh;
+        Shortcuts.Follow(this);
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
 
-    /// <summary>Shows what the address searches by, or the place of the page open.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        ISearchBoxHandle handle = await Browser.AttachAsync(_box, _field);
+        if (_isDisposed)
+            await handle.DisposeAsync();
+        else
+            _handle = handle;
+    }
+
+    /// <summary>Opens the list with <paramref name="text" /> in the box, keeping the words of the search page for when it closes.</summary>
+    private async Task OpenAsync(string text)
+    {
+        _typing.Cancel();
+        _suggestions.Clear();
+        _pageText = _text;
+        _text = text;
+        _isOpen = true;
+        StateHasChanged();
+        await Task.WhenAll(EnterAsync(), _palette!.OpenAsync(), NameAsync());
+    }
+
+    /// <summary>Shows what the address searches by, and closes the list when another page opened.</summary>
     private void ReadLocation(object? sender, LocationChangedEventArgs args)
     {
+        string path = Navigation.PagePath();
+        bool isSamePage = path == _path;
+        bool wasOpen = _isOpen;
+        _path = path;
         _query = SearchPage.QueryOf(Navigation) ?? SearchQuery.EMPTY;
-        _text = _query.Text;
-        SearchScope? place = IsSearching ? null : Navigation.PlaceOf();
-        if (place != _place)
-            _isPlaceDismissed = false;
+        _place = IsSearching ? null : Navigation.PlaceOf();
+        if (wasOpen && isSamePage)
+        {
+            _pageText = _query.Text;
+            return;
+        }
 
-        _place = place;
-        _suggestions.Reading = TypedConditions.For(_query.Of);
-        _isPanelOpen = false;
+        if (wasOpen)
+            CloseList();
+
+        _text = _query.Text;
         _suggestions.Clear();
-        _finds.Clear();
         StateHasChanged();
-        _ = InvokeAsync(NameChipsAsync);
+        _ = InvokeAsync(NameAsync);
+        if (wasOpen)
+            _ = InvokeAsync(IsSearching ? SettleAsync : LeaveAsync);
     }
 
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
-    private async Task NameChipsAsync()
+    /// <summary>Asks what the chips of the search page, or the place the open list names, are called.</summary>
+    private async Task NameAsync()
     {
-        if (await _names.LoadAsync(new SearchNameForm { Scope = Scope, Report = Report }))
+        if ((IsOnPage || _isOpen) && await _names.LoadAsync(new SearchNameForm { Scope = Scope, Report = Report }))
             StateHasChanged();
     }
 
-    /// <summary>Calls what the chips point at what it is called now.</summary>
-    private Task RenameChipsAsync() => _names.ReloadAsync(new SearchNameForm { Scope = Scope, Report = Report });
+    /// <summary>Calls what the chips and the list point at what it is called now.</summary>
+    private Task RenameAsync() => _names.ReloadAsync(new SearchNameForm { Scope = Scope, Report = Report });
 
-    /// <summary>Searches once typing has paused, lists what plain words find on every page but the search page, or suggests values while an operator is being typed.</summary>
-    private async Task Typed(ChangeEventArgs args)
+    private Task EnterAsync() => _handle?.EnterAsync() ?? Task.CompletedTask;
+
+    private Task LeaveAsync() => _handle?.LeaveAsync() ?? Task.CompletedTask;
+
+    private Task SettleAsync() => _handle?.SettleAsync() ?? Task.CompletedTask;
+
+    /// <summary>Opens the list, on every page but the search page, whose words the click is for.</summary>
+    private Task ClickAsync() => IsSearching || _isOpen ? Task.CompletedTask : OpenAsync();
+
+    private async Task TypeAsync(ChangeEventArgs args)
     {
-        _text = args.Value?.ToString() ?? string.Empty;
+        string text = args.Value?.ToString() ?? string.Empty;
+        Task opening = IsSearching || _isOpen || Me is null ? Task.CompletedTask : OpenAsync(text);
+        _text = text;
+        await Task.WhenAll(opening, ReadTypedAsync());
+    }
+
+    /// <summary>Lists what the words typed find or, while an operator is being typed, its values, and asks the server once typing has paused; on the search page and for a whole operator it searches instead.</summary>
+    private async Task ReadTypedAsync()
+    {
         Task<bool> pause = _typing.WaitAsync(Clock);
+        _suggestions.Reading = Reading;
         _suggestions.Start(SearchOperators.Tokens(_text, OperatorNames).LastOrDefault(token => token.End == _text.Length));
-        if (_suggestions.Active is not null || string.IsNullOrWhiteSpace(_text))
-            _finds.Clear();
+        if (_isOpen)
+            _palette!.Type(_suggestions.Active is null ? _text : string.Empty);
 
         if (!await pause)
             return;
 
         if (_suggestions.Active is { } active)
             await SuggestAsync(active);
-        else if (IsSearching || TypedConditions.Tasks.ExtractSettled(_text, OperatorNames).Words != _text)
-            Search(false);
-        else if (!string.IsNullOrWhiteSpace(_text))
-            await _finds.LoadAsync(_text.Trim(), Scope);
+        else if (IsOnPage || HasConditions(Reading.ExtractSettled(_text, OperatorNames)))
+            await SearchAsync(false);
+        else if (_isOpen && !string.IsNullOrWhiteSpace(_text))
+            await _palette!.FindTypedAsync();
     }
+
+    private static bool HasConditions(SearchTyped typed) => typed.Conditions.Count > 0 || typed.Switched is not null;
 
     private async Task SuggestAsync(SearchToken token)
     {
@@ -150,76 +260,111 @@
     }
 
     /// <summary>Searches now for the words in the box, the operators typed in them whose value needs no lookup becoming chips.</summary>
-    private void Search(bool isFinal)
+    private Task SearchAsync(bool isFinal) => SearchAsync(isFinal, Scope);
+
+    private Task SearchAsync(bool isFinal, SearchScope? scope)
     {
         _typing.Cancel();
-        TypedConditions reading = TypedConditions.For(Where?.Of ?? FilterOf.Tasks);
-        SearchTyped typed = isFinal ? reading.Extract(_text, OperatorNames) : reading.ExtractSettled(_text, OperatorNames);
-        Show(_query.WithWords(typed.Words).WithFilter(typed.Within(Where)).In(Scope));
+        SearchTyped typed = isFinal ? Reading.Extract(_text, OperatorNames) : Reading.ExtractSettled(_text, OperatorNames);
+        return ShowAsync(Base.WithWords(typed.Words).WithFilter(typed.Within(Where)).In(scope));
     }
 
-    /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
-    private void Show(SearchQuery query)
+    /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects, unless more was typed or the list closed while the box settled.</summary>
+    private async Task ShowAsync(SearchQuery query)
     {
-        string address = SearchAddress.Write(query.Fitted(), SavedKey);
-        if (IsSearching)
-            Navigation.Replace(address);
-        else
-            Navigation.NavigateTo(address);
+        SearchQuery shown = query.Fitted();
+        if (IsOnPage)
+        {
+            Navigation.Replace(SearchAddress.Write(shown, SavedKey));
+            return;
+        }
+
+        if (_isOpen)
+        {
+            string typed = _text;
+            await SettleAsync();
+            if (!_isOpen || _text != typed)
+                return;
+
+            CloseList();
+            _text = shown.Text;
+            StateHasChanged();
+        }
+
+        Navigation.NavigateTo(SearchAddress.Write(shown));
     }
 
-    private void Submit()
+    /// <summary>Picks what is highlighted; on the search page, and while the words hold an operator, it searches.</summary>
+    private Task SubmitAsync()
     {
         if (_suggestions.HighlightedItem is { } highlighted)
-            Pick(highlighted);
-        else if (_finds.HighlightedItem is { } found)
-            Navigation.NavigateTo(found.Href);
-        else
-            Search(true);
+            return PickAsync(highlighted);
+
+        return _isOpen && _suggestions.Active is null && !HasConditions(Reading.Extract(_text, OperatorNames)) ? _palette!.EnterAsync() : SearchAsync(true);
     }
 
     /// <summary>Makes a chip of the value picked, taking the operator typed out of the words.</summary>
-    private void Pick(SuggestedValue value)
+    private Task PickAsync(SuggestedValue value)
     {
         string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
         _typing.Cancel();
         FilterGroup? where = value.Switch is { } of ? new SearchTyped(string.Empty, [], of).Within(Where) : (Where ?? new FilterGroup()).With([value.Condition!]);
-        Show(_query.WithWords(words).WithFilter(where).In(Scope));
+        return ShowAsync(Base.WithWords(words).WithFilter(where).In(Scope));
     }
 
-    private void RemoveScope()
+    private Task RemoveScopeAsync() => ShowAsync(_query.In(null));
+
+    private Task RemoveReportAsync() => ShowAsync(_query.WithoutReport());
+
+    /// <summary>Closes what shows under the box; with the list goes what was typed, and focus returns to where it was.</summary>
+    private async Task CloseAsync()
     {
-        if (IsSearching)
-            Show(_query.In(null));
-        else
-            _isPlaceDismissed = true;
+        if (!_isOpen)
+        {
+            _suggestions.Clear();
+            return;
+        }
+
+        CloseList();
+        await LeaveAsync();
     }
 
-    private void RemoveReport() => Show(_query.WithoutReport());
-
-    /// <summary>Shows where to start under the box, on every page but the search page, which shows it itself.</summary>
-    private void Open() => _isPanelOpen = !IsSearching;
-
-    private void Close()
+    /// <summary>Closes the list and empties the box, or brings the words of the search page back.</summary>
+    private void CloseList()
     {
-        _isPanelOpen = false;
+        _isOpen = false;
+        _typing.Cancel();
         _suggestions.Clear();
-        _finds.Clear();
+        _palette!.Close();
+        _text = IsSearching ? _pageText : string.Empty;
     }
 
-    private void OnKeyDown(KeyboardEventArgs args)
+    private Task PressAsync(KeyboardEventArgs args)
     {
-        if (args.Key == KeyNames.ESCAPE)
-            Close();
-        else if (args.Key is KeyNames.ARROW_DOWN or KeyNames.ARROW_UP)
-            Move(args.Key == KeyNames.ARROW_UP);
+        if (args.IsComposing)
+            return Task.CompletedTask;
+
+        return args.Key switch
+        {
+            KeyNames.ESCAPE => CloseAsync(),
+            KeyNames.ARROW_DOWN or KeyNames.ARROW_UP => MoveAsync(args.Key == KeyNames.ARROW_UP),
+            KeyNames.TAB when _isOpen && _suggestions.Active is null && args is { CtrlKey: false, MetaKey: false, AltKey: false } => _palette!.StepKindAsync(args.ShiftKey),
+            KeyNames.ENTER when (args.CtrlKey || args.MetaKey) && !args.Repeat => SearchAsync(true, IsOnPage ? Scope : null),
+            _ => Task.CompletedTask,
+        };
     }
 
-    private void Move(bool isUp)
+    private Task MoveAsync(bool isUp)
     {
-        if (_finds.Words is null)
+        if (_suggestions.Active is not null)
+        {
             _suggestions.Move(isUp);
-        else
-            _finds.Move(isUp);
+            return SearchSuggestionList.IdOf(_suggestions.Highlighted) is { } id ? Elements.RevealAsync(id) : Task.CompletedTask;
+        }
+
+        if (_isOpen)
+            return _palette!.MoveAsync(isUp);
+
+        return IsSearching || isUp ? Task.CompletedTask : OpenAsync();
     }
 }
