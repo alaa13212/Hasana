@@ -7222,16 +7222,6 @@
             inline-size: 1.25rem;
             block-size: 1.25rem;
         }
-
-        /* A lone tool stands on the line of the tabs. */
-        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -2.6rem;
-            pointer-events: none;
-        }
-
-        .view-toolbar.is-by-tabs > * {
-            pointer-events: auto;
-        }
     }
 
     .page-head-text {
@@ -7430,12 +7420,6 @@
     @media (width < 40rem) {
         .view-bar > .tabs:has(> .tab:nth-of-type(3)) > .tab > .icon {
             display: none;
-        }
-    }
-
-    @media (pointer: coarse) and (width < 40rem) {
-        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -3.5rem;
         }
     }
 
@@ -8295,6 +8279,12 @@
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
         font-size: 0.8125rem;
         font-weight: 400;
+    }
+
+    .menu-note {
+        max-inline-size: 16rem;
+        padding: 0.3rem 0.6rem;
+        font-size: 0.8125rem;
     }
 
     /* The point a right click was at, which the menu of a row opens from. */
@@ -9943,6 +9933,19 @@
         background: transparent;
     }
 
+    .filter-option-count {
+        flex: none;
+        margin-inline-start: auto;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .filter-option-count.is-none {
+        opacity: 0.7;
+    }
+
     .filter-option-words {
         min-inline-size: 0;
         overflow-wrap: anywhere;
@@ -10933,11 +10936,6 @@
     [dir=ltr] .item-asked:dir(rtl) {
         margin-inline-end: -1em;
         padding-inline-end: 1em;
-    }
-
-    .filter-popover.portfolio-columns-panel {
-        gap: 0.15rem;
-        inline-size: 17rem;
     }
 
     .portfolio-label,

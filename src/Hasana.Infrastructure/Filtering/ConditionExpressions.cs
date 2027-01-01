@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Search;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Filtering;
 
@@ -51,6 +53,16 @@ internal static class ConditionExpressions
         T? start = range.From > DateOnly.MinValue ? column.StartOf(range.From) : null;
         T? end = range.To < DateOnly.MaxValue ? column.StartOf(range.To.AddDays(1)) : null;
         return Within(column.Value, new AskedPeriod<T>(condition.Operator, start, end));
+    }
+
+    /// <summary>The test of words against <paramref name="column" />; null while there are none to look for.</summary>
+    public static Expression<Func<TRow, bool>>? Worded<TRow>(FilterCondition condition, WordColumn<TRow> column)
+    {
+        if (condition.Operator == FilterOperator.IsNotEmpty)
+            return Expression.Lambda<Func<TRow, bool>>(Expression.NotEqual(column.Text.Body, Expression.Constant(string.Empty)), column.Text.Parameters);
+
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(condition.Values[0]);
+        return terms.Count == 0 ? null : SearchExtensions.MatchesAll(column.SearchText, terms);
     }
 
     /// <summary>A date column of days, which start where they are.</summary>
@@ -116,4 +128,7 @@ internal static class ConditionExpressions
 
     /// <summary>A date condition and the calendar it is read on.</summary>
     public readonly record struct DateTest(FilterCondition Condition, WorkingCalendar Calendar);
+
+    /// <summary>A text of a row and the folded text its words are looked for in.</summary>
+    public readonly record struct WordColumn<TRow>(Expression<Func<TRow, string>> Text, Expression<Func<TRow, string>> SearchText);
 }

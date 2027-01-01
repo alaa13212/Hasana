@@ -1,22 +1,9 @@
 @using Hasana.Application.Projects
 @using Hasana.Domain.Projects
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="shown-line" class="shown-line">
-    <p id="shown-count" class="shown-count" role="status">@CountText</p>
-    @ChildContent
-    <p class="shown-completion">
-        <span id="shown-completion">@CompletionText</span>
-        @if (Count.Hidden != 0)
-        {
-            <ActionButton Id="show-hidden-tasks" Class="btn-ghost btn-xs shown-press" Text="@Localizer["Show"]" AriaLabel="@Localizer["ShowHiddenTasks"]" OnClick="ShowAllAsync"/>
-        }
-    </p>
-    <p id="shown-order" class="sr-only" role="status">@OrderText</p>
-</div>
+<ShownSummary CountText="@CountText" CompletionText="@CompletionText" ShowAllLabel="@(Count.Hidden == 0 ? null : Localizer["ShowHiddenTasks"].Value)" OrderText="@OrderText" OnShowAll="OnShowAll">@ChildContent</ShownSummary>
 
 @code {
     /// <summary>The project as it was read and as it shows, with the changes made here since.</summary>
@@ -62,11 +49,5 @@
                 null => Localizer[key].Value,
             };
         }
-    }
-
-    private async Task ShowAllAsync()
-    {
-        await OnShowAll.InvokeAsync();
-        await Elements.FocusIfLostAsync(MoreActionsMenu.ButtonIdOf(DisplayMenu.ID));
     }
 }

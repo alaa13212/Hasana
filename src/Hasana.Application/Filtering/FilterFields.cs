@@ -16,7 +16,7 @@ public static class FilterFields
     private static readonly HashSet<FilterField> PROJECT_FIELDS =
     [
         FilterField.ProjectKind, FilterField.ProjectTeam, FilterField.ProjectStartDate, FilterField.TargetFinish, FilterField.ProjectLate, FilterField.ProjectCompleted,
-        FilterField.ProjectStatus, FilterField.ProjectOwner,
+        FilterField.ProjectStatus, FilterField.ProjectOwner, FilterField.ProjectName,
     ];
 
     /// <summary>The kinds of thing whose ids a filter or a number of a Report holds and whose names can be looked up.</summary>
@@ -26,21 +26,13 @@ public static class FilterFields
     public static IReadOnlyList<FilterField> FieldsOf(FilterOf of) =>
         Enum.GetValues<FilterField>().Where(field => field != FilterField.CustomField && Of(field) == of).ToList();
 
-    /// <summary>A new condition of a filter of <paramref name="of" />: its first field, compared the default way, with no value yet.</summary>
-    public static FilterCondition FirstOf(FilterOf of)
-    {
-        FilterCondition condition = new() { Field = FieldsOf(of)[0] };
-        condition.Operator = OperatorsOf(condition)[0];
-        return condition;
-    }
-
     /// <summary>What a filter whose condition tests <paramref name="field" /> narrows.</summary>
     public static FilterOf Of(FilterField field) => PROJECT_FIELDS.Contains(field) ? FilterOf.Projects : FilterOf.Tasks;
 
     /// <summary>What the field of <paramref name="condition" /> takes.</summary>
     public static FilterFieldShape ShapeOf(FilterCondition condition) => condition.Field switch
     {
-        FilterField.Name or FilterField.Description => TEXT,
+        FilterField.Name or FilterField.Description or FilterField.ProjectName => TEXT,
         FilterField.RoundCount or FilterField.ReviewWaitDays or FilterField.PushCount or FilterField.ShiftPushCount => NUMBER,
         FilterField.DueDate or FilterField.StartDate or FilterField.OriginalDueDate or FilterField.RequestedDate or FilterField.CreatedOn or FilterField.CompletedOn => DATE,
         FilterField.ProjectStartDate or FilterField.TargetFinish => DATE,

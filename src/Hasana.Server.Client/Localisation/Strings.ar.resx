@@ -7168,7 +7168,7 @@
     <value>النوع</value>
   </data>
   <data name="FilterFieldProjectTeam" xml:space="preserve">
-    <value>الفريق</value>
+    <value>الفريق المالك</value>
   </data>
   <data name="FilterFieldProjectStartDate" xml:space="preserve">
     <value>تاريخ البدء</value>
@@ -7424,12 +7424,6 @@
   </data>
   <data name="PortfolioRuns" xml:space="preserve">
     <value>من أبكر بداية إلى آخر انتهاء</value>
-  </data>
-  <data name="ShowOnlyThese" xml:space="preserve">
-    <value>عرض هذه المشاريع فقط</value>
-  </data>
-  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
-    <value>لا يوجد هنا مشروع على هذه الحال.</value>
   </data>
   <data name="PortfolioTimelineEmpty" xml:space="preserve">
     <value>ليس لأي من المشاريع المعروضة تاريخ بداية أو انتهاء مستهدف.</value>
@@ -18074,5 +18068,107 @@
   </data>
   <data name="ShowSectionWithoutMatch" xml:space="preserve">
     <value>{0}، لا تطابق. عرض القسم</value>
+  </data>
+  <data name="FilterFieldProjectName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="PortfolioSortPosition" xml:space="preserve">
+    <value>ترتيب المحفظة</value>
+  </data>
+  <data name="PortfolioSortName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="PortfolioSortStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="PortfolioSortProgress" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="PortfolioSortTargetFinish" xml:space="preserve">
+    <value>موعد الانتهاء المستهدف</value>
+  </data>
+  <data name="PortfolioSortOwningTeam" xml:space="preserve">
+    <value>الفريق المالك</value>
+  </data>
+  <data name="PortfolioSortProjectOwner" xml:space="preserve">
+    <value>مالك المشروع</value>
+  </data>
+  <data name="PortfolioSortLateTasks" xml:space="preserve">
+    <value>المهام المتأخرة</value>
+  </data>
+  <data name="InPortfolioOrder" xml:space="preserve">
+    <value>بترتيب المحفظة نفسها</value>
+  </data>
+  <data name="QuickFilterNeedsAttention" xml:space="preserve">
+    <value>تحتاج إلى انتباه</value>
+  </data>
+  <data name="QuickFilterYours" xml:space="preserve">
+    <value>مشاريعك</value>
+  </data>
+  <data name="ShowTheseProjects" xml:space="preserve">
+    <value>عرض هذه المشاريع</value>
+  </data>
+  <data name="ShowHiddenProjects" xml:space="preserve">
+    <value>عرض كل المشاريع، والمكتملة أيضًا</value>
+  </data>
+  <data name="NoPortfolioProjectMatches" xml:space="preserve">
+    <value>لا يوجد هنا مشروع يطابق عامل التصفية.</value>
+  </data>
+  <data name="OnlyCompletedProjectsMatch" xml:space="preserve">
+    <value>لا يطابق عامل التصفية إلا مشاريع مكتملة، وهي مخفية.</value>
+  </data>
+  <data name="ProjectsShownZero" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="ProjectsShownOfZero" xml:space="preserve">
+    <value>{0} من {1} مشروع</value>
+  </data>
+  <data name="CompletedProjectsHiddenZero" xml:space="preserve">
+    <value>{0} مشروع مكتمل مخفي</value>
+  </data>
+  <data name="ProjectsShownOne" xml:space="preserve">
+    <value>مشروع واحد</value>
+  </data>
+  <data name="ProjectsShownOfOne" xml:space="preserve">
+    <value>{0} من مشروع واحد</value>
+  </data>
+  <data name="CompletedProjectsHiddenOne" xml:space="preserve">
+    <value>مشروع مكتمل واحد مخفي</value>
+  </data>
+  <data name="ProjectsShownTwo" xml:space="preserve">
+    <value>مشروعان</value>
+  </data>
+  <data name="ProjectsShownOfTwo" xml:space="preserve">
+    <value>{0} من مشروعين</value>
+  </data>
+  <data name="CompletedProjectsHiddenTwo" xml:space="preserve">
+    <value>مشروعان مكتملان مخفيان</value>
+  </data>
+  <data name="ProjectsShownFew" xml:space="preserve">
+    <value>{0} مشاريع</value>
+  </data>
+  <data name="ProjectsShownOfFew" xml:space="preserve">
+    <value>{0} من {1} مشاريع</value>
+  </data>
+  <data name="CompletedProjectsHiddenFew" xml:space="preserve">
+    <value>{0} مشاريع مكتملة مخفية</value>
+  </data>
+  <data name="ProjectsShownMany" xml:space="preserve">
+    <value>{0} مشروعًا</value>
+  </data>
+  <data name="ProjectsShownOfMany" xml:space="preserve">
+    <value>{0} من {1} مشروعًا</value>
+  </data>
+  <data name="CompletedProjectsHiddenMany" xml:space="preserve">
+    <value>{0} مشروعًا مكتملًا مخفيًا</value>
+  </data>
+  <data name="ProjectsShownOther" xml:space="preserve">
+    <value>{0} مشروع</value>
+  </data>
+  <data name="ProjectsShownOfOther" xml:space="preserve">
+    <value>{0} من {1} مشروع</value>
+  </data>
+  <data name="CompletedProjectsHiddenOther" xml:space="preserve">
+    <value>{0} مشروع مكتمل مخفي</value>
   </data>
 </root>

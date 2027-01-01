@@ -13,16 +13,22 @@ public static class SortAddress
     private const string DESCENDING = "-";
 
     /// <summary>The text of <paramref name="ordering" />: the sort, or the id of its field, led by a minus when it is reversed.</summary>
-    public static string Write(TaskOrdering ordering) => $"{(ordering.IsDescending ? DESCENDING : string.Empty)}{ordering.FieldId?.ToInvariantString() ?? ordering.By.ToString()}";
+    public static string Write(TaskOrdering ordering) => Write(ordering.FieldId?.ToInvariantString() ?? ordering.By.ToString(), ordering.IsDescending);
+
+    /// <summary>The text of a sort by <paramref name="name" />, led by a minus when it is reversed.</summary>
+    public static string Write(string name, bool isDescending) => $"{(isDescending ? DESCENDING : string.Empty)}{name}";
 
     /// <summary>The order <paramref name="text" /> names; null for none and for text that is not a sort.</summary>
     public static TaskOrdering? Read(string? text)
     {
-        bool isDescending = text?.StartsWith(DESCENDING, StringComparison.Ordinal) == true;
-        string name = isDescending ? text![DESCENDING.Length..] : text ?? string.Empty;
+        (string name, bool isDescending) = Split(text);
         if (long.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out long fieldId))
             return TaskOrdering.ByField(fieldId, isDescending);
 
         return EnumParser.ReadDefined<TaskSort>(name) is { } sort and not TaskSort.Field ? new TaskOrdering(sort, isDescending) : null;
     }
+
+    /// <summary>The name of what <paramref name="text" /> sorts by, empty for none, and whether it is reversed.</summary>
+    public static (string Name, bool IsDescending) Split(string? text) =>
+        text?.StartsWith(DESCENDING, StringComparison.Ordinal) == true ? (text[DESCENDING.Length..], true) : (text ?? string.Empty, false);
 }

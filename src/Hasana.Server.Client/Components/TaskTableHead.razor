@@ -1,8 +1,6 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="task-table-head" role="@(IsSortable ? "group" : null)" aria-label="@(IsSortable ? Localizer["SortBy"].Value : null)" aria-hidden="@(IsSortable ? null : "true")">
@@ -37,19 +35,9 @@
 
     private RenderFragment Heading(TaskOrdering column, string text)
     {
-        RenderFragment words = column.FieldId is null ? @<text>@text</text> : @<UserText Text="@text"/>;
         if (!IsSortable)
-            return words;
+            return column.FieldId is null ? @<text>@text</text> : @<UserText Text="@text"/>;
 
-        bool isSorted = column.IsBySameAs(Ordering);
-        return
-            @<button id="@($"sort-by-{SortAddress.Write(column)}")" type="button" class="column-sort" aria-pressed="@(isSorted ? "true" : "false")" title="@Localizer["SortByColumn", text.Isolated()]" @onclick="() => OnOrder.InvokeAsync(Ordering.AfterPressing(column))">
-                <span class="column-sort-name">@words</span>
-                @if (isSorted)
-                {
-                    <Icon Name="@(Ordering.IsRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-3.5 shrink-0"/>
-                    <span class="sr-only">@Localizer.DirectionOf(Ordering)</span>
-                }
-            </button>;
+        return @<SortHeading Id="@($"sort-by-{SortAddress.Write(column)}")" Text="@text" IsTyped="column.FieldId is not null" IsRising="@(column.IsBySameAs(Ordering) ? Ordering.IsRising : null)" OnPress="() => OnOrder.InvokeAsync(Ordering.AfterPressing(column))"/>;
     }
 }

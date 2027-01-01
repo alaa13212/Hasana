@@ -137,7 +137,7 @@
 
     private bool IsUnfolded => Depth == 0 && Opened.UnfoldedItemIds.Contains(ListingId);
 
-    private bool CanMove => CanEdit && Depth == 0;
+    private bool CanMove => CanEdit && Depth == 0 && !Shape.IsSorted;
 
     /// <summary>Whether the item's card on a phone has anything to show beyond its summary.</summary>
     private bool HasMoreFields => Shape.Fields.Count > 0 || Shape.Columns.Any(column => !PortfolioTableShape.IsInSummary(column) && IsColumnApplicable(column));

@@ -33,6 +33,7 @@ internal sealed class ProjectFiltering(HasanaDbContext db, IFilterRuns runs) : I
             FilterField.ProjectCompleted => ConditionExpressions.Flag(condition, Project.Completed),
             FilterField.ProjectStatus => Statuses(condition),
             FilterField.ProjectOwner => Owners(condition, run),
+            FilterField.ProjectName => ConditionExpressions.Worded(condition, new ConditionExpressions.WordColumn<Project>(project => project.Name, project => project.SearchText)),
             _ => throw new RefusedException(Refusal.InvalidFilter),
         };
     }

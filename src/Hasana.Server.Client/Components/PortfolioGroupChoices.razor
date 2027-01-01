@@ -2,14 +2,13 @@
 @using Hasana.Domain.Projects
 @inject IStringLocalizer<Strings> Localizer
 
-<GroupMenu Choices="NONE_ONLY" Fields="Fields" Grouping="Picked is { } picked ? TaskGrouping.ByField(picked.Id) : TaskGrouping.NONE" IsKeptOpen="CanSave" OnGroup="grouping => OnPick.InvokeAsync(grouping.FieldId)">
-    <Actions>
-        @if (CanSave && Picked?.Id != SavedFieldId)
-        {
-            <ActionButton Id="save-grouping" Class="btn-ghost btn-sm justify-start" Text="@Localizer["SaveAsDefaultForAll"]" OnClick="OnSave"/>
-        }
-    </Actions>
-</GroupMenu>
+<div>
+    <GroupChoices Choices="NONE_ONLY" Fields="Fields" Grouping="Picked is { } picked ? TaskGrouping.ByField(picked.Id) : TaskGrouping.NONE" OnGroup="grouping => OnPick.InvokeAsync(grouping.FieldId)"/>
+    @if (CanSave && Picked?.Id != SavedFieldId)
+    {
+        <ActionButton Id="save-grouping" Class="btn-ghost btn-sm justify-start" Text="@Localizer["SaveAsDefaultForAll"]" OnClick="OnSave"/>
+    }
+</div>
 
 @code {
     private static readonly IReadOnlyList<TaskGroupBy> NONE_ONLY = [TaskGroupBy.None];

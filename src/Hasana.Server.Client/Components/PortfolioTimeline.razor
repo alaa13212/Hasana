@@ -16,15 +16,13 @@
 @if (_scale is { } scale)
 {
     <div class="view-toolbar portfolio-timeline-tools">
-        @Lead
         <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
         <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
-        <div class="view-tools">@Tools</div>
     </div>
     <div id="portfolio-timeline" class="timeline is-portfolio">
         @if (_bars.Count == 0)
         {
-            <EmptyLine Id="timeline-empty" Text="@Localizer["PortfolioTimelineEmpty"]"/>
+            <EmptyLine Id="timeline-empty" Text="@(Localizer.NoMatchIn(Detail, Shape) ?? Localizer["PortfolioTimelineEmpty"])"/>
         }
         <div @ref="_main" class="timeline-main" hidden="@(_bars.Count == 0)">
             <div id="@SCROLL_ID" class="timeline-scroll" dir="ltr" role="region" aria-label="@Localizer["ViewTimeline"]" tabindex="0" data-opens-at="@OpeningOf(scale).ToInvariantString()"
@@ -141,14 +139,6 @@ else
     /// <summary>What the page lists of the portfolio.</summary>
     [Parameter, EditorRequired]
     public PortfolioTableShape Shape { get; set; } = null!;
-
-    /// <summary>What stands first in the toolbar; null for nothing.</summary>
-    [Parameter]
-    public RenderFragment? Lead { get; set; }
-
-    /// <summary>What picks the projects shown, at the end of the toolbar; null for nothing.</summary>
-    [Parameter]
-    public RenderFragment? Tools { get; set; }
 
     /// <summary>Runs with the dates or status the person gives a project.</summary>
     [Parameter]

@@ -16,7 +16,7 @@ public static class FilterFindingText
 
     /// <summary>
     ///     The fields and values <paramref name="words" /> find among those of <paramref name="searched" />: the values of the open field, then the others with the nearest first,
-    ///     and tasks with those words in the name last.
+    ///     and tasks or projects with those words in the name last.
     /// </summary>
     public static IReadOnlyList<FilterFinding> Find(this IStringLocalizer<Strings> localizer, string words, FilterSearched searched)
     {
@@ -54,7 +54,7 @@ public static class FilterFindingText
         }
 
         List<FilterFinding> ordered = found.OrderByDescending(item => item.Finding.Value is not null && item.Finding.Field == searched.Open).ThenBy(item => item.Nearness).Select(item => item.Finding).ToList();
-        return setup.Of == FilterOf.Tasks && words.Length <= FilterRules.MAX_VALUE_LENGTH ? [.. ordered, localizer.NameFinding(words)] : ordered;
+        return words.Length <= FilterRules.MAX_VALUE_LENGTH ? [.. ordered, localizer.NameFinding(words, setup.Of)] : ordered;
     }
 
     /// <summary>The line of the menu that opens <paramref name="field" />, called <paramref name="name" />.</summary>
@@ -97,9 +97,9 @@ public static class FilterFindingText
         Label = localizer["FilterFieldValue", field.Name.Isolated(), value.Text.Isolated()],
     };
 
-    private static FilterFinding NameFinding(this IStringLocalizer<Strings> localizer, string words)
+    private static FilterFinding NameFinding(this IStringLocalizer<Strings> localizer, string words, FilterOf of)
     {
-        FilterFieldOption name = new(FilterField.Name);
+        FilterFieldOption name = new(of == FilterOf.Projects ? FilterField.ProjectName : FilterField.Name);
         FilterCondition condition = name.ToCondition();
         condition.Values = [words];
         return new FilterFinding(new FilterMenuOption(NAME_KEY, localizer["FilterNameContains", words.Isolated()]) { Icon = FilterFieldLook.Of(name).Icon }, name) { Condition = condition };

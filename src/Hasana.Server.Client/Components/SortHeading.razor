@@ -1,0 +1,47 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@Id" type="button" class="column-sort" aria-pressed="@(IsRising is null ? "false" : "true")" title="@Localizer["SortByColumn", (Name ?? Text).Isolated()]" @onclick="OnPress">
+    <span class="column-sort-name">
+        @if (IsTyped)
+        {
+            <UserText Text="@Text"/>
+        }
+        else
+        {
+            @Text
+        }
+    </span>
+    @if (IsRising is { } isRising)
+    {
+        <Icon Name="@(isRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-3.5 shrink-0"/>
+        <span class="sr-only">@Localizer.DirectionOf(isRising)</span>
+    }
+</button>
+
+@code {
+    /// <summary>The heading's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words of the heading.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether the words are ones a person typed, such as a field's name, rather than Hasana's.</summary>
+    [Parameter]
+    public bool IsTyped { get; set; }
+
+    /// <summary>What the heading sorts by; null for its words.</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>Whether the lowest value of the column comes first; null while the items are in another order.</summary>
+    [Parameter]
+    public bool? IsRising { get; set; }
+
+    /// <summary>Runs when the person presses the heading.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnPress { get; set; }
+}

@@ -58,21 +58,21 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Group", "No grouping", "Group: \u2068Risk\u2069", "No value")]
-    [InlineData("ar", "تجميع", "بدون تجميع", "التجميع: \u2068Risk\u2069", "بلا قيمة")]
+    [InlineData("en", "Display", "No grouping", "Display: \u2068Group: \u2068Risk\u2069\u2069", "No value")]
+    [InlineData("ar", "العرض", "بدون تجميع", "العرض: \u2068التجميع: \u2068Risk\u2069\u2069", "بلا قيمة")]
     public void The_menu_offers_the_Dropdown_fields_and_a_pick_groups_the_items_in_the_order_of_the_options(string code, string closed, string none, string picked, string noValue)
     {
         UseLanguage(code);
         IRenderedComponent<PortfolioPage> page = Show();
-        Assert.Equal(closed, page.Find("#group-menu").TextContent.Trim());
+        Assert.Equal(closed, page.Find("#display-button").TextContent.Trim());
         Assert.Empty(page.FindAll(".task-group-title"));
 
-        page.Find("#group-menu").Click();
-        Assert.Equal([none, "Risk", "Stage"], page.FindAll("#group-panel [aria-pressed]").Select(choice => choice.TextContent.Trim()));
+        page.Find("#display-button").Click();
+        Assert.Equal([none, "Risk", "Stage"], page.FindAll("[id^=group-by-]").Select(choice => choice.TextContent.Trim()));
         page.Find($"#group-by-field-{RISK}").Click();
 
         Assert.EndsWith($"?{PortfolioLink.GROUP_BY_QUERY}={RISK}", Address, StringComparison.Ordinal);
-        Assert.Equal(picked, page.Find("#group-menu").GetAttribute("aria-label"));
+        Assert.Equal(picked, page.Find("#display-button").GetAttribute("aria-label"));
         Assert.Equal(["Low 2", "عالية 3", $"{noValue} 1"], Titles(page));
         Assert.Equal([$"{LOW}: 22 25", $"{HIGH}: 70 21 23", "none: 24"], Groups(page));
         AssertFitsAPhone(page);
@@ -89,7 +89,7 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         IRenderedComponent<PortfolioPage> page = Show();
-        page.Find("#group-menu").Click();
+        page.Find("#display-button").Click();
         Assert.Empty(page.FindAll("#save-grouping"));
 
         page.Find($"#group-by-field-{RISK}").Click();
@@ -113,17 +113,15 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
         Assert.Equal(3, Titles(page).Count);
 
-        page.Find("#group-menu").Click();
+        page.Find("#display-button").Click();
         page.Find("#group-by-None").Click();
 
         Assert.EndsWith($"?{PortfolioLink.GROUP_BY_QUERY}={PortfolioLink.NO_GROUP}", Address, StringComparison.Ordinal);
         Assert.Empty(Titles(page));
-        Assert.Equal("Group", page.Find("#group-menu").TextContent.Trim());
-        page.Find("#group-menu").Click();
+        Assert.Equal("Display", page.Find("#display-button").GetAttribute("aria-label"));
         Assert.Empty(page.FindAll("#save-grouping"));
         page.Find($"#group-by-field-{STAGE}").Click();
         Assert.Equal(["No value 6"], Titles(page));
-        page.Find("#group-menu").Click();
         page.Find($"#group-by-field-{RISK}").Click();
         Assert.EndsWith($"?{PortfolioLink.GROUP_BY_QUERY}={RISK}", Address, StringComparison.Ordinal);
         Assert.Empty(Saved());
@@ -137,7 +135,7 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         page.Find($"#portfolio-open-{NESTED}").Click();
         page.Find($"#portfolio-project-{BRAND}-more").Click();
 
-        page.Find("#group-menu").Click();
+        page.Find("#display-button").Click();
         page.Find($"#group-by-field-{RISK}").Click();
 
         Assert.Equal("true", page.Find($"#portfolio-open-{NESTED}").GetAttribute("aria-expanded"));
@@ -166,7 +164,10 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         UseLanguage(code);
         Answer(PORTFOLIO with { Fields = [.. FIELDS.Take(2)] });
 
-        Assert.Empty(Show().FindAll("#group-menu"));
+        IRenderedComponent<PortfolioPage> page = Show();
+        page.Find("#display-button").Click();
+
+        Assert.Empty(page.FindAll("[id^=group-by-]"));
     }
 
     [Theory]
@@ -226,7 +227,7 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
         Assert.Equal(1, _dragging.Enabled);
 
-        page.Find("#group-menu").Click();
+        page.Find("#display-button").Click();
         page.Find($"#group-by-field-{RISK}").Click();
 
         Assert.Equal((2, true), (_dragging.Enabled, _dragging.IsDragging));
@@ -289,7 +290,7 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         }
 
         Assert.Contains("--timeline-rows: 5;", page.Find(".timeline-scroll").GetAttribute("style"), StringComparison.Ordinal);
-        Assert.NotEmpty(page.FindAll("#group-menu"));
+        Assert.NotEmpty(page.FindAll("#display-button"));
         AssertFitsAPhone(page);
     }
 

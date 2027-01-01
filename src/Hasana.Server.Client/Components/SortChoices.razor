@@ -46,6 +46,6 @@
     private RenderFragment Choice(TaskOrdering offered, string id, string text)
     {
         bool isPicked = offered.IsBySameAs(Ordering);
-        return @<MenuChoice @key="offered" Id="@id" Text="@text" IsTyped="offered.FieldId is not null" IsPicked="isPicked" Direction="@(HasDirection && isPicked && offered != TaskOrdering.NONE ? Ordering : null)" OnPick="() => OnPick.InvokeAsync(offered)"/>;
+        return @<MenuChoice @key="offered" Id="@id" Text="@text" IsTyped="offered.FieldId is not null" IsPicked="isPicked" IsRising="@(HasDirection && isPicked && offered != TaskOrdering.NONE ? Ordering.IsRising : null)" OnPick="() => OnPick.InvokeAsync(offered)"/>;
     }
 }

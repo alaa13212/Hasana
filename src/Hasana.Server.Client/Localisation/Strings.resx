@@ -7168,7 +7168,7 @@
     <value>Kind</value>
   </data>
   <data name="FilterFieldProjectTeam" xml:space="preserve">
-    <value>Team</value>
+    <value>Owning team</value>
   </data>
   <data name="FilterFieldProjectStartDate" xml:space="preserve">
     <value>Start date</value>
@@ -7424,12 +7424,6 @@
   </data>
   <data name="PortfolioRuns" xml:space="preserve">
     <value>Earliest start to latest finish</value>
-  </data>
-  <data name="ShowOnlyThese" xml:space="preserve">
-    <value>Show only these projects</value>
-  </data>
-  <data name="NoPortfolioItemStandsSo" xml:space="preserve">
-    <value>No project here stands so.</value>
   </data>
   <data name="PortfolioTimelineEmpty" xml:space="preserve">
     <value>None of the projects shown has a start date or Target finish.</value>
@@ -18074,5 +18068,107 @@
   </data>
   <data name="ShowSectionWithoutMatch" xml:space="preserve">
     <value>{0}, no match. Show the section</value>
+  </data>
+  <data name="FilterFieldProjectName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PortfolioSortPosition" xml:space="preserve">
+    <value>Portfolio order</value>
+  </data>
+  <data name="PortfolioSortName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PortfolioSortStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PortfolioSortProgress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="PortfolioSortTargetFinish" xml:space="preserve">
+    <value>Target finish</value>
+  </data>
+  <data name="PortfolioSortOwningTeam" xml:space="preserve">
+    <value>Owning team</value>
+  </data>
+  <data name="PortfolioSortProjectOwner" xml:space="preserve">
+    <value>Project owner</value>
+  </data>
+  <data name="PortfolioSortLateTasks" xml:space="preserve">
+    <value>Late tasks</value>
+  </data>
+  <data name="InPortfolioOrder" xml:space="preserve">
+    <value>In the portfolio's own order</value>
+  </data>
+  <data name="QuickFilterNeedsAttention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="QuickFilterYours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="ShowTheseProjects" xml:space="preserve">
+    <value>Show these projects</value>
+  </data>
+  <data name="ShowHiddenProjects" xml:space="preserve">
+    <value>Show all projects, completed ones too</value>
+  </data>
+  <data name="NoPortfolioProjectMatches" xml:space="preserve">
+    <value>No project here matches the filter.</value>
+  </data>
+  <data name="OnlyCompletedProjectsMatch" xml:space="preserve">
+    <value>Only completed projects match the filter, and they are hidden.</value>
+  </data>
+  <data name="ProjectsShownZero" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfZero" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenZero" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownOne" xml:space="preserve">
+    <value>{0} project</value>
+  </data>
+  <data name="ProjectsShownOfOne" xml:space="preserve">
+    <value>{0} of {1} project</value>
+  </data>
+  <data name="CompletedProjectsHiddenOne" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownTwo" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfTwo" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenTwo" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownFew" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfFew" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenFew" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownMany" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfMany" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenMany" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="ProjectsShownOther" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="ProjectsShownOfOther" xml:space="preserve">
+    <value>{0} of {1} projects</value>
+  </data>
+  <data name="CompletedProjectsHiddenOther" xml:space="preserve">
+    <value>{0} completed hidden</value>
   </data>
 </root>
