@@ -1,0 +1,72 @@
+@using Hasana.Application.Projects
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="shown-line" class="shown-line">
+    <p id="shown-count" class="shown-count" role="status">@CountText</p>
+    @ChildContent
+    <p class="shown-completion">
+        <span id="shown-completion">@CompletionText</span>
+        @if (Count.Hidden != 0)
+        {
+            <ActionButton Id="show-hidden-tasks" Class="btn-ghost btn-xs shown-press" Text="@Localizer["Show"]" AriaLabel="@Localizer["ShowHiddenTasks"]" OnClick="ShowAllAsync"/>
+        }
+    </p>
+    <p id="shown-order" class="sr-only" role="status">@OrderText</p>
+</div>
+
+@code {
+    /// <summary>The project as it was read and as it shows, with the changes made here since.</summary>
+    [Parameter, EditorRequired]
+    public ShownWithChanges<ProjectDetail> Changes { get; set; } = null!;
+
+    /// <summary>Whether a filter narrows the tasks.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    /// <summary>Which tasks show by their completion, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Completion { get; set; } = string.Empty;
+
+    /// <summary>The order of the tasks as a screen reader is told of it; null where they have none.</summary>
+    [Parameter]
+    public string? OrderText { get; set; }
+
+    /// <summary>What narrows the tasks, such as the chips of the filter.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs when the person has the tasks shown that the completion filter hides.</summary>
+    [Parameter]
+    public EventCallback OnShowAll { get; set; }
+
+    private ShownCount Count => ShownCount.Of(Changes, IsFiltered);
+
+    private string CountText => Count is { Total: { } total } count ? Localizer["TasksShownOf".PluralKey(total), count.Shown, total] : Localizer["TasksShown".PluralKey(Count.Shown), Count.Shown];
+
+    private string CompletionText => HiddenText is { } hidden ? $"{Completion} · {hidden}" : Completion;
+
+    /// <summary>What the completion filter hides, with the number where it is known; null for nothing.</summary>
+    private string? HiddenText
+    {
+        get
+        {
+            string key = Changes.Shown!.Filter == TaskFilter.Incomplete ? "CompletedHidden" : "MoreHidden";
+            return Count.Hidden switch
+            {
+                0 => null,
+                { } hidden => Localizer[key.PluralKey(hidden), hidden].Value,
+                null => Localizer[key].Value,
+            };
+        }
+    }
+
+    private async Task ShowAllAsync()
+    {
+        await OnShowAll.InvokeAsync();
+        await Elements.FocusIfLostAsync(MoreActionsMenu.ButtonIdOf(DisplayMenu.ID));
+    }
+}

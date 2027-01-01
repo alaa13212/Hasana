@@ -150,32 +150,23 @@ else
                               OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                 }
             </div>
-            @if (IsList || IsBoard)
+            @if (!IsHeaderOnly)
             {
                 <div class="view-toolbar">
-                    @if (detail.CanEdit)
+                    @if (detail.CanEdit && (IsList || IsBoard))
                     {
                         <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => OpenFromPageAsync(id)"/>
                     }
-                    @Narrowed
-                    <div class="view-tools">
-                        @FilterOf(detail)
-                        <SortMenu Sort="Sort" IsDescending="IsSortDescending" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
-                        <GroupMenu Grouping="_grouping" Fields="GroupableOf(detail)" OnGroup="GroupAsync"/>
-                        <FieldsMenu Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="SetTagsHiddenAsync" OnField="TurnFieldAsync"/>
+                    <FilterBar @key="@($"bar-{ProjectId}")" ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" HasChips="false" TextChanged="WriteFilter"/>
+                    <div class="view-tools has-words">
+                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+                        @DisplayOf(detail)
                     </div>
                 </div>
-            }
-            else if ((IsTimeline || IsCalendar) && IsPhone)
-            {
-                <div class="view-toolbar">
-                    @Narrowed
-                    @FilterTools(detail)
-                </div>
-            }
-            else if (IsTimeline || IsCalendar)
-            {
-                @Narrowed
+                <ShownLine @key="@($"shown-{ProjectId}")" Changes="_changes" IsFiltered="IsFiltered" Completion="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)"
+                           OrderText="@(IsList || IsBoard ? Localizer.SortedWords(KeptOrdering, detail.Fields) : null)" OnShowAll="() => PickCompletionFilterAsync(TaskFilter.All)">
+                    <FilterChips ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" ClearsQuick="true" Text="@Where" TextChanged="WriteFilter"/>
+                </ShownLine>
             }
 
             @if (!IsDayListed)
@@ -203,11 +194,11 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Changes="_changes" IsFiltered="IsFiltered" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
-                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" Tools="@(IsPhone ? null : FilterTools(detail))" OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
+                <CalendarView MakeAtOnce="_changes.MakeRowAsync" Source="CalendarSource.From(detail)" AddForm="@(detail.CanAddOwn ? AddTo(detail) : null)" AddAtOnce="AddOnCalendarAsync" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay" OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
@@ -217,7 +208,7 @@ else
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" Grouping="_grouping" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
+                <ListView @ref="_arrangement" Ordering="KeptOrdering" OnOrder="OrderAsync" Detail="detail" Changes="_changes" FilterText="@FilterAddress.Write(Filter)" IsDoneGrouped="_isDoneGrouped" Grouping="_grouping" ShownColumns="ColumnsOf(detail)" OpenTaskId="OpenTask" OnOpen="id => OpenFromPageAsync(id)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -456,6 +447,7 @@ else
         shown.WindowDays = _windowDays;
         shown.FieldIds = [.. _fieldIds];
         shown.Grouping = _grouping;
+        shown.Ordering = Ordering;
         ProjectQuery query = ProjectPageQuery.Of(ProjectId, shown);
         query.IsHeaderOnly = IsHeaderOnly;
         query.ExpandedTaskIds = _expandedHere.ToList();
@@ -505,8 +497,7 @@ else
         WindowDays = _windowDays == _ownWindowDays && _windowDays != Baseline.WindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
-        Sort = Sort,
-        IsSortDescending = IsSortDescending,
+        Ordering = KeptOrdering,
         IsDoneGrouped = _isDoneGrouped,
         Grouping = IsGroupingKept ? _grouping : TaskGrouping.NONE,
         HasTagsHidden = _hasTagsHidden,
@@ -515,6 +506,9 @@ else
 
     /// <summary>Whether the page still holds the field with <paramref name="fieldId" />: until the fields are read, while the project lists it, and while the view the page goes by was read with it.</summary>
     private bool IsFieldKept(long fieldId) => !_hasReadFields || Loaded is not { } detail || detail.Fields.Any(field => field.Id == fieldId) || Baseline.FieldIds.Contains(fieldId);
+
+    /// <summary>What the page orders its tasks by, or the section order once the field it goes by is gone, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
+    private TaskOrdering KeptOrdering => Ordering.FieldId is not { } fieldId || !_hasReadFields || Loaded is not { } detail || detail.Fields.Any(listed => listed.Id == fieldId) || Baseline.Ordering.IsBySameAs(Ordering) ? Ordering : TaskOrdering.NONE;
 
     /// <summary>Whether the page still groups as it was asked to: the field it groups by, if any, is one the project lists, as <see cref="IsFieldKept" /> tells for the fields shown.</summary>
     private bool IsGroupingKept => _grouping.FieldId is not { } fieldId || !_hasReadFields || Loaded is not { } detail || GroupableOf(detail).Any(listed => listed.Id == fieldId) || Baseline.Grouping == _grouping;
@@ -579,7 +573,7 @@ else
         ShownQuery.Aggregate(WithOpenTask(WithPageState(address).WithSort(UnnamedSort)), (written, parameter) => written.WithQuery(parameter.Key, (string?)parameter.Value));
 
     /// <summary>The sort order the page keeps for its other tabs while its address holds none; null for the project's own.</summary>
-    private string? UnnamedSort => SortText is not null || (Sort == TaskSort.Position && !IsSortDescending) ? null : SortAddress.Write(Sort, IsSortDescending);
+    private string? UnnamedSort => SortText is not null || Ordering == TaskOrdering.NONE ? null : SortAddress.Write(Ordering);
 
     /// <summary>As the base has it: the List by name, where the page goes by a view that holds something else than a project shows by itself.</summary>
     protected override string Spelled(string address)
@@ -750,22 +744,37 @@ else
 
     private static RenderFragment<CalendarAdding> AddTo(ProjectDetail detail) => adding => @<CalendarAdd Detail="detail" Adding="adding"/>;
 
-    private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
+    /// <summary>The menu of how the tasks of <paramref name="detail" /> show: on the List and the Board their order, grouping and fields, and everywhere which of them by their completion.</summary>
+    private RenderFragment DisplayOf(ProjectDetail detail) => IsTimeline || IsCalendar
+        ?
+        @<DisplayMenu>
+            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
+        </DisplayMenu>
+        :
+        @<DisplayMenu Picked="PickedOf(detail)" IsSet="@(PickedOf(detail).Count > 0 || _hasTagsHidden || (IsList && ColumnsOf(detail).Fields.Count > 0))">
+            <Arrangement>
+                <SortChoices Ordering="KeptOrdering" Fields="detail.Fields" HasDirection="true" OnPick="PickOrderAsync"/>
+                <GroupChoices Grouping="_grouping" Fields="GroupableOf(detail)" OnGroup="GroupAsync"/>
+                <FieldChoices Fields="@(IsList ? detail.Fields : [])" FieldIds="_fieldIds" HasTagsHidden="_hasTagsHidden" OnTagsHidden="SetTagsHiddenAsync" OnField="TurnFieldAsync"/>
+            </Arrangement>
+            <ChildContent>
+                <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDoneAsync"/>
+            </ChildContent>
+        </DisplayMenu>;
 
-    private RenderFragment Narrowed => @<FilterBar @key="@($"bar-{ProjectId}")" ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" TextChanged="WriteFilter"/>;
+    /// <summary>The order and the grouping picked for the tasks of <paramref name="detail" />, in words.</summary>
+    private List<string> PickedOf(ProjectDetail detail)
+    {
+        List<string> picked = [];
+        if (KeptOrdering != TaskOrdering.NONE)
+            picked.Add(Localizer["SortedBy", Localizer.NameOf(KeptOrdering, detail.Fields).Isolated()]);
 
-    private RenderFragment FilterOf(ProjectDetail detail) =>
-        @<text>
-            <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)">
-                @if (IsTimeline || IsCalendar)
-                {
-                    <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
-                }
-                else
-                {
-                    <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDoneAsync"/>
-                }
-            </ShowTasksMenu>
-            <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
-        </text>;
+        if (IsGroupingKept && Localizer.NameOf(_grouping, GroupableOf(detail)) is { Length: > 0 } grouped && _grouping != TaskGrouping.NONE)
+            picked.Add(Localizer["GroupedBy", grouped.Isolated()]);
+
+        return picked;
+    }
+
+    /// <summary>Orders the tasks by <paramref name="picked" />, or the other way round when they are ordered by it already.</summary>
+    private Task PickOrderAsync(TaskOrdering picked) => OrderAsync(picked.By != TaskSort.Position && picked.IsBySameAs(KeptOrdering) ? KeptOrdering.Reversed : picked);
 }

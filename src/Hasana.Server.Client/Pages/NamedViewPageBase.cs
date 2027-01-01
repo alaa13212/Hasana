@@ -34,9 +34,12 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     /// <summary>Whether the page shows a filter that can be run.</summary>
     protected bool IsFiltered => Filter is not null;
 
-    protected TaskSort Sort { get; private set; }
+    /// <summary>What the page's tasks are ordered by.</summary>
+    protected TaskOrdering Ordering { get; private set; }
 
-    protected bool IsSortDescending { get; private set; }
+    protected TaskSort Sort => Ordering.By;
+
+    protected bool IsSortDescending => Ordering.IsDescending;
 
     /// <summary>The named view the page shows, as the server holds it; null while the page shows none.</summary>
     protected SavedViewSummary? ActiveView { get; private set; }
@@ -53,7 +56,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
 
     protected sealed override object Named => (Target, NamedView);
 
-    protected override object Asked => (FilterAddress.Write(Filter), Sort, IsSortDescending, AskedBesides);
+    protected override object Asked => (FilterAddress.Write(Filter), Ordering, AskedBesides);
 
     /// <summary>What the page asks the server by besides its filter and sort order; null for nothing.</summary>
     protected virtual object? AskedBesides => null;
@@ -66,13 +69,13 @@ public abstract class NamedViewPageBase : DefaultedPageBase
         _appliedViewId = null;
         ActiveView = null;
         IsViewGone = false;
-        ApplySort(TaskSort.Position, false);
+        Ordering = TaskOrdering.NONE;
     }
 
     protected override void TakeUpAddress()
     {
-        if (SortAddress.Read(SortText) is var (sort, isDescending))
-            ApplySort(sort, isDescending);
+        if (SortAddress.Read(SortText) is { } ordering)
+            Ordering = ordering;
         else if (IsAddressBehind || IsPlaceNew || (_appliedViewId is not null && NamedView != _appliedViewId))
             ApplyOwnSort();
 
@@ -153,7 +156,7 @@ public abstract class NamedViewPageBase : DefaultedPageBase
 
     protected override void Show(SavedViewSettings settings)
     {
-        ApplySort(settings.Sort, settings.IsSortDescending);
+        Ordering = settings.Ordering;
         Filter = settings.Where;
         _parsedText = FilterAddress.Write(settings.Where);
     }
@@ -180,13 +183,20 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     protected virtual Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new()
     {
         [FilterAddress.QUERY] = FilterAddress.Write(settings.Where),
-        [SortAddress.QUERY] = settings.Sort == TaskSort.Position && !settings.IsSortDescending ? null : SortAddress.Write(settings.Sort, settings.IsSortDescending),
+        [SortAddress.QUERY] = settings.Ordering == TaskOrdering.NONE ? null : SortAddress.Write(settings.Ordering),
     };
 
     /// <summary>Orders the page by <paramref name="sort" /> and names it in the address.</summary>
-    protected Task SortAsync(TaskSort sort) => ChangeSortAsync(sort, sort != TaskSort.Position && IsSortDescending);
+    protected Task SortAsync(TaskSort sort) => OrderAsync(new TaskOrdering(sort, sort != TaskSort.Position && IsSortDescending));
 
-    protected Task SortDescendingAsync(bool isDescending) => ChangeSortAsync(Sort, isDescending);
+    protected Task SortDescendingAsync(bool isDescending) => OrderAsync(Ordering with { IsDescending = isDescending });
+
+    /// <summary>Orders the page as <paramref name="ordering" /> says and names that in the address.</summary>
+    protected Task OrderAsync(TaskOrdering ordering)
+    {
+        Ordering = ordering;
+        return MoveToAsync(Navigation.GetUriWithQueryParameter(SortAddress.QUERY, SortAddress.Write(ordering)));
+    }
 
     /// <summary><paramref name="address" /> keeping the filter, sort and named view the page shows.</summary>
     protected string WithPageState(string address) => address.WithFilter(Where).WithSort(SortText).WithNamedView(NamedView);
@@ -226,18 +236,6 @@ public abstract class NamedViewPageBase : DefaultedPageBase
     private void ApplyOwnSort()
     {
         SavedViewSettings? saved = IsAddressNaming ? null : Default?.View?.Settings;
-        ApplySort(saved?.Sort ?? TaskSort.Position, saved?.IsSortDescending ?? false);
-    }
-
-    private void ApplySort(TaskSort sort, bool isDescending)
-    {
-        Sort = sort;
-        IsSortDescending = isDescending;
-    }
-
-    private Task ChangeSortAsync(TaskSort sort, bool isDescending)
-    {
-        ApplySort(sort, isDescending);
-        return MoveToAsync(Navigation.GetUriWithQueryParameter(SortAddress.QUERY, SortAddress.Write(sort, isDescending)));
+        Ordering = saved?.Ordering ?? TaskOrdering.NONE;
     }
 }

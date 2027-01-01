@@ -7059,7 +7059,7 @@
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
-        .view-tools > .btn > .btn-words {
+        .view-tools:not(.has-words) > .btn > .btn-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7073,7 +7073,7 @@
     @media (40rem <= width < 90rem) {
         .view-toolbar:has(> .filter-bar) :is(.view-tools:has(> :nth-child(5)), .view-tools:has(> :nth-child(5)) > .dropdown) > .btn > .btn-words,
         .page-content:has(+ aside) .view-tools > .dropdown > .btn > .btn-words,
-        .page-content:has(+ aside) .view-tools > .btn > .btn-words {
+        .page-content:has(+ aside) .view-tools:not(.has-words) > .btn > .btn-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -10019,6 +10019,92 @@
         }
     }
 
+    @media (width < 40rem) {
+        .view-toolbar:has(> .has-words) > .filter-bar > .quick-filters {
+            order: 1;
+            flex-basis: 100%;
+        }
+    }
+
+    /* Under a project's toolbar: how many tasks show, what narrows them and what the completion filter hides. */
+    .shown-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.6rem;
+        min-block-size: 1.9rem;
+        margin-block: -0.35rem;
+        font-size: 0.8125rem;
+    }
+
+    .shown-count {
+        font-weight: 600;
+    }
+
+    .shown-completion {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.15rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .btn.shown-press,
+    .shown-line .btn.filter-clear {
+        color: var(--color-primary);
+        font-weight: 600;
+    }
+
+    @media (pointer: coarse) {
+        .btn.shown-press,
+        .shown-line .btn.filter-clear,
+        .shown-line .btn.filter-match {
+            min-block-size: 2.75rem;
+        }
+    }
+
+    /* The Display menu: the sort, the grouping and the fields side by side, over which tasks show. */
+    .dropdown-content.filter-menu.display-menu {
+        inline-size: 40rem;
+        max-inline-size: calc(100vw - 2rem);
+        max-block-size: min(40rem, 100dvh - 2rem);
+        overflow-y: auto;
+    }
+
+    .display-columns {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+        padding-block-end: 0.5rem;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .display-menu .choice-chips {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .display-columns .btn > bdi {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    @media (width < 40rem) {
+        .dropdown-content.filter-menu.display-menu {
+            inline-size: 100%;
+            max-inline-size: none;
+            max-block-size: 80dvh;
+        }
+
+        .display-columns {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .display-menu .choice-chips {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
     /* Where a search starts from: ready-made filters, what was opened last, saved searches and words to try. */
     .search-start {
         display: grid;
@@ -10223,7 +10309,7 @@
         }
     }
 
-    .filter-panel > section:last-child {
+    .filter-panel > section:last-child:not(:first-child) {
         padding-block-start: 0.75rem;
         border-block-start: 1px solid var(--color-base-300);
     }
@@ -11490,6 +11576,58 @@
 
     .task-table-head > .task-cell-name {
         padding-inline-start: var(--task-name-start);
+    }
+
+    /* A heading that sorts takes the press over its whole cell. */
+    .column-sort {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex: 1;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        margin: -0.4rem -0.35rem;
+        padding: 0.4rem 0.35rem;
+        border-radius: var(--radius-field);
+        font-weight: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .column-sort:hover,
+    .column-sort[aria-pressed=true] {
+        color: var(--color-base-content);
+    }
+
+    .column-sort[aria-pressed=true] {
+        font-weight: 600;
+    }
+
+    .column-sort:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+
+    .column-sort-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* The sections a filter finds nothing in, as one line after the others. */
+    .sections-away {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.5rem 0.75rem;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .sections-away > p {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
     }
 
     .task-table .list-row > * {
@@ -13827,6 +13965,56 @@
         }
     }
 
+    /* A column the filter finds nothing in is a strip that still takes drops. */
+    .board-column.is-away {
+        inline-size: 3rem;
+        min-block-size: 11rem;
+        padding: 0;
+    }
+
+    .board-column.is-away > .board-cards {
+        flex: 1;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .board-open {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.5rem;
+        block-size: 100%;
+        min-inline-size: 11rem;
+        padding-inline: 0.75rem;
+        overflow: hidden;
+        border-radius: var(--radius-card);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        writing-mode: vertical-rl;
+        cursor: pointer;
+    }
+
+    [dir=rtl] .board-open {
+        flex-direction: row-reverse;
+    }
+
+    .board-open > bdi {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .board-open:hover {
+        background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    }
+
+    .board-open:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+    }
+
     /* A column's name starts where its cards' ticks do, its count beside it, and its handle waits in the margin. */
     .board-column > .section-heading {
         position: relative;
@@ -15144,16 +15332,12 @@
         gap: 0.5rem;
     }
 
-    .timeline-tools > .view-tools {
-        margin-inline-start: auto;
-    }
-
     @media (width < 40rem) {
         .timeline-tools {
             display: contents;
         }
 
-        .timeline-tools > :not(.view-tools, .add-task, .modal) {
+        .timeline-tools > :not(.add-task, .modal) {
             display: none;
         }
     }

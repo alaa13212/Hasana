@@ -60,15 +60,15 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "Fields", "Show on tasks", "Tags")]
-    [InlineData("ar", "الحقول", "إظهار مع المهام", "الوسوم")]
+    [InlineData("en", "Display", "Show on tasks", "Tags")]
+    [InlineData("ar", "العرض", "إظهار مع المهام", "الوسوم")]
     public void Picking_a_field_adds_its_column_and_asks_for_its_values(string code, string button, string heading, string tags)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#fields-menu").Click();
-        Assert.Equal((button, heading, tags), (page.Find("#fields-menu").TextContent.Trim(), page.Find("#fields-heading").TextContent, page.Find("#show-tags").TextContent.Trim()));
+        page.Find("#display-button").Click();
+        Assert.Equal((button, heading, tags), (page.Find("#display-button").TextContent.Trim(), page.Find("#fields-heading").TextContent, page.Find("#show-tags").TextContent.Trim()));
         page.Find($"#show-field-{POINTS}").Click();
 
         Assert.Contains($"fields=tags.{POINTS}", Navigation.Uri, StringComparison.Ordinal);
@@ -102,7 +102,7 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#fields-menu").Click();
+        page.Find("#display-button").Click();
         page.Find("#show-tags").Click();
 
         Assert.Contains("fields=none", Navigation.Uri, StringComparison.Ordinal);
@@ -121,7 +121,7 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         Navigation.NavigateTo(ProjectLink.BoardPathOf(DefaultServerAnswers.LAUNCH));
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#fields-menu").Click();
+        page.Find("#display-button").Click();
 
         Assert.Single(page.FindAll("#show-tags"));
         Assert.Empty(page.FindAll("[id^=show-field-]"));
@@ -139,7 +139,7 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         Assert.Empty(page.FindAll(".tag-marks"));
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
 
-        page.Find("#fields-menu").Click();
+        page.Find("#display-button").Click();
         page.Find($"#show-field-{PLATFORM}").Click();
         page.Find("#view-menu-toggle").Click();
         page.Find("#save-view").Click();
@@ -157,7 +157,7 @@ public sealed class ShownTagAndFieldScreenTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = Show();
         Assert.DoesNotContain("has-changes", page.Find("#view-menu-toggle").ClassList);
 
-        page.Find("#fields-menu").Click();
+        page.Find("#display-button").Click();
         page.Find($"#show-field-{POINTS}").Click();
 
         Assert.EndsWith($"fields=tags.{POINTS}", Navigation.Uri, StringComparison.Ordinal);

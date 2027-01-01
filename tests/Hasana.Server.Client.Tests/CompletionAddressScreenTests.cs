@@ -40,7 +40,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
     {
         Navigation.NavigateTo(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH) + layout);
         IRenderedComponent<IComponent> page = Show();
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-filter-CompletedOnly").Change(true);
         page.Find("#completion-window-days-30").Change(true);
         page.Find("#group-done").Change(true);
@@ -54,7 +54,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
 
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal((TaskFilter.CompletedOnly, 30), (sent.Filter, sent.WindowDays));
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         Assert.True(page.Find("#group-done").HasAttribute("checked"));
     }
 
@@ -86,7 +86,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
             new PageDefault(new SavedViewSummary(1, "Default", true, new SavedViewSettings { CompletionFilter = TaskFilter.CompletedOnly, WindowDays = 30, IsDoneGrouped = true }), true));
         IRenderedComponent<IComponent> page = Show();
         Assert.Contains("show=CompletedOnly", Query);
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#completion-window-days-14").Change(true);
         page.Find("#task-filter-All").Change(true);
         page.Find("#group-done").Change(false);
@@ -96,7 +96,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
 
         ProjectQuery sent = ProjectLoads()[^1];
         Assert.Equal((TaskFilter.All, OWN_WINDOW), (sent.Filter ?? TaskFilter.All, sent.WindowDays));
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         Assert.False(page.Find("#group-done").HasAttribute("checked"));
         OpenViewMenu(page);
         page.Find("#reset-default").Click();
@@ -159,7 +159,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
     {
         AnswerBacklog();
         IRenderedComponent<IComponent> page = Show();
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
         page.Find("#task-filter-Incomplete").Change(true);
 
         Navigation.NavigateTo(page.Find("#view-calendar").GetAttribute("href")!);
@@ -188,7 +188,7 @@ public sealed class CompletionAddressScreenTests : ProjectPageContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(DefaultServerAnswers.LAUNCH)}?show=CompletedOnly&days=30");
         IRenderedComponent<IComponent> page = Show();
         Assert.Contains("has-changes", page.Find("#view-menu-toggle").ClassList);
-        page.Find("#show-tasks-button").Click();
+        page.Find("#display-button").Click();
 
         page.Find($"#completion-window-days-{OWN_WINDOW}").Change(true);
 

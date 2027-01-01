@@ -1,14 +1,18 @@
+@using Hasana.Application.Filtering
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="task-table-head" aria-hidden="true">
-    <span class="task-cell-name">@Localizer["TaskNameColumn"]</span>
-    <span class="task-cell task-cell-lead">@LeadText</span>
-    <span class="task-cell task-cell-due">@Localizer["DueDate"]</span>
-    <span class="task-cell task-cell-status">@Localizer["Status"]</span>
+<div class="task-table-head" role="@(IsSortable ? "group" : null)" aria-label="@(IsSortable ? Localizer["SortBy"].Value : null)" aria-hidden="@(IsSortable ? null : "true")">
+    <span class="task-cell-name">@Heading(new TaskOrdering(TaskSort.Name), Localizer["TaskNameColumn"])</span>
+    <span class="task-cell task-cell-lead">@Heading(new TaskOrdering(TaskSort.Assignee), LeadText)</span>
+    <span class="task-cell task-cell-due">@Heading(new TaskOrdering(TaskSort.DueDate), Localizer["DueDate"])</span>
+    <span class="task-cell task-cell-status">@Heading(new TaskOrdering(TaskSort.Status), Localizer["Status"])</span>
     @foreach (FieldColumn field in Fields)
     {
-        <span @key="field.Id" class="task-cell task-cell-field" title="@field.Name"><UserText Text="@field.Name"/></span>
+        <span @key="field.Id" class="task-cell task-cell-field" title="@field.Name">@Heading(TaskOrdering.ByField(field.Id), field.Name)</span>
     }
 </div>
 
@@ -20,4 +24,32 @@
     /// <summary>The Custom fields with a column after the others, in order.</summary>
     [Parameter]
     public IReadOnlyList<FieldColumn> Fields { get; set; } = [];
+
+    /// <summary>The order the tasks are in, which its column shows.</summary>
+    [Parameter]
+    public TaskOrdering Ordering { get; set; }
+
+    /// <summary>Runs with the order the person presses a heading for; headings without it are words alone.</summary>
+    [Parameter]
+    public EventCallback<TaskOrdering> OnOrder { get; set; }
+
+    private bool IsSortable => OnOrder.HasDelegate;
+
+    private RenderFragment Heading(TaskOrdering column, string text)
+    {
+        RenderFragment words = column.FieldId is null ? @<text>@text</text> : @<UserText Text="@text"/>;
+        if (!IsSortable)
+            return words;
+
+        bool isSorted = column.IsBySameAs(Ordering);
+        return
+            @<button id="@($"sort-by-{SortAddress.Write(column)}")" type="button" class="column-sort" aria-pressed="@(isSorted ? "true" : "false")" title="@Localizer["SortByColumn", text.Isolated()]" @onclick="() => OnOrder.InvokeAsync(Ordering.AfterPressing(column))">
+                <span class="column-sort-name">@words</span>
+                @if (isSorted)
+                {
+                    <Icon Name="@(Ordering.IsRising ? IconName.ArrowUp : IconName.ArrowDown)" Class="size-3.5 shrink-0"/>
+                    <span class="sr-only">@Localizer.DirectionOf(Ordering)</span>
+                }
+            </button>;
+    }
 }

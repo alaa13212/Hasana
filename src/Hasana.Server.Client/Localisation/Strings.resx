@@ -17730,4 +17730,130 @@
   <data name="TaskStages" xml:space="preserve">
     <value>Stages of the task</value>
   </data>
+  <data name="Display" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="DisplaySet" xml:space="preserve">
+    <value>Display: {0}</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="OrderRising" xml:space="preserve">
+    <value>ascending</value>
+  </data>
+  <data name="OrderFalling" xml:space="preserve">
+    <value>descending</value>
+  </data>
+  <data name="SortByColumn" xml:space="preserve">
+    <value>Sort by {0}</value>
+  </data>
+  <data name="SortedRising" xml:space="preserve">
+    <value>Sorted by {0}, ascending</value>
+  </data>
+  <data name="SortedFalling" xml:space="preserve">
+    <value>Sorted by {0}, descending</value>
+  </data>
+  <data name="InSectionOrder" xml:space="preserve">
+    <value>In section order</value>
+  </data>
+  <data name="FilterClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="TasksShownZero" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOne" xml:space="preserve">
+    <value>{0} task</value>
+  </data>
+  <data name="TasksShownTwo" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownFew" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownMany" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOther" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="TasksShownOfZero" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfOne" xml:space="preserve">
+    <value>{0} of {1} task</value>
+  </data>
+  <data name="TasksShownOfTwo" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfFew" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfMany" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="TasksShownOfOther" xml:space="preserve">
+    <value>{0} of {1} tasks</value>
+  </data>
+  <data name="CompletedHiddenZero" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenOne" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenTwo" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenFew" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenMany" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="CompletedHiddenOther" xml:space="preserve">
+    <value>{0} completed hidden</value>
+  </data>
+  <data name="MoreHiddenZero" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenOne" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenTwo" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenFew" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenMany" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="MoreHiddenOther" xml:space="preserve">
+    <value>{0} more hidden</value>
+  </data>
+  <data name="CompletedHidden" xml:space="preserve">
+    <value>completed tasks hidden</value>
+  </data>
+  <data name="MoreHidden" xml:space="preserve">
+    <value>other tasks hidden</value>
+  </data>
+  <data name="ShowHiddenTasks" xml:space="preserve">
+    <value>Show all tasks, completed ones too</value>
+  </data>
+  <data name="SectionsWithoutMatch" xml:space="preserve">
+    <value>No match in {0}</value>
+  </data>
+  <data name="ShowSectionsWithoutMatch" xml:space="preserve">
+    <value>Show the sections without a match</value>
+  </data>
+  <data name="HideSectionsWithoutMatch" xml:space="preserve">
+    <value>Hide the sections without a match</value>
+  </data>
+  <data name="ShowSectionWithoutMatch" xml:space="preserve">
+    <value>{0}, no match. Show the section</value>
+  </data>
 </root>

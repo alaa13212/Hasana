@@ -10,6 +10,12 @@ public sealed record ProjectViewFacts(bool CanEdit, bool IsPinned, ProjectQuery 
     /// <summary>The Backlog completion window; null where neither the view nor the query uses a window.</summary>
     public int? OwnWindowDays { get; init; }
 
+    /// <summary>How many tasks the project lists, whatever its filters hide; null where that was not counted.</summary>
+    public TaskTotals? Totals { get; init; }
+
+    /// <summary>What the tasks are ordered by.</summary>
+    public TaskSort Sort { get; init; }
+
     /// <summary>The Custom fields on the project's list, in its order; none in a view that shows no fields.</summary>
     public IReadOnlyList<FieldColumn> Fields { get; init; } = [];
 

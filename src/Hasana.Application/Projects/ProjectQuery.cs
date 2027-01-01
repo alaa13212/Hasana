@@ -58,4 +58,7 @@ public sealed class ProjectQuery
 
     /// <summary>Whether to reverse the chosen sort order.</summary>
     public bool IsSortDescending { get; set; }
+
+    /// <summary>The id of the project's Custom field to order by for <see cref="TaskSort.Field" />; one the project does not list leaves the tasks in the section order.</summary>
+    public long? SortFieldId { get; set; }
 }
