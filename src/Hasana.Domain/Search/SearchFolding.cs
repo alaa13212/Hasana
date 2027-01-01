@@ -4,7 +4,7 @@ using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Search;
 
-/// <summary>Folds text into the words search stores and looks for: lowercase, Western digits, split at every character that is not a letter or a digit, with each Arabic word beside its stems.</summary>
+/// <summary>Folds text into the words search stores and looks for: lowercase, Western digits, without Arabic vowel marks, split at every character that is not a letter or a digit, with each Arabic word beside its stems.</summary>
 public static class SearchFolding
 {
     /// <summary>The most different words one search looks for.</summary>
@@ -14,6 +14,9 @@ public static class SearchFolding
     private const int MIN_STEM_LENGTH = 3;
     private const char ARABIC_BLOCK_START = '؀';
     private const char ARABIC_BLOCK_END = 'ۿ';
+    private const char VOWEL_MARK_START = '\u064B';
+    private const char VOWEL_MARK_END = '\u0652';
+    private const char DAGGER_ALIF = '\u0670';
     private const string ARTICLE = "ال";
     private const string TO_THE = "لل";
     private const int MIN_PART_LENGTH = 3;
@@ -47,24 +50,24 @@ public static class SearchFolding
     {
         string plain = WithoutAccents(Fold(text));
         string[] variants = term.Variants.Select(WithoutAccents).ToArray();
-        List<Range> words = WordRanges(plain).ToList();
-        foreach (Range word in words)
+        List<(Range Place, string Text)> words = WordRanges(plain).Select(word => (word, WithoutVowelMarks(plain[word]))).ToList();
+        foreach ((Range place, string word) in words)
         {
-            if (variants.Any(variant => plain.AsSpan(word).StartsWith(variant, StringComparison.Ordinal)))
-                return word;
+            if (variants.Any(variant => word.StartsWith(variant, StringComparison.Ordinal)))
+                return place;
         }
 
-        foreach (Range word in words)
+        foreach ((Range place, string word) in words)
         {
-            if (variants.Any(variant => variant.Length >= MIN_PART_LENGTH && plain.AsSpan(word).Contains(variant, StringComparison.Ordinal)))
-                return word;
+            if (variants.Any(variant => variant.Length >= MIN_PART_LENGTH && word.Contains(variant, StringComparison.Ordinal)))
+                return place;
         }
 
         int formLength = Math.Max(MIN_FORM_LENGTH, variants[0].Length - MAX_ENDING_LENGTH);
-        foreach (Range word in words)
+        foreach ((Range place, string word) in words)
         {
-            if (plain.AsSpan(word).CommonPrefixLength(variants[0]) >= formLength)
-                return word;
+            if (word.AsSpan().CommonPrefixLength(variants[0]) >= formLength)
+                return place;
         }
 
         return null;
@@ -83,7 +86,9 @@ public static class SearchFolding
         return folded.ToString();
     }
 
-    private static IEnumerable<string> Words(string folded) => WordRanges(folded).Select(word => folded[word]);
+    private static IEnumerable<string> Words(string folded) => WordRanges(folded).Select(word => WithoutVowelMarks(folded[word])).Where(word => word.Length > 0);
+
+    private static string WithoutVowelMarks(string word) => string.Concat(word.Where(character => character is not (>= VOWEL_MARK_START and <= VOWEL_MARK_END or DAGGER_ALIF)));
 
     private static IEnumerable<Range> WordRanges(string folded)
     {

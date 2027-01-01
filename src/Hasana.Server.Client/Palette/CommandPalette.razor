@@ -58,7 +58,7 @@
                         @Lines(group.AwaitedCount)
                     }
                 }
-                @if (IsTyped && (_isFinding || _creates is null))
+                @if (IsTyped && (_isFinding || _isOwnAwaited || _creates is null))
                 {
                     @Lines(WAITING_LINES)
                 }
@@ -108,7 +108,7 @@
     private static readonly IReadOnlyList<InboxView> INBOX_VIEWS =
         [InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity, InboxView.Snoozed, InboxView.Archived];
 
-    /// <summary>The kinds found by name, in the order their groups stand, each with its heading.</summary>
+    /// <summary>The kinds found by name, each with its heading.</summary>
     private static readonly IReadOnlyList<(PaletteKind Kind, string HeadingKey)> KINDS =
     [
         (PaletteKind.Intake, "Intake"), (PaletteKind.Project, "Projects"), (PaletteKind.Team, "Teams"), (PaletteKind.Person, "People"), (PaletteKind.Task, "SearchKindTask"),
@@ -117,9 +117,9 @@
 
     private readonly TypingPause _pause = new();
     private CancellationTokenSource _finding = new();
-    private Task _opening = Task.CompletedTask;
     private IAsyncDisposable? _prevented;
     private ElementReference _field;
+    private IReadOnlyList<MentionLink> _opened = [];
     private IReadOnlyList<PaletteItem> _own = [];
     private IReadOnlyList<PaletteItem> _found = [];
     private IReadOnlyList<PaletteGroup> _acts = [];
@@ -130,6 +130,7 @@
     private long _openings;
     private bool _isOpen;
     private bool _isFinding;
+    private bool _isOwnAwaited;
     private bool _didFail;
     private bool _didOwnFail;
     private bool _shouldPick;
@@ -145,10 +146,13 @@
     private bool IsTyped => !string.IsNullOrWhiteSpace(_text);
 
     /// <summary>Whether something the list shows is still being read.</summary>
-    private bool IsAwaited => _isFinding || AreActsAwaited || (IsTyped && _creates is null);
+    private bool IsAwaited => _isFinding || _isOwnAwaited || AreActsAwaited || (IsTyped && _creates is null);
 
     /// <summary>Whether the actions of a task or a Selection are still being read.</summary>
     private bool AreActsAwaited => _acts.Any(group => group.AwaitedCount > 0);
+
+    /// <summary>Whether what may come first is still being read.</summary>
+    private bool IsFirstAwaited => IsTyped ? IsAwaited : Groups is [{ Entries.Count: 0 }, ..];
 
     private IReadOnlyList<PaletteGroup> Groups => (IsTyped ? MatchingGroups() : OpeningGroups()).Where(group => group.Entries.Count > 0 || group.AwaitedCount > 0).ToList();
 
@@ -156,7 +160,7 @@
     [
         .. MenuPlace.EVERYONE.Select(place => PaletteEntry.OfPage(Localizer, place)),
         .. INBOX_VIEWS.Select(view => PaletteEntry.OfInboxView(Localizer, view)),
-        PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE },
+        PaletteEntry.OfWords(Localizer, "Settings") with { Icon = IconName.Settings, Href = SettingsPage.ROUTE, IsPage = true },
         .. SettingsGroup.For(Me, State).SelectMany(group => group.Places).Select(place => PaletteEntry.OfPage(Localizer, place)),
     ];
 
@@ -186,18 +190,18 @@
             return;
 
         Forget();
+        _opened = [];
         _own = [];
         _acts = Actions.ListActs();
         _creates = null;
         _didOwnFail = false;
         _isOpen = true;
-        _isFinding = true;
+        _isOwnAwaited = true;
         StateHasChanged();
         long opening = ++_openings;
         Task reading = AreActsAwaited ? ReadActsAsync(opening) : Task.CompletedTask;
         await Elements.ShowDialogAsync(ID);
-        _opening = Task.WhenAll(ReadOwnAsync(opening), ReadCreatesAsync(opening));
-        await Task.WhenAll(reading, _opening);
+        await Task.WhenAll(reading, ReadOwnAsync(opening), ReadCreatesAsync(opening));
     }
 
     protected override void OnInitialized() => Shortcuts.Changed += Refresh;
@@ -253,29 +257,18 @@
         new("PalettePages", Pages.Where(page => page.Shortcut is not null).ToList()),
     ];
 
-    /// <summary>The actions on what is open and the pages, then what the server found once it has answered, the tasks first when one's number is typed, with what is created and done to the account last.</summary>
+    /// <summary>What matches the typed words of the actions, pages and items known so far, with the best match on top once everything is, and until then the actions still awaited last.</summary>
     private IEnumerable<PaletteGroup> MatchingGroups()
     {
-        foreach (PaletteGroup acts in _acts)
-            yield return acts with { Entries = PaletteMatch.Matching(acts.Entries, _text) };
-
-        yield return new PaletteGroup("PalettePages", PaletteMatch.Matching(Pages, _text));
-        if (_isFinding)
-            yield break;
-
-        bool isNumberTyped = _found.Any(item => item.IsNumbered);
-        foreach ((PaletteKind kind, string headingKey) in KINDS.OrderBy(listed => isNumberTyped && listed.Kind != PaletteKind.Task))
-        {
-            yield return new PaletteGroup(headingKey, kind is PaletteKind.Intake or PaletteKind.SavedSearch
-                ? PaletteMatch.Matching(EntriesOf(_own, kind), _text)
-                : EntriesOf(_found, kind).ToList());
-        }
-
-        if (_creates is null)
-            yield break;
-
-        yield return new PaletteGroup("PaletteCreate", PaletteMatch.Matching(_creates, _text));
-        yield return new PaletteGroup("PaletteAccount", PaletteMatch.Matching(AccountEntries, _text));
+        IReadOnlyList<PaletteGroup> matching = PaletteMatch.Matching(
+        [
+            .. _acts,
+            .. KINDS.Select(listed => new PaletteGroup(listed.HeadingKey, EntriesOf(listed.Kind is PaletteKind.Intake or PaletteKind.SavedSearch ? _own : _found, listed.Kind).ToList())),
+            new("PalettePages", Pages.ToList()),
+            new("PaletteCreate", _creates ?? []),
+            new("PaletteAccount", AccountEntries.ToList()),
+        ], new PaletteQuery(_text, _opened));
+        return IsAwaited ? [.. matching, .. _acts.Where(acts => acts.AwaitedCount > 0 && matching.All(group => group.HeadingKey != acts.HeadingKey)).Select(acts => acts with { Entries = [] })] : PaletteMatch.WithBestOnTop(matching);
     }
 
     private IEnumerable<PaletteEntry> EntriesOf(IEnumerable<PaletteItem> items, PaletteKind kind) => items.Where(item => item.Kind == kind).Select(item => PaletteEntry.OfItem(Localizer, item));
@@ -287,11 +280,9 @@
         return (IsTyped ? listed.Append(PaletteEntry.OfSearch(Localizer, _text.Trim())) : listed).ToList();
     }
 
-    /// <summary>The entry Enter picks: the one the arrows moved to, or the first; null while what may come first is still awaited.</summary>
+    /// <summary>The entry Enter picks: the one the arrows moved to, or the first, which is the best match once something is typed; null while what may come first is still awaited.</summary>
     private PaletteEntry? HighlightedOf(IReadOnlyList<PaletteEntry> entries) =>
-        entries.FirstOrDefault(entry => entry.Key == _highlightedKey) ?? (IsFirstAwaited(entries) ? null : entries.FirstOrDefault());
-
-    private bool IsFirstAwaited(IReadOnlyList<PaletteEntry> entries) => (IsTyped && IsAwaited && entries.Count == 1) || Groups is [{ Entries.Count: 0 }, ..];
+        entries.FirstOrDefault(entry => entry.Key == _highlightedKey) ?? (IsFirstAwaited ? null : entries.FirstOrDefault());
 
     private string StatusOf(IReadOnlyList<PaletteEntry> entries)
     {
@@ -341,22 +332,15 @@
 
         _awaitedCount = opened.Count;
         StateHasChanged();
+        _opened = opened;
         IReadOnlyList<PaletteItem>? own = await FindAsync(new PaletteForm { Recent = opened }, CancellationToken.None);
         if (opening != _openings)
             return;
 
         _own = own ?? [];
-        _didOwnFail |= own is null;
+        _isOwnAwaited = false;
         _awaitedCount = 0;
-        if (IsTyped)
-        {
-            _didFail |= _didOwnFail;
-            StateHasChanged();
-            return;
-        }
-
-        _didFail = _didOwnFail;
-        await SettleAsync();
+        await ShowReadAsync(own is null);
     }
 
     private async Task TypeAsync(ChangeEventArgs args)
@@ -371,32 +355,28 @@
         _shouldPick = false;
         _didFail = !IsTyped && _didOwnFail;
         _found = [];
-        _isFinding = IsTyped || !_opening.IsCompleted;
+        _isFinding = IsTyped;
         if (!IsTyped || !await _pause.WaitAsync(Clock))
             return;
 
-        IReadOnlyList<PaletteItem>? found = await FindAsync(new PaletteForm { Text = _text.Trim() }, cancellation);
-        if (found is { Count: 0 })
-            await _opening;
+        IReadOnlyList<PaletteItem>? found = await FindAsync(new PaletteForm { Text = _text.Trim(), Recent = _opened }, cancellation);
         if (cancellation.IsCancellationRequested)
             return;
 
         _didFail = found is null || _didOwnFail;
+        _shouldPick &= found is not null;
         _found = found ?? [];
-        await SettleAsync();
-    }
-
-    /// <summary>Shows what was found, and opens the first when the person already pressed Enter.</summary>
-    private Task SettleAsync()
-    {
         _isFinding = false;
-        return ShowAndPickAsync();
+        await ShowAndPickAsync();
     }
 
-    /// <summary>Shows what is known, and once the first entry is, opens it when the person already pressed Enter and it is somewhere to go.</summary>
+    /// <summary>Shows what is known with the entry the arrows moved to in view, and once the first entry is known, opens it when the person already pressed Enter and it is somewhere to go.</summary>
     private async Task ShowAndPickAsync()
     {
         StateHasChanged();
+        if (_highlightedKey is not null && HighlightedOf(EntriesOf(Groups)) is { } kept && kept.Key == _highlightedKey)
+            await Elements.RevealAsync(PaletteOption.IdOf(kept));
+
         if (!_shouldPick || HighlightedOf(EntriesOf(Groups)) is not { } first)
             return;
 

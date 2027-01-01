@@ -383,7 +383,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await SearchAsync("create");
 
-        Assert.Equal(["Create task", "Create project", "Create portfolio"], Names.SkipLast(1));
+        Assert.Equal(["Create portfolio", "Create project", "Create task"], Names.SkipLast(1));
     }
 
     [Fact]
@@ -499,10 +499,10 @@ public sealed class PaletteActionTests : ShortcutContextBase
     }
 
     [Theory]
-    [InlineData("en", "create", "Create", new[] { "Create task", "Create project", "Create portfolio" })]
-    [InlineData("ar", "إنشاء", "إنشاء", new[] { "إنشاء مهمة", "إنشاء مشروع", "إنشاء محفظة" })]
-    [InlineData("ar", "create", "إنشاء", new[] { "إنشاء مهمة", "إنشاء مشروع", "إنشاء محفظة" })]
-    public async Task Typing_offers_what_can_be_created(string code, string typed, string heading, string[] creates)
+    [InlineData("en", "create", "Best match", "Create", new[] { "Create portfolio", "Create project", "Create task" })]
+    [InlineData("ar", "إنشاء", "أفضل تطابق", "إنشاء", new[] { "إنشاء محفظة", "إنشاء مشروع", "إنشاء مهمة" })]
+    [InlineData("ar", "create", "أفضل تطابق", "إنشاء", new[] { "إنشاء محفظة", "إنشاء مشروع", "إنشاء مهمة" })]
+    public async Task Typing_offers_what_can_be_created(string code, string typed, string best, string heading, string[] creates)
     {
         UseLanguage(code);
         ShowKeys();
@@ -511,7 +511,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         await SearchAsync(typed);
 
-        Assert.Equal([heading], Headings);
+        Assert.Equal([best, heading], Headings);
         Assert.Equal(creates, Names.SkipLast(1));
     }
 
@@ -530,8 +530,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
     [Theory]
     [InlineData(TeamRight.None, new string[0])]
-    [InlineData(TeamRight.WorkOnProjects, new[] { "Create task", "Create project" })]
-    [InlineData(TeamRight.Lead | TeamRight.WorkOnProjects, new[] { "Create task", "Create project", "Create portfolio" })]
+    [InlineData(TeamRight.WorkOnProjects, new[] { "Create project", "Create task" })]
+    [InlineData(TeamRight.Lead | TeamRight.WorkOnProjects, new[] { "Create portfolio", "Create project", "Create task" })]
     public async Task Only_what_the_person_may_create_is_offered(TeamRight right, string[] creates)
     {
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, right)));
@@ -544,7 +544,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
     }
 
     [Fact]
-    public async Task What_can_be_created_waits_for_the_persons_rights_without_moving_what_stands()
+    public async Task What_can_be_created_waits_for_the_persons_rights()
     {
         TaskCompletionSource<TeamList> reading = Server.HoldNext<ITeamService, TeamList>(service => service.GetTeamsAsync(default));
         ShowKeys();
@@ -556,7 +556,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         reading.SetResult(DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.WorkOnProjects)));
         await opening;
 
-        _palette.WaitForAssertion(() => Assert.Equal(["Projects", "Create"], Headings));
+        _palette.WaitForAssertion(() => Assert.Equal(["Best match", "Create"], Headings));
     }
 
     [Fact]

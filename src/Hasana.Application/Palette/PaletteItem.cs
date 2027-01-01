@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Domain;
 using Hasana.Domain.SavedSearches;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Application.Palette;
@@ -34,8 +35,11 @@ public sealed record PaletteItem
     /// <summary>Whether the item is a closed task or goal or an archived project.</summary>
     public bool IsClosed { get; init; }
 
-    /// <summary>Whether the item is the task whose number was typed.</summary>
-    public bool IsNumbered { get; init; }
+    /// <summary>Whether the person pinned the item.</summary>
+    public bool IsPinned { get; init; }
+
+    /// <summary>How well the item matches what was typed; null for an item listed while nothing is.</summary>
+    public NameMatch? Match { get; init; }
 
     /// <summary><paramref name="item" />, with what <paramref name="readout" /> holds.</summary>
     public static PaletteItem From(INamed item, PaletteItemReadout readout) =>
@@ -48,6 +52,7 @@ public sealed record PaletteItem
             ProjectId = readout.ProjectId,
             LinkKey = readout.LinkKey,
             IsClosed = readout.IsClosed,
-            IsNumbered = readout.IsNumbered,
+            IsPinned = readout.IsPinned,
+            Match = readout.Match,
         };
 }
