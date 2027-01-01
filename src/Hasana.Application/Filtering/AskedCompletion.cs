@@ -13,7 +13,7 @@ public static class AskedCompletion
     /// <summary>Whether <paramref name="where" /> shows completed tasks that <paramref name="chosen" /> alone may hide.</summary>
     public static bool IsOver(TaskFilter chosen, FilterGroup? where) => Applied(chosen, where) != chosen;
 
-    /// <summary>Whether a condition that every task of <paramref name="where" /> has to meet asks for a completed status or a day of completion.</summary>
+    /// <summary>Whether a condition of the outermost group of <paramref name="where" />, which every task has to meet, asks for a completed status or a day of completion.</summary>
     private static bool IsIn(FilterGroup? where) => where is { IsEvery: true } && where.Conditions.Any(IsAskedBy);
 
     private static bool IsAskedBy(FilterCondition condition) => !condition.IsUnavailable && !condition.IsUnanswered && condition.Field switch

@@ -183,7 +183,7 @@ A project, owned by one team, that never ends. Its List view shows open tasks an
 A Delivery project or Backlog put away, and able to be brought back: it leaves navigation, the default project list and project pickers, but still opens and changes as before and its tasks still count. It owes no Status update while archived.
 
 **Completion filter**:
-The one choice, on a project's views and the calendar of My Tasks or a team, of which tasks show by whether they are completed: Incomplete, Incomplete plus completed within a window, Completed only within a window, or All.
+The choice, on a project's views and the calendar of My Tasks or a team, of which tasks show by whether they are completed: Incomplete, Incomplete plus completed within a window, Completed only within a window, or All. A filter that asks for completed tasks shows them whatever the choice.
 
 **Completed task**:
 A task whose status is Done, Approved or Rejected. Every other status leaves it open, Changes requested and Review rejected among them, because the assignee still has to rework or reject the task.
