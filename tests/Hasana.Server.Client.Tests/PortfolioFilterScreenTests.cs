@@ -156,12 +156,87 @@ public sealed class PortfolioFilterScreenTests : LocalisedContextBase
     [Theory]
     [InlineData("sh", "p70 p71 22")]
     [InlineData("SHOP", "p70 p71 22")]
+    [InlineData("hop", "p70 p71 22")]
+    [InlineData("op", "p70 p71")]
+    [InlineData("shop-sh", "p70 p71 22")]
+    [InlineData("الموقع", "p70 p71 24")]
     [InlineData("nothing", "p70 p71")]
     public void A_name_narrows_to_the_projects_with_its_words_and_keeps_the_nested_portfolios(string words, string rows)
     {
         UseLanguage("en");
 
         Assert.Equal(rows, Rows(Show(Query(new FilterCondition { Field = FilterField.ProjectName, Operator = FilterOperator.Contains, Values = [words] }))));
+    }
+
+    [Fact]
+    public void A_negated_condition_keeps_the_projects_the_others_take_out_and_None_keeps_those_without_an_owner()
+    {
+        UseLanguage("en");
+
+        Assert.Equal("p71 22 23 24", RowsWhere(On((FilterField.ProjectStatus, FilterOperator.IsNot), nameof(StatusUpdateValue.AtRisk))));
+        Assert.Equal("p70 p71 21 24", RowsWhere(On((FilterField.ProjectOwner, FilterOperator.IsNot), $"{OMAR.Id}")));
+        Assert.Equal("p70 p71 22", RowsWhere(On((FilterField.ProjectTeam, FilterOperator.IsNot), $"{ART}")));
+        Assert.Equal("p70 p71 21 23 24", RowsWhere(On((FilterField.ProjectName, FilterOperator.DoesNotContain), "shop")));
+        Assert.Equal("p70 p71 24", RowsWhere(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.Is, HasNone = true }));
+        Assert.Equal("p70 p71 21 22 23", RowsWhere(new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.IsNot, HasNone = true }));
+    }
+
+    [Theory]
+    [InlineData(FilterOperator.Is, "p70 p71 21")]
+    [InlineData(FilterOperator.Before, "p70 p71 23")]
+    [InlineData(FilterOperator.After, "p70 p71 22")]
+    [InlineData(FilterOperator.OnOrBefore, "p70 p71 21 23")]
+    [InlineData(FilterOperator.OnOrAfter, "p70 p71 21 22")]
+    [InlineData(FilterOperator.IsEmpty, "p70 p71 24")]
+    [InlineData(FilterOperator.IsNotEmpty, "p70 p71 21 22 23")]
+    public void A_start_date_is_compared_with_a_day(FilterOperator compared, string rows)
+    {
+        UseLanguage("en");
+        DateOnly day = new(2026, 12, 8);
+        Dictionary<long, DateOnly?> starts = new() { [LAUNCH] = day, [SHOP] = day.AddDays(1), [BRAND] = day.AddDays(-1) };
+        Answer(PORTFOLIO with { Projects = PORTFOLIO.Projects.Select(row => row with { Facts = row.Facts with { StartDate = starts.GetValueOrDefault(row.ProjectId) } }).ToList() });
+
+        FilterDate? date = FilterFields.IsUnary(compared) ? null : new FilterDate { Kind = RelativeDay.On, On = day };
+
+        Assert.Equal(rows, RowsWhere(new FilterCondition { Field = FilterField.ProjectStartDate, Operator = compared, Date = date }));
+    }
+
+    [Fact]
+    public void Any_condition_or_every_one_can_be_asked_for_and_a_group_in_the_filter_too()
+    {
+        UseLanguage("en");
+        FilterCondition ofSara = On((FilterField.ProjectOwner, FilterOperator.Is), $"{SARA.Id}");
+        FilterCondition ofGames = On((FilterField.ProjectTeam, FilterOperator.Is), $"{GAMES}");
+        FilterCondition offTrack = On((FilterField.ProjectStatus, FilterOperator.Is), nameof(StatusUpdateValue.OffTrack));
+        FilterCondition onOrOffTrack = On((FilterField.ProjectStatus, FilterOperator.Is), nameof(StatusUpdateValue.OnTrack), nameof(StatusUpdateValue.OffTrack));
+        FilterGroup saraOrGames = new() { Of = FilterOf.Projects, IsAny = true, Conditions = [ofSara, ofGames] };
+
+        Assert.Equal("p70 p71 21 22", RowsWhere(saraOrGames));
+        Assert.Equal("p70 21 22 23", RowsWhere(new FilterGroup { Of = FilterOf.Projects, IsAny = true, Conditions = [offTrack, QuickFilter.LateProjects()] }));
+        Assert.Equal("p71 22", RowsWhere(new FilterGroup { Of = FilterOf.Projects, Conditions = [onOrOffTrack], Groups = [saraOrGames] }));
+    }
+
+    [Fact]
+    public void A_nested_portfolio_follows_the_status_where_another_field_is_asked_for_too()
+    {
+        UseLanguage("en");
+        FilterCondition onTrack = On((FilterField.ProjectStatus, FilterOperator.Is), nameof(StatusUpdateValue.OnTrack));
+        FilterCondition ofSara = On((FilterField.ProjectOwner, FilterOperator.Is), $"{SARA.Id}");
+
+        Assert.Equal("p71", RowsWhere(new FilterGroup { Of = FilterOf.Projects, Conditions = [onTrack, ofSara] }));
+        Assert.Equal("p70 p71 21 23", RowsWhere(new FilterGroup { Of = FilterOf.Projects, IsAny = true, Conditions = [onTrack, ofSara] }));
+    }
+
+    [Theory]
+    [InlineData("Progress", "p70 p71 22 23 21 24")]
+    [InlineData("-Progress", "p70 p71 21 23 22 24")]
+    public void The_order_by_progress_has_projects_without_tasks_last(string sort, string rows)
+    {
+        UseLanguage("en");
+        Dictionary<long, (int Count, int Completed)> tasks = new() { [LAUNCH] = (4, 3), [SHOP] = (50, 10), [BRAND] = (10, 5) };
+        Answer(PORTFOLIO with { Projects = PORTFOLIO.Projects.Select(row => row with { Headline = row.Headline with { TaskCount = tasks.GetValueOrDefault(row.ProjectId).Count, CompletedTaskCount = tasks.GetValueOrDefault(row.ProjectId).Completed } }).ToList() });
+
+        Assert.Equal(rows, Rows(Show($"?{SortAddress.QUERY}={sort}")));
     }
 
     [Fact]
@@ -254,6 +329,63 @@ public sealed class PortfolioFilterScreenTests : LocalisedContextBase
 
         Assert.Equal([$"nested-{SPRING}-project-{BRAND}", $"nested-{SPRING}-project-{LAUNCH}"], page.FindAll("tr.is-nested").Select(row => row.Id));
         Assert.Equal("2 of 4 projects", Count(page));
+    }
+
+    [Fact]
+    public void The_owners_and_teams_of_a_nested_portfolio_can_be_picked_once_it_is_opened_in_place()
+    {
+        UseLanguage("en");
+        PersonSummary huda = new(9, "Huda", "huda@alnoor.example");
+        PortfolioProjectRow ofHuda = Project((31, "Film"), (null, null, huda)) with { TeamId = 6, TeamName = "Cinema" };
+        PortfolioDetail inside = PORTFOLIO with { Id = SPRING, Portfolios = [Nested(AUTUMN, "Autumn")], Projects = [ofHuda, Project((32, "Poster"), (null, null, SARA))] };
+        PortfolioDetail deeper = PORTFOLIO with { Id = AUTUMN, Portfolios = [], Projects = [ofHuda with { ProjectId = 33, TeamId = 7, TeamName = "Deep" }] };
+        Server.Answer<IPortfolioService, long, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), id => id == SPRING ? inside : id == AUTUMN ? deeper : PORTFOLIO);
+        IRenderedComponent<PortfolioPage> page = Show();
+        Open(page, FilterField.ProjectOwner);
+        Assert.Empty(page.FindAll($"#filter-new-values-{huda.Id}"));
+
+        page.Find($"#portfolio-open-{SPRING}").Click();
+        page.Find($"#nested-{SPRING}-open-{AUTUMN}").Click();
+        Open(page, FilterField.ProjectTeam);
+        Assert.Equal(["Art", "Cinema", "Deep", "Games"], page.FindAll("#filter-new-values-options .filter-option-words").Select(Words));
+        Pick(page, (FilterField.ProjectOwner, [$"{huda.Id}"]));
+
+        Assert.Equal([$"nested-{SPRING}-portfolio-{AUTUMN}", $"nested-{AUTUMN}-project-33", $"nested-{SPRING}-project-31"], page.FindAll("tr.is-nested").Select(row => row.Id));
+        Assert.Empty(page.FindAll(".filter-chip.is-unavailable"));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_reader_sorts_a_portfolio_that_lists_only_nested_ones(string code)
+    {
+        UseLanguage(code);
+        Answer(PORTFOLIO with { CanEdit = false, Projects = [] });
+        IRenderedComponent<PortfolioPage> page = Show();
+
+        page.Find("#display-button").Click();
+        page.Find("#portfolio-sort-Name").Click();
+
+        Assert.Equal("p71 p70", Rows(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void The_numbers_beside_the_values_are_counted_once_until_the_filter_changes()
+    {
+        UseLanguage("en");
+        int counted = 0;
+        FilterOffer offer = new(FilterOf.Projects, PortfolioFilter.ChoicesOf(PORTFOLIO, null), PortfolioFilter.FIELDS) { CountOf = _ => ++counted };
+        IRenderedComponent<FilterBuilder> menu = Render<FilterBuilder>(parameters => parameters.Add(builder => builder.Offer, offer));
+        menu.Find("#filter-button").Click();
+        int once = counted;
+        Assert.Equal(menu.FindAll("#filter-new-values-options .filter-option-count").Count, once);
+
+        menu.Render(parameters => parameters.Add(builder => builder.Count, 3));
+        Assert.Equal(once, counted);
+        menu.Find("#filter-new-values-AtRisk").Click();
+
+        Assert.Equal(2 * once, counted);
     }
 
     [Theory]
@@ -393,8 +525,17 @@ public sealed class PortfolioFilterScreenTests : LocalisedContextBase
             page.Find($"#filter-new-values-{value}").Click();
     }
 
-    private static string Query(FilterCondition condition) =>
-        $"?{FilterAddress.QUERY}={Uri.EscapeDataString(FilterAddress.Write(new FilterGroup { Of = FilterOf.Projects, Conditions = [condition] })!)}";
+    private static FilterCondition On((FilterField Field, FilterOperator Compared) test, params string[] values) => new() { Field = test.Field, Operator = test.Compared, Values = [.. values] };
+
+    private static string Query(FilterCondition condition) => Query(new FilterGroup { Of = FilterOf.Projects, Conditions = [condition] });
+
+    private static string Query(FilterGroup filter) => $"?{FilterAddress.QUERY}={Uri.EscapeDataString(FilterAddress.Write(filter)!)}";
+
+    private string RowsWhere(FilterCondition condition) => Rows(Show(Query(condition)));
+
+    private string RowsWhere(FilterGroup filter) => Rows(Show(Query(filter)));
+
+    private void Answer(PortfolioDetail detail) => Server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), detail);
 
     private IRenderedComponent<PortfolioPage> Show(string query = "")
     {

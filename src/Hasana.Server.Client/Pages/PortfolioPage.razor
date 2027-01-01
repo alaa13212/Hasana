@@ -32,7 +32,8 @@
 <PortfolioFrame IsMissing="IsMissing" Detail="Detail" Context="detail">
     @{
         FilterOffer offer = OfferOf(detail);
-        PortfolioTableShape shape = ShapeOf(detail);
+        FilterGroup? asked = offer.Read(FilterText);
+        PortfolioTableShape shape = ShapeWith(detail, asked);
     }
     <PaneLayout>
         <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id" Crumbs="Crumbs">
@@ -74,7 +75,7 @@
 
         @if (detail.Rollup.ProjectCount > 0)
         {
-            <PortfolioStandingStrip Rollup="detail.Rollup" IsPicked="standing => PortfolioStandingFilter.IsIn(standing, offer.Read(FilterText))" OnTurn="standing => TurnStanding(standing, offer)"/>
+            <PortfolioStandingStrip Rollup="detail.Rollup" IsPicked="standing => PortfolioStandingFilter.IsIn(standing, asked)" OnTurn="standing => TurnStanding(standing, asked)"/>
         }
         <PortfolioGoals @key="@($"goals-{PortfolioId}")" Goals="detail.Goals"/>
 
@@ -85,7 +86,7 @@
             </ViewTabs>
         </div>
 
-        @if (detail.CanEdit || detail.Projects.Count > 0 || GroupableOf(detail).Count > 0 || !string.IsNullOrEmpty(FilterText))
+        @if (detail.CanEdit || detail.Projects.Count > 0 || detail.Portfolios.Count > 0 || !string.IsNullOrEmpty(FilterText))
         {
             <div class="view-toolbar">
                 @if (detail.CanEdit)
@@ -112,9 +113,9 @@
         else
         {
             <ItemMenus Id="portfolio-menus" Find="MenuOf">
-            <PortfolioTable Label="@detail.Name" Shape="shape" Groups="@(shape.GroupsOf(detail, Localizer["NoFieldValue"]))" OnOrder="OrderBy" OnDropped="DropAsync" Context="group">
+            <PortfolioTable @key="@($"table-{PortfolioId}")" Label="@detail.Name" Shape="shape" Groups="@(shape.GroupsOf(detail, Localizer["NoFieldValue"]))" OnOrder="OrderBy" OnDropped="DropAsync" Context="group">
                 <PortfolioRows Detail="detail" Group="group" Opened="_opened" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="shape" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
-                               OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
+                               OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync" OnNestedShown="OfferAlso"/>
             </PortfolioTable>
             </ItemMenus>
         }
@@ -129,6 +130,8 @@
 
     private PortfolioSummary? _parent;
     private FilterChoices? _choices;
+    private FilterOffer? _offer;
+    private OfferBasis _offerBasis;
     private readonly PortfolioOpenRows _opened = new();
     private bool _isMenuOpen;
     private bool _isRenaming;
@@ -217,6 +220,7 @@
     {
         _isRenaming = false;
         _choices = null;
+        _offer = null;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -256,11 +260,25 @@
     /// <summary>The page of <paramref name="parent" />, which this nested portfolio was opened from, as it was reached.</summary>
     private string PathOf(PortfolioSummary parent) => PortfolioLink.PathWithTrailOf(parent.Id, OpenedFrom[..^1]);
 
-    /// <summary>What the filter offers of <paramref name="detail" />, with the people and teams it named since the page was opened.</summary>
+    /// <summary>What the filter offers of <paramref name="detail" />, with the people and teams it named since the page was opened; the same one until what it counts from changes.</summary>
     private FilterOffer OfferOf(PortfolioDetail detail)
     {
-        _choices = PortfolioFilter.ChoicesOf(detail, _choices);
-        return new FilterOffer(FilterOf.Projects, _choices, PortfolioFilter.FIELDS) { CountOf = filter => ShapeWith(detail, filter).CountOf(detail).Shown };
+        OfferBasis basis = new(detail, IsCompletedShown, Me?.Id, Calendar, Calendar?.Today);
+        if (_offer is null || basis != _offerBasis)
+        {
+            _choices = PortfolioFilter.ChoicesOf(detail, _choices);
+            _offer = new FilterOffer(FilterOf.Projects, _choices, PortfolioFilter.FIELDS) { CountOf = filter => ShapeWith(detail, filter).CountOf(detail).Shown };
+            _offerBasis = basis;
+        }
+
+        return _offer;
+    }
+
+    /// <summary>Has the filter offer the people and teams of <paramref name="nested" />, opened in place, too.</summary>
+    private void OfferAlso(PortfolioDetail nested)
+    {
+        _choices = PortfolioFilter.ChoicesOf(nested, _choices);
+        _offer = null;
     }
 
     /// <summary>What the page shows of <paramref name="detail" /> under the filter of the address.</summary>
@@ -273,14 +291,14 @@
         GroupField = GroupFieldOf(detail),
     };
 
-    /// <summary>The order and the grouping picked for the items of <paramref name="detail" />, in words.</summary>
+    /// <summary>The order and the grouping picked in place of those of <paramref name="detail" /> itself, in words.</summary>
     private List<string> PickedOf(PortfolioDetail detail)
     {
         List<string> picked = [];
         if (Ordering != PortfolioOrdering.NONE)
             picked.Add(Localizer["SortedBy", Localizer.Name(Ordering.By).Isolated()]);
 
-        if (GroupFieldOf(detail) is { } field)
+        if (GroupFieldOf(detail) is { } field && field.Id != detail.GroupFieldId)
             picked.Add(Localizer["GroupedBy", field.Name.Isolated()]);
 
         return picked;
@@ -333,8 +351,8 @@
 
     private void WriteFilter(string? text) => Write(FilterAddress.QUERY, FilterAddress.Read(text) is { IsEmpty: true } ? null : text);
 
-    /// <summary>Has the filter ask for the projects <paramref name="standing" /> counts, or no more when it does.</summary>
-    private void TurnStanding(PortfolioStanding standing, FilterOffer offer) => WriteFilter(FilterAddress.Write(PortfolioStandingFilter.Turned(standing, offer.Read(FilterText))));
+    /// <summary>Has the filter <paramref name="asked" /> ask for the projects <paramref name="standing" /> counts, or no more when it does.</summary>
+    private void TurnStanding(PortfolioStanding standing, FilterGroup? asked) => WriteFilter(FilterAddress.Write(PortfolioStandingFilter.Turned(standing, asked)));
 
     /// <summary>Puts <paramref name="value" /> into the page's address, null to take it out.</summary>
     private void Write(string query, string? value) => Navigation.Replace(Navigation.GetUriWithQueryParameter(query, value));
@@ -433,4 +451,7 @@
         PortfolioNameForm form = new() { PortfolioId = PortfolioId, Name = name };
         return ActAsync(() => Changes.MakeAsync(detail => detail.Renamed(name), () => PortfolioService.RenameAsync(form, CancellationToken.None)));
     }
+
+    /// <summary>What the numbers of a <see cref="FilterOffer" /> are counted from.</summary>
+    private readonly record struct OfferBasis(PortfolioDetail Detail, bool IsCompletedShown, long? PersonId, WorkingCalendar? Calendar, DateOnly? Today);
 }

@@ -12,7 +12,6 @@ public static class PaletteMatch
     public const string BEST_KEY = "PaletteBest";
 
     private const string WORD_START = " ";
-    private const int MIN_PART_LENGTH = 3;
 
     /// <summary>
     ///     Those of <paramref name="groups" /> with entries that match <paramref name="query" />, each with its best first and no more than a group holds, in the order of their best entry:
@@ -64,11 +63,11 @@ public static class PaletteMatch
         if (words.StartsWithWords(typed))
             return words.Length == typed.Length ? NameMatch.Whole : NameMatch.Start;
 
-        string starts = WORD_START + SearchFolding.Index(name);
-        if (starts.HoldsWords(WORD_START + typed))
+        string index = SearchFolding.Index(name);
+        if ((WORD_START + index).HoldsWords(WORD_START + typed))
             return NameMatch.Word;
 
-        return terms.All(term => term.Variants.Any(variant => starts.HoldsWords(variant.Length < MIN_PART_LENGTH ? WORD_START + variant : variant))) ? NameMatch.Part : null;
+        return terms.StandIn(index) ? NameMatch.Part : null;
     }
 
     private static string WordsOf(IEnumerable<SearchTerm> terms) => string.Join(WORD_START, terms.Select(term => term.Variants[0]));

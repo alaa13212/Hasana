@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Search;
 using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Components;
@@ -115,8 +116,8 @@ public sealed class PortfolioFilter(FilterGroup asked, PortfolioFilterReader rea
         if (FilterFields.IsUnary(condition.Operator))
             return name.Length == 0 == (condition.Operator == FilterOperator.IsEmpty);
 
-        string[] words = condition.Values[0].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return words.Length == 0 ? null : words.All(word => name.HoldsWords(word)) == (condition.Operator == FilterOperator.Contains);
+        IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(condition.Values[0]);
+        return terms.Count == 0 ? null : terms.StandIn(SearchFolding.Index(name)) == (condition.Operator == FilterOperator.Contains);
     }
 
     private static string KeyOf(long id) => id.ToString(CultureInfo.InvariantCulture);

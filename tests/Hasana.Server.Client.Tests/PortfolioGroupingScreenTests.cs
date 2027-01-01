@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Filtering;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -112,6 +113,8 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         Answer(PORTFOLIO with { CanEdit = false, GroupFieldId = RISK });
         IRenderedComponent<PortfolioPage> page = Show();
         Assert.Equal(3, Titles(page).Count);
+        Assert.Equal("Display", page.Find("#display-button").GetAttribute("aria-label"));
+        Assert.DoesNotContain("filter-on", page.Find("#display-button").ClassList);
 
         page.Find("#display-button").Click();
         page.Find("#group-by-None").Click();
@@ -168,6 +171,18 @@ public sealed class PortfolioGroupingScreenTests : LocalisedContextBase
         page.Find("#display-button").Click();
 
         Assert.Empty(page.FindAll("[id^=group-by-]"));
+    }
+
+    [Fact]
+    public void The_groups_hold_what_the_filter_lets_through_in_the_order_picked()
+    {
+        UseLanguage("en");
+        FilterCondition not23 = new() { Field = FilterField.ProjectName, Operator = FilterOperator.DoesNotContain, Values = [$"{SHOP}"] };
+        string filter = Uri.EscapeDataString(FilterAddress.Write(new FilterGroup { Of = FilterOf.Projects, Conditions = [not23] })!);
+
+        IRenderedComponent<PortfolioPage> page = Show($"?{PortfolioLink.GROUP_BY_QUERY}={RISK}&{FilterAddress.QUERY}={filter}&{SortAddress.QUERY}=-Name");
+
+        Assert.Equal(["Low: 25 22", "عالية: 70 21", "No value: 24"], page.FindAll("tbody:has(.task-group-title)").Select(group => $"{group.QuerySelector(".task-group-title")!.Children[0].TextContent.Trim()}: {string.Join(' ', group.QuerySelectorAll("tr[id^=portfolio-p]").Select(row => row.Id!.Split('-')[^1]))}"));
     }
 
     [Theory]

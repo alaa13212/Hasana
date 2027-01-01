@@ -9,7 +9,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <EmptiedOnEscape Class="filter-values" BoxId="@BoxId" Words="@Words" OnEmpty="() => _typed = string.Empty">
-    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(option => option.ToMenuOption(IsPicked(option)) with { Count = Setup.CountOf?.Invoke(WithAlone(option)) }).ToList(); }
+    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(option => option.ToMenuOption(IsPicked(option)) with { Count = CountBeside(option) }).ToList(); }
     @if (IsSearched)
     {
         <FilterBox Id="@BoxId" Label="@Localizer["FilterFindValue"]" Words="@_typed" WordsChanged="typed => _typed = typed" ListId="@Id" Found="@(Words.Length == 0 ? [] : shown)" OnEnter="PickFirstAsync" OnDown="FocusListAsync"/>
@@ -39,6 +39,8 @@
     private const int MAX_UNSEARCHED = 10;
 
     private readonly List<FilterDate> _written = new();
+    private readonly Dictionary<(FilterOperator Operator, string Key), int> _counts = new();
+    private FilterEditorSetup? _counted;
     private FilterOptionList? _list;
     private string _typed = string.Empty;
 
@@ -97,6 +99,24 @@
     private bool IsLeftOut(FilterValueOption option) => Setup.IsFromElsewhere(Condition, option.Key) && !IsPicked(option) && !Listed.HasShown(ListKey, option.Key);
 
     private bool IsPicked(FilterValueOption option) => IsOn && option.IsIn(Condition);
+
+    /// <summary>The number beside <paramref name="option" />, counted once for each <see cref="Setup" />; null where it is not known.</summary>
+    private int? CountBeside(FilterValueOption option)
+    {
+        if (Setup.CountOf is not { } countOf)
+            return null;
+
+        if (!ReferenceEquals(_counted, Setup))
+        {
+            _counts.Clear();
+            _counted = Setup;
+        }
+
+        if (!_counts.TryGetValue((Condition.Operator, option.Key), out int count))
+            _counts[(Condition.Operator, option.Key)] = count = countOf(WithAlone(option));
+
+        return count;
+    }
 
     /// <summary>The condition asking for <paramref name="option" /> alone, compared as it is.</summary>
     private FilterCondition WithAlone(FilterValueOption option)

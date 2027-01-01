@@ -8,6 +8,8 @@ public abstract class FilterEditingBase : ActingComponentBase
 {
     private string? _readText;
     private FilterChoices? _choices;
+    private FilterEditorSetup? _setup;
+    private SetupBasis _setupBasis;
 
     /// <summary>What the control's element ids start with.</summary>
     [Parameter]
@@ -44,13 +46,18 @@ public abstract class FilterEditingBase : ActingComponentBase
     /// <summary>What the filter narrows.</summary>
     protected FilterOf Of => Filter?.Of ?? Offer?.Of ?? FilterOf.Tasks;
 
-    /// <summary>What the editors of the filter offer; null until the choices are read.</summary>
-    protected FilterEditorSetup? Setup => Choices is null ? null : new FilterEditorSetup(Choices, ProjectId is not null, Of)
+    /// <summary>What the editors of the filter offer, the same one until that or the filter changes; null until the choices are read.</summary>
+    protected FilterEditorSetup? Setup
     {
-        Offered = Offer?.Fields,
-        HasMyTeams = Offer is null,
-        CountOf = Offer is { } offer ? condition => offer.CountWith(Filter, condition) : null,
-    };
+        get
+        {
+            SetupBasis basis = new(Choices, Offer, ProjectId is not null, Of, _readText);
+            if (_setup is null || basis != _setupBasis)
+                (_setup, _setupBasis) = (SetupOf(basis), basis);
+
+            return _setup;
+        }
+    }
 
     [Inject]
     private IFilterChoiceMemory Remembered { get; set; } = null!;
@@ -116,5 +123,15 @@ public abstract class FilterEditingBase : ActingComponentBase
         return TextChanged.InvokeAsync(written);
     }
 
+    private FilterEditorSetup? SetupOf(SetupBasis basis) => basis.Choices is not { } choices ? null : new FilterEditorSetup(choices, basis.IsInProject, basis.Of)
+    {
+        Offered = basis.Offer?.Fields,
+        HasMyTeams = basis.Offer is null,
+        CountOf = basis.Offer is { } offer ? condition => offer.CountWith(Filter, condition) : null,
+    };
+
     private FilterGroup? Read(string? text) => Offer is { } offer ? offer.Read(text) : FilterAddress.Read(text);
+
+    /// <summary>What <see cref="Setup" /> is made from, with the filter as the address writes it.</summary>
+    private readonly record struct SetupBasis(FilterChoices? Choices, FilterOffer? Offer, bool IsInProject, FilterOf Of, string? Text);
 }

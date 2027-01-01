@@ -13,7 +13,7 @@
     {
         <tr class="is-nested"><td colspan="@Shape.ColumnCount"><RefusalAlert Refusal="Refusal"/></td></tr>
     }
-    <PortfolioRows Detail="detail" OpenedFromIds="OpenedFromIds" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth" OnEdit="EditAsync"/>
+    <PortfolioRows Detail="detail" OpenedFromIds="OpenedFromIds" IdPrefix="@($"nested-{PortfolioId}")" Shape="Shape" Depth="Depth" OnEdit="EditAsync" OnNestedShown="OnShown"/>
 }
 else
 {
@@ -22,6 +22,9 @@ else
 
 @code {
     private readonly ShownWithChanges<PortfolioDetail> _changes;
+
+    /// <summary>What <see cref="OnShown" /> was told of last; null for nothing yet.</summary>
+    private PortfolioDetail? _told;
 
     /// <summary>The id of the nested portfolio whose items are listed in place.</summary>
     [Parameter, EditorRequired]
@@ -39,6 +42,10 @@ else
     [Parameter, EditorRequired]
     public int Depth { get; set; }
 
+    /// <summary>Runs with this portfolio, and with each one opened in place in it, once its rows show or change.</summary>
+    [Parameter]
+    public EventCallback<PortfolioDetail> OnShown { get; set; }
+
     protected override ReadSource LoadsFor => new(this, PortfolioId);
 
     protected override IEnumerable<LiveItem> Watching =>
@@ -47,6 +54,16 @@ else
     public NestedPortfolioRows() => _changes = new ShownWithChanges<PortfolioDetail>(StateHasChanged);
 
     protected override Task ReadAsync(CancellationToken cancellationToken) => _changes.ReadAsync(() => PortfolioService.GetPortfolioAsync(PortfolioId, cancellationToken));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_changes.Shown is not { } shown || ReferenceEquals(shown, _told))
+            return;
+
+        _told = shown;
+        await OnShown.InvokeAsync(shown);
+    }
 
     private Task EditAsync(ProjectEditBase edit) => ActAsync(() => _changes.MakeAsync(detail => detail.With(edit), () => Editor.SendAsync(edit)));
 }

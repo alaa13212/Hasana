@@ -53,7 +53,7 @@ public sealed record QuickFilter(string Key, IReadOnlyList<FilterCondition> Cond
     /// <summary>The condition that a project is late.</summary>
     public static FilterCondition LateProjects() => new() { Field = FilterField.ProjectLate, Operator = FilterOperator.Is };
 
-    /// <summary>Whether <paramref name="filter" /> holds every condition for each task it lets through.</summary>
+    /// <summary>Whether <paramref name="filter" /> holds every condition for everything it lets through.</summary>
     public bool IsOnIn(FilterGroup? filter) => filter is { IsEvery: true } && Conditions.All(condition => filter.Conditions.Exists(condition.AsksSameAs));
 
     /// <summary><paramref name="filter" /> without the conditions; null when nothing is left.</summary>
