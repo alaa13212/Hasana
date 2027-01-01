@@ -35,7 +35,6 @@
         {
             <UnscheduledToggle PanelId="@UNSCHEDULED_ID" Count="_unscheduled.Count" @bind-IsOpen="_isUnscheduledOpen"/>
         }
-        @Tools
     </div>
     @if (_isAdding)
     {
@@ -170,10 +169,6 @@ else
     /// <summary>What shows the changes made here at once.</summary>
     [Parameter, EditorRequired]
     public ShownWithChanges<ProjectDetail> Changes { get; set; } = null!;
-
-    /// <summary>What picks the tasks shown, at the end of the toolbar; null for nothing.</summary>
-    [Parameter]
-    public RenderFragment? Tools { get; set; }
 
     /// <summary>Whether a filter narrows the tasks.</summary>
     [Parameter]

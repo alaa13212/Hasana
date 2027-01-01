@@ -16,7 +16,7 @@
         <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
     </div>
 }
-else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || filter.Of == FilterOf.Projects))
+else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || filter.Of == FilterOf.Projects || ClearsQuick))
 {
     <div id="@($"{Id}-chips")" class="filter-chips" role="group" aria-label="@Localizer["FilterActive"]">
         @if (IsTooLarge)
@@ -86,7 +86,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
                 @RemoveButton($"{id}-remove", words, () => LeaveOutAsync(EmptyAsNone(filter.WithoutGroup(inner))))
             </span>
         }
-        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs filter-clear" Text="@Localizer[ClearsQuick ? "FilterClearAll" : "FilterClear"]" OnClick="ClearAsync"/>
     </div>
 }
 
@@ -107,6 +107,10 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
     /// <summary>The quick filters the page shows as pressed buttons, whose conditions get no chip.</summary>
     [Parameter]
     public IReadOnlyList<QuickFilter> QuickFilters { get; set; } = [];
+
+    /// <summary>Whether the button that clears the filter shows for pressed quick filters alone too.</summary>
+    [Parameter]
+    public bool ClearsQuick { get; set; }
 
     /// <summary>What is said of a filter that cannot be read; null for that everything is shown.</summary>
     [Parameter]

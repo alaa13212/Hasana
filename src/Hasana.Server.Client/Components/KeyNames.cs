@@ -27,6 +27,8 @@ public static class KeyNames
 
     public const string SHIFT = "Shift";
 
+    public const string TAB = "Tab";
+
     /// <summary>The arrow key that reads on in the language of the interface.</summary>
     public static string Onward => Language.Current.Direction == TextDirection.Ltr ? ARROW_RIGHT : ARROW_LEFT;
 

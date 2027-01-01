@@ -1,7 +1,7 @@
-namespace Hasana.Infrastructure.Mentions;
+namespace Hasana.Domain.Search;
 
 /// <summary>How well the name of something matches what was typed, the best first.</summary>
-internal enum MentionMatch
+public enum NameMatch
 {
     /// <summary>The task whose number was typed.</summary>
     Number,
@@ -12,9 +12,9 @@ internal enum MentionMatch
     /// <summary>The start of the name.</summary>
     Start,
 
-    /// <summary>The start of a later word.</summary>
+    /// <summary>The words typed, in their order, from the start of a later word.</summary>
     Word,
 
-    /// <summary>Another way search finds it by.</summary>
-    Other,
+    /// <summary>Every word typed, anywhere or in any order, or in what else search finds it by.</summary>
+    Part,
 }

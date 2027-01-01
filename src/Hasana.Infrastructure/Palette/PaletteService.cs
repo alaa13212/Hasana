@@ -4,6 +4,7 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Pins;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -35,19 +36,21 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             return [];
 
         MentionableItems items = new(db, scope, null);
-        MentionWords words = new(form.Text.Trim(), terms);
+        Typed typed = new(new MentionWords(form.Text.Trim(), terms), form.Recent.Take(PaletteForm.MAX_RECENT_COUNT).ToList());
+        IQueryable<Pin> pins = db.Pins.Where(pin => pin.PersonId == scope.PersonId);
         return
         [
-            .. await DescribeProjectsAsync(await FirstOfAsync(ProjectsOf(scope), words, cancellationToken), cancellationToken),
-            .. (await FirstOfAsync(items.Of(MentionKind.Team), words, cancellationToken)).Select(team => PaletteItem.From(team, new PaletteItemReadout(PaletteKind.Team, team.IsClosed, null))),
-            .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Person), words, cancellationToken),
+            .. await DescribeProjectsAsync(await FirstOfAsync(ProjectsOf(scope), typed.Among(MentionKind.Project), cancellationToken), cancellationToken),
+            .. (await FirstOfAsync(Pinnable(items.Of(MentionKind.Team), pins.Select(pin => pin.TeamId)), typed.Among(null), cancellationToken))
+                .Select(team => PaletteItem.From(team.Item, team.ReadoutOf(PaletteKind.Team))),
+            .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Person), typed.Among(null), cancellationToken),
                 new Places(PaletteKind.Person, db.People.Select(person => new Placed { Id = person.Id, Place = person.Email })), cancellationToken),
-            .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks.RankTasks(words), cancellationToken), new TaskReading(scope, words.Number), cancellationToken),
-            .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Portfolio), words, cancellationToken),
+            .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks.RankTasks(typed.Words), typed.Among(MentionKind.Task), cancellationToken), scope, cancellationToken),
+            .. await DescribeAsync(await FirstOfAsync(Pinnable(items.Of(MentionKind.Portfolio), pins.Select(pin => pin.PortfolioId)), typed.Among(null), cancellationToken),
                 new Places(PaletteKind.Portfolio, db.Portfolios.Select(portfolio => new Placed { Id = portfolio.Id, Place = portfolio.Team.Name })), cancellationToken),
-            .. await DescribeAsync(await FirstOfAsync(GoalsOf(scope), words, cancellationToken),
+            .. await DescribeAsync(await FirstOfAsync(GoalsOf(scope), typed.Among(null), cancellationToken),
                 new Places(PaletteKind.Goal, db.Goals.Select(goal => new Placed { Id = goal.Id, Place = goal.Team == null ? null : goal.Team.Name })), cancellationToken),
-            .. await DescribeAsync(await FirstOfAsync(FormsOf(scope), words, cancellationToken),
+            .. await DescribeAsync(await FirstOfAsync(FormsOf(scope), typed.Among(null), cancellationToken),
                 new Places(PaletteKind.Form, db.Forms.Select(item => new Placed { Id = item.Id, Place = item.Project.Team.Name, LinkKey = item.LinkKey })), cancellationToken),
         ];
     }
@@ -59,22 +62,35 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
-    private static long[] IdsOf(IReadOnlyList<NamedCandidate> found) => found.Select(item => item.Id).ToArray();
+    private static long[] IdsOf(IReadOnlyList<Found> found) => found.Select(item => item.Item.Id).ToArray();
 
-    /// <summary>The first few of <paramref name="items" /> whose name has every one of <paramref name="words" />, the open ones first and the best match first among each.</summary>
-    private static Task<List<T>> FirstOfAsync<T>(IQueryable<T> items, MentionWords words, CancellationToken cancellationToken) where T : NamedCandidate =>
-        FirstOfAsync(items.Rank(words), cancellationToken);
+    /// <summary>The first few of <paramref name="items" /> whose name has every one of the words of <paramref name="sought" />, the best match first.</summary>
+    private static Task<IReadOnlyList<Found>> FirstOfAsync<T>(IQueryable<T> items, Sought sought, CancellationToken cancellationToken) where T : NamedCandidate =>
+        FirstOfAsync(items.Rank(sought.Words), sought, cancellationToken);
 
-    /// <summary>The first few of <paramref name="found" />: the task whose number was typed, then the open ones, the best match first among each.</summary>
-    private static Task<List<T>> FirstOfAsync<T>(IQueryable<RankedCandidate<T>> found, CancellationToken cancellationToken) where T : NamedCandidate =>
-        found
-            .OrderBy(ranked => ranked.Match != MentionMatch.Number)
+    /// <summary>The first few of <paramref name="found" /> by <see cref="PaletteRank" />, then the open ones before the closed and the pinned before the others.</summary>
+    private static async Task<IReadOnlyList<Found>> FirstOfAsync<T>(IQueryable<RankedCandidate<T>> found, Sought sought, CancellationToken cancellationToken) where T : NamedCandidate
+    {
+        long[] opened = sought.OpenedIds;
+        List<RankedCandidate<T>> first = await found
+            .OrderBy(ranked => ranked.Match == NameMatch.Number ? PaletteRank.NUMBERED : (int)ranked.Match * PaletteRank.STEP - (opened.Contains(ranked.Item.Id) ? PaletteRank.OPENED_LATELY_LIFT : 0))
             .ThenBy(ranked => ranked.Item.IsClosed)
-            .ThenBy(ranked => ranked.Match)
             .ThenByDescending(ranked => ranked.Item.IsPreferred)
             .ThenBy(ranked => ranked.Item.Name)
             .ThenBy(ranked => ranked.Item.Id)
-            .Take(PaletteForm.MAX_COUNT).Select(ranked => ranked.Item).ToListAsync(cancellationToken);
+            .Take(PaletteForm.MAX_COUNT).ToListAsync(cancellationToken);
+        return first.Select(ranked => new Found(ranked.Item, sought.Words.MatchOf(ranked))).ToList();
+    }
+
+    /// <summary><paramref name="items" />, those with one of <paramref name="pinnedIds" /> preferred.</summary>
+    private static IQueryable<NamedCandidate> Pinnable(IQueryable<NamedCandidate> items, IQueryable<long?> pinnedIds) => items.Select(item => new NamedCandidate
+    {
+        Id = item.Id,
+        Name = item.Name,
+        SearchText = item.SearchText,
+        IsClosed = item.IsClosed,
+        IsPreferred = pinnedIds.Contains(item.Id),
+    });
 
     /// <summary>The projects the person may read, those they pinned preferred.</summary>
     private IQueryable<MentionCandidate> ProjectsOf(ReadScope scope) => db.Projects.Where(scope.Projects).Select(project => new MentionCandidate
@@ -103,8 +119,8 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         long[] projectIds = links.IdsOf(MentionKind.Project);
         List<MentionCandidate> tasks = taskIds.Length == 0 ? [] : await new MentionableItems(db, scope, null).Tasks.Where(task => taskIds.Contains(task.Id)).ToListAsync(cancellationToken);
         List<MentionCandidate> projects = projectIds.Length == 0 ? [] : await ProjectsOf(scope).Where(project => projectIds.Contains(project.Id)).ToListAsync(cancellationToken);
-        Dictionary<(PaletteKind, long), PaletteItem> found = (await DescribeTasksAsync(tasks, new TaskReading(scope, null), cancellationToken))
-            .Concat(await DescribeProjectsAsync(projects, cancellationToken)).ToDictionary(item => (item.Kind, item.Id));
+        Dictionary<(PaletteKind, long), PaletteItem> found = (await DescribeTasksAsync(tasks.Select(Found.Unasked).ToList(), scope, cancellationToken))
+            .Concat(await DescribeProjectsAsync(projects.Select(Found.Unasked).ToList(), cancellationToken)).ToDictionary(item => (item.Kind, item.Id));
         return links.Select(link => found.GetValueOrDefault((KindOf(link.Kind), link.Id))).OfType<PaletteItem>().ToList();
     }
 
@@ -121,26 +137,36 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             : await db.SavedSearches.Where(search => search.OwnerId == scope.PersonId).OrderBy(search => search.Position).ThenBy(search => search.Id)
                 .Select(PaletteItem.FROM_SAVED_SEARCH).ToListAsync(cancellationToken);
 
-    private async Task<IEnumerable<PaletteItem>> DescribeTasksAsync(IReadOnlyList<MentionCandidate> found, TaskReading reading, CancellationToken cancellationToken)
+    private async Task<IEnumerable<PaletteItem>> DescribeTasksAsync(IReadOnlyList<Found> found, ReadScope scope, CancellationToken cancellationToken)
     {
-        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(reading.Scope, IdsOf(found), cancellationToken)).ToDictionary(page => page.Id);
-        return found.Where(task => pages.ContainsKey(task.Id))
-            .Select(task => PaletteItem.From(task, new PaletteItemReadout(PaletteKind.Task, task.IsClosed, pages[task.Id].PageProjectName, pages[task.Id].PageProjectId, IsNumbered: task.Id == reading.Number)));
+        Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, IdsOf(found), cancellationToken)).ToDictionary(page => page.Id);
+        return found.Where(task => pages.ContainsKey(task.Item.Id))
+            .Select(task => PaletteItem.From(task.Item, task.ReadoutOf(PaletteKind.Task) with { Place = pages[task.Item.Id].PageProjectName, ProjectId = pages[task.Item.Id].PageProjectId }));
     }
 
-    private Task<IReadOnlyList<PaletteItem>> DescribeProjectsAsync(IReadOnlyList<MentionCandidate> found, CancellationToken cancellationToken) =>
+    private Task<IReadOnlyList<PaletteItem>> DescribeProjectsAsync(IReadOnlyList<Found> found, CancellationToken cancellationToken) =>
         DescribeAsync(found, new Places(PaletteKind.Project, db.Projects.Select(project => new Placed { Id = project.Id, Place = project.Team.Name })), cancellationToken);
 
     /// <summary><paramref name="found" />, each with what <paramref name="places" /> tells it apart by, without those gone since they were found.</summary>
-    private static async Task<IReadOnlyList<PaletteItem>> DescribeAsync(IReadOnlyList<NamedCandidate> found, Places places, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<PaletteItem>> DescribeAsync(IReadOnlyList<Found> found, Places places, CancellationToken cancellationToken)
     {
         if (found.Count == 0)
             return [];
 
         long[] ids = IdsOf(found);
         Dictionary<long, Placed> known = await places.Rows.Where(placed => ids.Contains(placed.Id)).ToDictionaryAsync(placed => placed.Id, cancellationToken);
-        return found.Where(item => known.ContainsKey(item.Id))
-            .Select(item => PaletteItem.From(item, new PaletteItemReadout(places.Kind, item.IsClosed, known[item.Id].Place, LinkKey: known[item.Id].LinkKey))).ToList();
+        return found.Where(item => known.ContainsKey(item.Item.Id))
+            .Select(item => PaletteItem.From(item.Item, item.ReadoutOf(places.Kind) with { Place = known[item.Item.Id].Place, LinkKey = known[item.Item.Id].LinkKey })).ToList();
+    }
+
+    /// <summary>An item that is listed; <c>Match</c> is null while nothing is typed.</summary>
+    private sealed record Found(NamedCandidate Item, NameMatch? Match)
+    {
+        /// <summary><paramref name="item" />, listed while nothing is typed.</summary>
+        public static Found Unasked(NamedCandidate item) => new(item, null);
+
+        /// <summary>What an item of <paramref name="kind" /> shows, without where it is.</summary>
+        public PaletteItemReadout ReadoutOf(PaletteKind kind) => new(kind, Item.IsClosed, null, IsPinned: Item.IsPreferred, Match: Match);
     }
 
     /// <summary>What tells the item with <c>Id</c> from others of its name.</summary>
@@ -157,6 +183,13 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
     /// <summary>What tells the items of <c>Kind</c> apart.</summary>
     private readonly record struct Places(PaletteKind Kind, IQueryable<Placed> Rows);
 
-    /// <summary>What the person may read and the number of the task they typed; null for none.</summary>
-    private readonly record struct TaskReading(ReadScope Scope, long? Number);
+    /// <summary>The words typed, and the ids of what the person opened lately of the kind they are looked for in.</summary>
+    private readonly record struct Sought(MentionWords Words, long[] OpenedIds);
+
+    /// <summary>The words typed and what the person opened lately.</summary>
+    private readonly record struct Typed(MentionWords Words, IReadOnlyList<MentionLink> Opened)
+    {
+        /// <summary>The words as looked for among the items of <paramref name="kind" />, null for a kind never counted as opened lately.</summary>
+        public Sought Among(MentionKind? kind) => new(Words, kind is { } counted ? Opened.IdsOf(counted) : []);
+    }
 }

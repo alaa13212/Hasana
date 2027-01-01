@@ -270,24 +270,24 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "Group", "Group: \u2068Platform\u2069", "No grouping", "Assignee", "Status", "Due date", "Completed on")]
-    [InlineData("ar", "تجميع", "التجميع: \u2068Platform\u2069", "بدون تجميع", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإكمال")]
+    [InlineData("en", "Display", "Display: \u2068Group: \u2068Platform\u2069\u2069", "No grouping", "Assignee", "Status", "Due date", "Completed on")]
+    [InlineData("ar", "العرض", "العرض: \u2068التجميع: \u2068Platform\u2069\u2069", "بدون تجميع", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإكمال")]
     public void The_menu_offers_what_tasks_group_by_and_a_pick_stays_in_the_address(string code, string closed, string picked, params string[] fixedChoices)
     {
         UseLanguage(code);
         Serve(Holding([OnPlatform(11, 51)], []) with { GroupField = PLATFORMS });
         IRenderedComponent<ProjectPage> page = Show();
-        Assert.Equal(closed, page.Find("#group-menu").TextContent.Trim());
+        Assert.Equal(closed, page.Find("#display-button").TextContent.Trim());
 
-        page.Find("#group-menu").Click();
-        Assert.Equal([.. fixedChoices, "Platform"], page.FindAll("#group-panel button").Select(choice => choice.TextContent.Trim()));
+        page.Find("#display-button").Click();
+        Assert.Equal([.. fixedChoices, "Platform"], page.FindAll("#display-menu button[id^=group-by-]").Select(choice => choice.TextContent.Trim()));
         AssertFitsAPhone(page);
         page.Find("#group-by-field-5").Click();
 
         page.WaitForAssertion(() => Assert.Equal(["Android 1"], Titles(page)));
         Assert.Contains($"by={PLATFORM}", Navigation.Uri);
         Assert.Equal(PLATFORM, ProjectLoads()[^1].GroupFieldId);
-        Assert.Equal(picked, page.Find("#group-menu").GetAttribute("aria-label"));
+        Assert.Equal(picked, page.Find("#display-button").GetAttribute("aria-label"));
     }
 
     [Theory]
@@ -305,7 +305,7 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.Equal(["Huda Zaid 1"], Titles(page)));
         Assert.Contains("by=Assignee", Navigation.Uri);
-        page.Find("#group-menu").Click();
+        page.Find("#display-button").Click();
         page.Find("#group-by-None").Click();
 
         Assert.Empty(Titles(page));
@@ -325,20 +325,20 @@ public sealed class GroupedTasksScreenTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal("Group", page.Find("#group-menu").TextContent.Trim());
+        Assert.Equal("Display", page.Find("#display-button").GetAttribute("aria-label"));
         Assert.Empty(Titles(page));
     }
 
     [Theory]
     [InlineData("en", "Section order", "Name", "Assignee", "Status", "Due date", "Created on")]
     [InlineData("ar", "ترتيب القسم", "الاسم", "المُسنَد إليه", "الحالة", "تاريخ الاستحقاق", "تاريخ الإنشاء")]
-    public void The_sort_menu_offers_the_new_orders(string code, params string[] offered)
+    public void Display_offers_the_new_orders(string code, params string[] offered)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
 
-        page.Find("#sort-menu").Click();
-        List<string> choices = page.FindAll("#sort-panel button[id^=task-sort-]").Select(choice => choice.TextContent.Trim()).ToList();
+        page.Find("#display-button").Click();
+        List<string> choices = page.FindAll("#display-menu button[id^=task-sort-]").Select(choice => choice.TextContent.Trim()).ToList();
 
         Assert.Subset(choices.ToHashSet(), offered.ToHashSet());
         AssertFitsAPhone(page);

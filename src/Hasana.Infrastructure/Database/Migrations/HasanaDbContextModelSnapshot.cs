@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231232909_ReviewProgressCounts";
+    public override string LastMigrationId => "20270101022736_SortViewsByField";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -10853,6 +10853,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(30)")
                     .HasColumnName("sort");
 
+                b.Property<long?>("SortFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("sort_field_id");
+
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
@@ -14967,7 +14971,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_task_field_values_custom_field_options_option_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
-                    .WithMany()
+                    .WithMany("FieldValues")
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
@@ -15717,6 +15721,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Descendants");
 
                 b.Navigation("DuePauses");
+
+                b.Navigation("FieldValues");
 
                 b.Navigation("Followers");
 

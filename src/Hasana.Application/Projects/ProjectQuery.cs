@@ -50,7 +50,7 @@ public sealed class ProjectQuery
     /// <summary>The date completed work counts from, which wins over <see cref="WindowDays" />; null for none.</summary>
     public DateOnly? Since { get; set; }
 
-    /// <summary>The filter builder's conditions, on top of the completion filter; null for none.</summary>
+    /// <summary>The filter builder's conditions, on top of the completion filter, which gives way where <see cref="AskedCompletion" /> says; null for none.</summary>
     public FilterGroup? Where { get; set; }
 
     /// <summary>How to order tasks in each section.</summary>
@@ -58,4 +58,7 @@ public sealed class ProjectQuery
 
     /// <summary>Whether to reverse the chosen sort order.</summary>
     public bool IsSortDescending { get; set; }
+
+    /// <summary>The id of the project's Custom field to order by for <see cref="TaskSort.Field" />; one the project does not list leaves the tasks in the section order.</summary>
+    public long? SortFieldId { get; set; }
 }

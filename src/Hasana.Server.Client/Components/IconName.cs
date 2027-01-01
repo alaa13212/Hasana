@@ -65,6 +65,8 @@ public enum IconName
 
     Columns,
 
+    Adjustments,
+
     Clock,
 
     Pause,

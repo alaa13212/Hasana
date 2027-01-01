@@ -65,7 +65,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty);
         IRenderedComponent<ProjectPage> page = Show();
-        await page.WaitForElement("#sort-menu").ClickAsync();
+        await page.WaitForElement("#display-button").ClickAsync();
         await page.Find("#task-sort-Position").ClickAsync();
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
@@ -78,7 +78,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync("?sort=DueDate");
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement("#sort-menu");
+        page.WaitForElement("#display-button");
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
 

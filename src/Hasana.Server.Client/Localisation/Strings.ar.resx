@@ -2025,6 +2025,9 @@
   <data name="FilterSummary" xml:space="preserve">
     <value>{0}، {1}</value>
   </data>
+  <data name="CompletedShownByFilter" xml:space="preserve">
+    <value>تظهر المهام المكتملة بسبب عامل التصفية</value>
+  </data>
   <data name="FilterLastDaysZero" xml:space="preserve">
     <value>آخر {0} يوم</value>
   </data>
@@ -5138,24 +5141,6 @@
   </data>
   <data name="DueVersusRequestedNoRequestedDate" xml:space="preserve">
     <value>لا يوجد تاريخ مطلوب</value>
-  </data>
-  <data name="ReadyFilters" xml:space="preserve">
-    <value>عوامل تصفية جاهزة</value>
-  </data>
-  <data name="ReadyFilterWaitingOnMe" xml:space="preserve">
-    <value>بانتظاري</value>
-  </data>
-  <data name="ReadyFilterRequestedByMe" xml:space="preserve">
-    <value>طلبتُها</value>
-  </data>
-  <data name="ReadyFilterInMyTeamsIntake" xml:space="preserve">
-    <value>في طلبات فريقي</value>
-  </data>
-  <data name="ReadyFilterLate" xml:space="preserve">
-    <value>متأخرة (دون انتظار المراجعة)</value>
-  </data>
-  <data name="ReadyFilterStaleApprovals" xml:space="preserve">
-    <value>موافقات قديمة</value>
   </data>
   <data name="NoFilterResults" xml:space="preserve">
     <value>لا توجد مهام تطابق عامل التصفية.</value>
@@ -9715,16 +9700,13 @@
     <value>{0} ({1})</value>
   </data>
   <data name="ShortcutOpenPalette" xml:space="preserve">
-    <value>تنفيذ إجراء أو إنشاء أو الانتقال إلى أي شيء باسمه</value>
-  </data>
-  <data name="CommandPalette" xml:space="preserve">
-    <value>لوحة الأوامر</value>
+    <value>البحث أو تنفيذ إجراء أو الإنشاء أو الانتقال إلى أي شيء</value>
   </data>
   <data name="PaletteGoalClosed" xml:space="preserve">
     <value>مغلق</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
-    <value>نفّذ أو أنشئ أو انتقل إلى أي شيء</value>
+    <value>ابحث أو انتقل إلى أي شيء</value>
   </data>
   <data name="PalettePages" xml:space="preserve">
     <value>الصفحات</value>
@@ -9732,17 +9714,50 @@
   <data name="PaletteAccount" xml:space="preserve">
     <value>الحساب</value>
   </data>
+  <data name="PaletteBest" xml:space="preserve">
+    <value>أفضل تطابق</value>
+  </data>
   <data name="PaletteRecent" xml:space="preserve">
     <value>المفتوحة مؤخرًا</value>
-  </data>
-  <data name="PaletteSearchFor" xml:space="preserve">
-    <value>البحث عن {0}</value>
   </data>
   <data name="PaletteNothing" xml:space="preserve">
     <value>لا يوجد هنا ما يحمل {0} في اسمه.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
     <value>تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.</value>
+  </data>
+  <data name="PaletteKinds" xml:space="preserve">
+    <value>الأنواع</value>
+  </data>
+  <data name="PaletteActions" xml:space="preserve">
+    <value>الإجراءات</value>
+  </data>
+  <data name="PaletteKindResults" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PaletteResultsInProject" xml:space="preserve">
+    <value>النتائج في المشروع: {0}</value>
+  </data>
+  <data name="PaletteResultsInTeam" xml:space="preserve">
+    <value>النتائج في الفريق: {0}</value>
+  </data>
+  <data name="PaletteResultsInIntake" xml:space="preserve">
+    <value>النتائج في طلبات الفريق: {0}</value>
+  </data>
+  <data name="PaletteHintMove" xml:space="preserve">
+    <value>تنقّل</value>
+  </data>
+  <data name="PaletteHintOpen" xml:space="preserve">
+    <value>فتح</value>
+  </data>
+  <data name="PaletteHintKind" xml:space="preserve">
+    <value>النوع التالي</value>
+  </data>
+  <data name="PaletteHintResults" xml:space="preserve">
+    <value>كل النتائج</value>
+  </data>
+  <data name="PaletteHintClose" xml:space="preserve">
+    <value>إغلاق</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>في أي مكان</value>
@@ -16494,9 +16509,6 @@
   <data name="SearchNearSimilar" xml:space="preserve">
     <value>لا شيء يطابق «{0}». هذه أقرب النتائج:</value>
   </data>
-  <data name="SearchFindsNothing" xml:space="preserve">
-    <value>لم يُعثر على شيء. جرّب كلمات أقل.</value>
-  </data>
   <data name="SearchEverywhere" xml:space="preserve">
     <value>ابحث في مساحة العمل كلها</value>
   </data>
@@ -17939,5 +17951,131 @@
   </data>
   <data name="TaskStages" xml:space="preserve">
     <value>مراحل المهمة</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>العرض</value>
+  </data>
+  <data name="DisplaySet" xml:space="preserve">
+    <value>العرض: {0}</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>عرض</value>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>إخفاء</value>
+  </data>
+  <data name="OrderRising" xml:space="preserve">
+    <value>تصاعديًا</value>
+  </data>
+  <data name="OrderFalling" xml:space="preserve">
+    <value>تنازليًا</value>
+  </data>
+  <data name="SortByColumn" xml:space="preserve">
+    <value>ترتيب حسب {0}</value>
+  </data>
+  <data name="SortedRising" xml:space="preserve">
+    <value>مرتّب حسب {0}، تصاعديًا</value>
+  </data>
+  <data name="SortedFalling" xml:space="preserve">
+    <value>مرتّب حسب {0}، تنازليًا</value>
+  </data>
+  <data name="InSectionOrder" xml:space="preserve">
+    <value>بترتيب القسم</value>
+  </data>
+  <data name="FilterClearAll" xml:space="preserve">
+    <value>مسح الكل</value>
+  </data>
+  <data name="TasksShownZero" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOne" xml:space="preserve">
+    <value>مهمة واحدة</value>
+  </data>
+  <data name="TasksShownTwo" xml:space="preserve">
+    <value>مهمتان</value>
+  </data>
+  <data name="TasksShownFew" xml:space="preserve">
+    <value>{0} مهام</value>
+  </data>
+  <data name="TasksShownMany" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOther" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="TasksShownOfZero" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="TasksShownOfOne" xml:space="preserve">
+    <value>{0} من مهمة واحدة</value>
+  </data>
+  <data name="TasksShownOfTwo" xml:space="preserve">
+    <value>{0} من مهمتين</value>
+  </data>
+  <data name="TasksShownOfFew" xml:space="preserve">
+    <value>{0} من {1} مهام</value>
+  </data>
+  <data name="TasksShownOfMany" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="TasksShownOfOther" xml:space="preserve">
+    <value>{0} من {1} مهمة</value>
+  </data>
+  <data name="CompletedHiddenZero" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenOne" xml:space="preserve">
+    <value>مهمة مكتملة واحدة مخفية</value>
+  </data>
+  <data name="CompletedHiddenTwo" xml:space="preserve">
+    <value>مهمتان مكتملتان مخفيتان</value>
+  </data>
+  <data name="CompletedHiddenFew" xml:space="preserve">
+    <value>{0} مهام مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenMany" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="CompletedHiddenOther" xml:space="preserve">
+    <value>{0} مهمة مكتملة مخفية</value>
+  </data>
+  <data name="MoreHiddenZero" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenOne" xml:space="preserve">
+    <value>مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenTwo" xml:space="preserve">
+    <value>مهمتان أخريان مخفيتان</value>
+  </data>
+  <data name="MoreHiddenFew" xml:space="preserve">
+    <value>{0} مهام أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenMany" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="MoreHiddenOther" xml:space="preserve">
+    <value>{0} مهمة أخرى مخفية</value>
+  </data>
+  <data name="CompletedHidden" xml:space="preserve">
+    <value>المهام المكتملة مخفية</value>
+  </data>
+  <data name="MoreHidden" xml:space="preserve">
+    <value>المهام الأخرى مخفية</value>
+  </data>
+  <data name="ShowHiddenTasks" xml:space="preserve">
+    <value>عرض كل المهام، والمكتملة أيضًا</value>
+  </data>
+  <data name="SectionsWithoutMatch" xml:space="preserve">
+    <value>لا تطابق في {0}</value>
+  </data>
+  <data name="ShowSectionsWithoutMatch" xml:space="preserve">
+    <value>عرض الأقسام التي لا تطابق فيها</value>
+  </data>
+  <data name="HideSectionsWithoutMatch" xml:space="preserve">
+    <value>إخفاء الأقسام التي لا تطابق فيها</value>
+  </data>
+  <data name="ShowSectionWithoutMatch" xml:space="preserve">
+    <value>{0}، لا تطابق. عرض القسم</value>
   </data>
 </root>

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Application.Calendar;
+using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.TaskCalendars;
@@ -70,7 +71,8 @@ internal sealed class TaskCalendarService(
         if (await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken) is { } passes)
             tasks = tasks.Where(passes);
 
-        return query.IsOpenOnly ? tasks.Where(task => task.ClosedAt == null) : tasks;
+        TaskFilter chosen = query.IsOpenOnly ? TaskFilter.Incomplete : TaskFilter.All;
+        return AskedCompletion.Applied(chosen, query.Where) == TaskFilter.Incomplete ? tasks.Where(task => task.ClosedAt == null) : tasks;
     }
 
     /// <summary>The reviews and decisions the caller owes on the open tasks of <paramref name="passing" /> by a day <paramref name="query" /> names, those of one kind, task and day together.</summary>
