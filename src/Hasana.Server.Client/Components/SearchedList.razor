@@ -1,6 +1,5 @@
 @typeparam TItem
 @implements IAsyncDisposable
-@using System.Globalization
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -8,14 +7,14 @@
 @inject IBrowserKeyboard Keyboard
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="searched-list" @onkeydown="HandleKeyAsync">
+<div class="searched-list" data-closes-on-escape="@(IsEmptiedOnEscape && Words.Length > 0)" @onkeydown="HandleKeyAsync">
     <label class="picker-search">
         <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
         <input @ref="_box" id="@BoxId" type="search" dir="auto" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="@OptionsId" aria-activedescendant="@(Matches.Count == 0 ? null : OptionId(Matches[_highlighted]))"
                aria-label="@Label" placeholder="@(Placeholder ?? Label)" value="@_search" @oninput="SearchAsync"/>
     </label>
     <ul id="@OptionsId" role="listbox" aria-label="@Label" aria-multiselectable="@(IsMultiple ? "true" : null)" class="picker-list">
-        @foreach ((int place, TItem item) in Matches.Take(_drawn).Index())
+        @foreach ((int place, TItem item) in Matches.Take(_drawn.Count).Index())
         {
             int at = place;
             bool isPicked = IsPicked?.Invoke(item) == true;
@@ -45,12 +44,7 @@
             </li>
         }
     </ul>
-    @if (Matches.Count > _drawn)
-    {
-        <button id="@($"{Id}-more")" type="button" class="btn btn-ghost btn-sm justify-start px-2" @onclick="DrawMore">
-            @Localizer["PickerMore".PluralKey(Matches.Count - _drawn), (Matches.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]
-        </button>
-    }
+    <MoreLines Id="@($"{Id}-more")" Class="justify-start px-2" Left="Matches.Count - _drawn.Count" OnMore="_drawn.More"/>
     @if (IsReading && Matches.Count == 0)
     {
         <Loading/>
@@ -68,15 +62,12 @@
 @code {
     private const string BACKSPACE_KEY = "Backspace";
 
-    /// <summary>How many options the list draws at first, and how many it adds each time.</summary>
-    private const int DRAWN_STEP = 60;
-
+    private readonly DrawnLines _drawn = new();
     private ElementReference _box;
     private IAsyncDisposable? _keys;
     private IReadOnlyList<TItem>? _matches;
     private string _search = string.Empty;
     private int _highlighted;
-    private int _drawn = DRAWN_STEP;
     private bool _isRevealing;
 
     /// <summary>The key of the option the person moved the highlight to or picked since they last typed; null for none.</summary>
@@ -152,6 +143,10 @@
     [Parameter]
     public EventCallback OnBack { get; set; }
 
+    /// <summary>Whether Escape empties the search box, before one in the empty box closes what the list stands in.</summary>
+    [Parameter]
+    public bool IsEmptiedOnEscape { get; set; }
+
     private string BoxId => $"{Id}-search";
 
     private string OptionsId => $"{Id}-options";
@@ -208,11 +203,9 @@
         _highlighted = 0;
         _chosenKey = null;
         _isPickAwaited = false;
-        _drawn = DRAWN_STEP;
+        _drawn.Restart();
         return OnSearch.InvokeAsync(Words);
     }
-
-    private void DrawMore() => _drawn += DRAWN_STEP;
 
     private Task PickAsync(int place)
     {
@@ -239,9 +232,18 @@
                 return PickAsync(_highlighted);
             case BACKSPACE_KEY when _search.Length == 0:
                 return OnBack.InvokeAsync();
+            case KeyNames.ESCAPE when IsEmptiedOnEscape && Words.Length > 0:
+                return EmptyAsync();
             default:
                 return Task.CompletedTask;
         }
+    }
+
+    private async Task EmptyAsync()
+    {
+        Task emptied = SearchAsync(new ChangeEventArgs { Value = string.Empty });
+        await Elements.FocusAsync(BoxId);
+        await emptied;
     }
 
     /// <summary>Highlights the option at <paramref name="place" />, going round past either end.</summary>
@@ -271,9 +273,7 @@
     /// <summary>Draws the options through the one highlighted and brings it into view.</summary>
     private void Reveal()
     {
-        while (_highlighted >= _drawn)
-            DrawMore();
-
+        _drawn.Reach(_highlighted);
         _isRevealing = true;
     }
 }

@@ -1,0 +1,37 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+
+<div class="@Class" data-closes-on-escape="@(Words.Length > 0)" @onkeydown="PressAsync">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>The classes of the element around the box and what it finds.</summary>
+    [Parameter, EditorRequired]
+    public string Class { get; set; } = string.Empty;
+
+    /// <summary>The element id of the box, which has the focus once it is emptied.</summary>
+    [Parameter, EditorRequired]
+    public string BoxId { get; set; } = string.Empty;
+
+    /// <summary>What is typed in the box; while it is empty, Escape is left to what the box stands in.</summary>
+    [Parameter, EditorRequired]
+    public string Words { get; set; } = string.Empty;
+
+    /// <summary>Runs when Escape is to empty the box.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnEmpty { get; set; }
+
+    /// <summary>The box and what it finds.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private async Task PressAsync(KeyboardEventArgs args)
+    {
+        if (args is not { Key: KeyNames.ESCAPE, IsComposing: false } || Words.Length == 0)
+            return;
+
+        await OnEmpty.InvokeAsync();
+        await Elements.FocusAsync(BoxId);
+    }
+}

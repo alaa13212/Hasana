@@ -1,11 +1,17 @@
 @implements IAsyncDisposable
+@using System.Globalization
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
+@inject IStringLocalizer<Strings> Localizer
 
 <label class="picker-search">
     <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
-    <input @ref="_box" id="@Id" type="search" dir="auto" autocomplete="off" aria-label="@Label" placeholder="@Label" value="@Words" @oninput="args => WordsChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="PressAsync"/>
+    <input @ref="_box" id="@Id" type="search" dir="auto" autocomplete="off" aria-label="@Label" placeholder="@Label" value="@Words"
+           aria-controls="@(Taken is null ? null : FilterOptionList.OptionsIdOf(ListId))" aria-activedescendant="@(Taken is { } line ? FilterOptionList.IdOf(ListId, line) : null)" @oninput="args => WordsChanged.InvokeAsync(args.Value as string ?? string.Empty)" @onkeydown="PressAsync"/>
 </label>
+<p id="@($"{Id}-status")" class="sr-only" role="status">@Status</p>
 
 @code {
     private ElementReference _box;
@@ -27,6 +33,14 @@
     [Parameter, EditorRequired]
     public EventCallback<string> WordsChanged { get; set; }
 
+    /// <summary>What the element ids of the list under the box start with.</summary>
+    [Parameter, EditorRequired]
+    public string ListId { get; set; } = string.Empty;
+
+    /// <summary>The lines the words typed found, the first of which Enter takes; empty while nothing is typed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FilterMenuOption> Found { get; set; } = [];
+
     /// <summary>Runs when the person presses Enter.</summary>
     [Parameter]
     public EventCallback OnEnter { get; set; }
@@ -34,6 +48,13 @@
     /// <summary>Runs when the person goes down to the list under the box.</summary>
     [Parameter]
     public EventCallback OnDown { get; set; }
+
+    /// <summary>The line Enter takes; null for none.</summary>
+    private FilterMenuOption? Taken => Found.Count > 0 ? Found[0] : null;
+
+    private string Status => Taken is { } taken
+        ? Localizer["FilterFoundTaken", Localizer["MenuResults".PluralKey(Found.Count), Found.Count.ToString("N0", CultureInfo.CurrentCulture)], (taken.Label ?? taken.Text).Isolated()]
+        : string.Empty;
 
     public async ValueTask DisposeAsync()
     {

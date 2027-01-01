@@ -15786,6 +15786,9 @@
   <data name="ShortcutOpenFilter" xml:space="preserve">
     <value>فتح قائمة التصفية حين لا تكون أي مهمة مفتوحة أو مميّزة أو محددة</value>
   </data>
+  <data name="FilterFoundTaken" xml:space="preserve">
+    <value>{0}. اضغط Enter لأخذ {1}.</value>
+  </data>
   <data name="FilterFound" xml:space="preserve">
     <value>ما تعثر عليه الكلمات</value>
   </data>

@@ -133,6 +133,20 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_archived_project_is_marked_and_named_only_to_who_may_read_it()
+    {
+        long old = await _mona.CreateProjectAsync("Old launch", _art);
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        await _mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = old, IsArchived = true }, Ct);
+        await _lead.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = secret, IsArchived = true }, Ct);
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (await _workspace.CreateTeamAsync("Audio"), TeamRole.Member));
+
+        IReadOnlyList<FilterChoice> projects = (await Filters(outsider).GetChoicesAsync(null, Ct)).Projects;
+
+        Assert.Equal([("Old launch", true), ("Spring release", false)], projects.Select(project => (project.Name, project.IsArchived)));
+    }
+
+    [Fact]
     public async Task A_project_tells_its_members_and_whoever_a_task_in_it_is_assigned_to_from_the_others()
     {
         TestWorkspace.Member done = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));

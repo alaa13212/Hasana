@@ -9789,6 +9789,12 @@
         overflow-y: auto;
     }
 
+    .filter-values {
+        display: flex;
+        flex-direction: column;
+        min-block-size: 0;
+    }
+
     .filter-sides {
         display: grid;
         flex: 1;
@@ -9803,7 +9809,7 @@
     }
 
     .filter-sides .picker-search,
-    .filter-step > .picker-search {
+    .filter-values > .picker-search {
         position: static;
         margin: 0;
     }
@@ -9857,6 +9863,11 @@
         font-weight: 600;
     }
 
+    /* Enter takes the marked line only while the box has the focus. */
+    .filter-options:focus-within .filter-option.is-highlighted:not(:hover) {
+        background: transparent;
+    }
+
     .filter-option-words {
         min-inline-size: 0;
         overflow-wrap: anywhere;
@@ -9884,7 +9895,7 @@
         background: radial-gradient(circle, var(--color-primary-content) 30%, var(--color-primary) 36%);
     }
 
-    .filter-menu > .filter-step > .filter-options {
+    .filter-menu > .filter-step > .filter-values > .filter-options {
         padding: 0 0.3rem 0.3rem;
     }
 
@@ -9896,7 +9907,7 @@
         font-size: 0.8125rem;
     }
 
-    .filter-step > .filter-more {
+    .filter-values > .filter-more {
         align-self: flex-start;
     }
 
@@ -9966,7 +9977,8 @@
         white-space: nowrap;
     }
 
-    .filter-step > :not(.filter-step-head, .searched-list, .filter-step-more, .filter-options, .picker-search) {
+    .filter-step > :not(.filter-step-head, .searched-list, .filter-values),
+    .filter-values > :not(.filter-step-more, .filter-options, .picker-search, .sr-only) {
         margin: 0 0.75rem 0.75rem;
     }
 

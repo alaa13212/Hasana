@@ -8,28 +8,31 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (IsSearched)
-{
-    <FilterBox Id="@BoxId" Label="@Localizer["FilterFindValue"]" Words="@_typed" WordsChanged="typed => _typed = typed" OnEnter="PickFirstAsync" OnDown="FocusListAsync"/>
-}
-@if (Shown() is { Count: > 0 } shown)
-{
-    <FilterOptionList @ref="_list" Id="@Id" Label="@Label" Options="shown.Select(option => option.ToMenuOption(IsPicked(option))).ToList()" Beside="IsDate ? DaysBeside : null" OnPick="PickAsync" OnCross="OnCross" OnLeaveTop="FocusBoxAsync"/>
-}
-else
-{
-    <NothingFound Id="@($"{Id}-none")" Words="@Words"/>
-}
-@if (Words.Length == 0 && Options().Any(IsLeftOut))
-{
-    <p id="@($"{Id}-others")" class="filter-others text-muted">@Localizer["FilterOthersTyped"]</p>
-}
-@if (IsDate)
-{
-    <div class="filter-step-more">
-        <FilterSpan Id="@($"{Id}-span")" Date="Condition.Date" DateChanged="SetAsync"/>
-    </div>
-}
+<EmptiedOnEscape Class="filter-values" BoxId="@BoxId" Words="@Words" OnEmpty="() => _typed = string.Empty">
+    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(option => option.ToMenuOption(IsPicked(option))).ToList(); }
+    @if (IsSearched)
+    {
+        <FilterBox Id="@BoxId" Label="@Localizer["FilterFindValue"]" Words="@_typed" WordsChanged="typed => _typed = typed" ListId="@Id" Found="@(Words.Length == 0 ? [] : shown)" OnEnter="PickFirstAsync" OnDown="FocusListAsync"/>
+    }
+    @if (shown.Count > 0)
+    {
+        <FilterOptionList @ref="_list" Id="@Id" Label="@Label" Options="shown" IsFirstTaken="Words.Length > 0" Beside="IsDate ? DaysBeside : null" OnPick="PickAsync" OnCross="OnCross" OnLeaveTop="FocusBoxAsync"/>
+    }
+    else
+    {
+        <NothingFound Id="@($"{Id}-none")" Words="@Words"/>
+    }
+    @if (Words.Length == 0 && Options().Any(IsLeftOut))
+    {
+        <p id="@($"{Id}-others")" class="filter-others text-muted">@Localizer["FilterOthersTyped"]</p>
+    }
+    @if (IsDate)
+    {
+        <div class="filter-step-more">
+            <FilterSpan Id="@($"{Id}-span")" Date="Condition.Date" DateChanged="SetAsync"/>
+        </div>
+    }
+</EmptiedOnEscape>
 
 @code {
     /// <summary>The most values a list shows without a box to find one.</summary>
@@ -101,7 +104,7 @@ else
 
     private Task PickAsync(FilterMenuOption picked)
     {
-        Options().First(option => option.Key == picked.Key).Turn(Condition);
+        Shown().First(option => option.Key == picked.Key).Turn(Condition);
         return OnChanged.InvokeAsync();
     }
 
@@ -125,7 +128,7 @@ else
     private RenderFragment DaysBeside(FilterMenuOption option) => @<text>
         @if (Enum.TryParse(option.Key, out RelativeDay kind) && FilterDate.Of(kind) is { IsCounted: true } first)
         {
-            <CommitInput Id="@($"{Id}-{option.Key}-count")" Label="@Localizer["FilterDaysOf", option.Text.Isolated()]" Placeholder="@string.Empty" Value="@((option.IsOn ? Condition.Date! : first).Count.ToString(CultureInfo.InvariantCulture))"
+            <CommitInput Id="@($"{Id}-{option.Key}-count")" Label="@Localizer["FilterDaysOf", option.Text.Isolated()]" Placeholder="@string.Empty" Value="@((option.IsOn && Condition.Date is { } date ? date : first).Count.ToString(CultureInfo.InvariantCulture))"
                          ValueChanged="typed => SetAsync(FilterDate.Counted(kind, typed))" Type="number" InputMode="numeric" Class="w-20"/>
         }
     </text>;

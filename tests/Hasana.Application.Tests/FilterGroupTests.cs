@@ -15,6 +15,7 @@ public sealed class FilterGroupTests
         Assert.False(every.Joined(Assigned("7")).IsAny);
         Assert.True(any.Joined(Assigned("8")).IsAny);
         Assert.Equal(3, any.Joined(Assigned("8")).Conditions.Count);
+        Assert.True(any.Without(0).Joined(Assigned("8")).IsAny);
     }
 
     [Fact]

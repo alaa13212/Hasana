@@ -4,7 +4,7 @@ using Hasana.Application.Tasks;
 
 namespace Hasana.Application.Filtering;
 
-/// <summary>What the filter builder offers on one page.</summary>
+/// <summary>What the filter builder offers on one page, the archived ones among <paramref name="Projects" /> only where they were picked.</summary>
 /// <param name="ProjectPersonIds">The ids of those of <paramref name="People" /> who have to do with the project: its members and whoever a task in it is assigned to; null without a project.</param>
 /// <param name="Forms">The Forms the reader may find, those of the projects they may read that take no answers now among them.</param>
 public sealed record FilterChoices(
@@ -15,7 +15,7 @@ public sealed record FilterChoices(
     IReadOnlyList<TagSummary> Tags,
     IReadOnlyList<FilterCustomField> Fields,
     IReadOnlyList<FilterChoice> Forms,
-    IReadOnlyList<long>? ProjectPersonIds)
+    HashSet<long>? ProjectPersonIds)
 {
     /// <summary>These for the conditions of a Rule of a project template: its own sections, tags, Forms and fields, as <paramref name="offered" /> holds them, and no projects.</summary>
     public FilterChoices ForTemplate(RuleChoices offered) => this with

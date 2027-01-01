@@ -1,14 +1,10 @@
 @inherits KeyHandlingBase
-@using System.Globalization
-@using Hasana.Domain.Localisation
 @using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
-@inject IStringLocalizer<Strings> Localizer
 
-<ul @ref="KeyTarget" id="@($"{Id}-options")" role="@(Options.Count > 0 && Options.All(option => option.Mark == FilterOptionMark.Radio) ? "radiogroup" : "group")" aria-label="@Label" class="filter-options">
+<ul @ref="KeyTarget" id="@OptionsIdOf(Id)" role="@(Options.Count > 0 && Options.All(option => option.Mark == FilterOptionMark.Radio) ? "radiogroup" : "group")" aria-label="@Label" class="filter-options">
     @{ string? above = null; }
-    @foreach ((int place, FilterMenuOption option) in Options.Take(_drawn).Index())
+    @foreach ((int place, FilterMenuOption option) in Options.Take(_drawn.Count).Index())
     {
         int at = place;
         @if (option.Group != above && option.Group is { } group)
@@ -24,8 +20,8 @@
         bool isApart = above is not null && option.Group is null;
         above = option.Group;
         <li @key="option.Key" role="presentation" class="@($"filter-option-line {(isApart ? "is-apart" : null)}".TrimEnd())">
-            <button id="@IdOf(option)" type="button" role="@RoleOf(option.Mark)" aria-checked="@(option.Mark == FilterOptionMark.None ? null : option.IsOn ? "true" : "false")" aria-current="@(option is { IsField: true, IsOn: true } ? "true" : null)"
-                    aria-label="@option.Label" tabindex="@(option.Key == StopKey ? 0 : -1)" class="@($"picker-option filter-option {(option is { IsField: true, IsOn: true } ? "is-open" : null)}".TrimEnd())"
+            <button id="@IdOf(Id, option)" type="button" role="@RoleOf(option.Mark)" aria-checked="@(option.Mark == FilterOptionMark.None ? null : option.IsOn ? "true" : "false")" aria-current="@(option is { IsField: true, IsOn: true } ? "true" : null)"
+                    aria-label="@option.Label" tabindex="@(option.Key == StopKey ? 0 : -1)" class="@($"picker-option filter-option {(option is { IsField: true, IsOn: true } ? "is-open" : null)} {(IsFirstTaken && place == 0 ? "is-highlighted" : null)}".TrimEnd())"
                     @onclick="() => OnPick.InvokeAsync(option)" @onfocus="() => _stopKey = option.Key" @onkeydown="args => PressAsync(args, at)">
                 @if (option.Mark != FilterOptionMark.None)
                 {
@@ -54,16 +50,10 @@
         </li>
     }
 </ul>
-@if (Options.Count > _drawn)
-{
-    <ActionButton Id="@($"{Id}-more")" Class="btn-ghost btn-sm filter-more" Text="@Localizer["PickerMore".PluralKey(Options.Count - _drawn), (Options.Count - _drawn).ToString("N0", CultureInfo.CurrentCulture)]" OnClick="DrawMore"/>
-}
+<MoreLines Id="@($"{Id}-more")" Class="filter-more" Left="Options.Count - _drawn.Count" OnMore="_drawn.More"/>
 
 @code {
-    /// <summary>How many lines the list draws at first, and how many it adds each time.</summary>
-    private const int DRAWN_STEP = 60;
-
-    private int _drawn = DRAWN_STEP;
+    private readonly DrawnLines _drawn = new();
 
     /// <summary>The key of the line that had the focus last; null for none.</summary>
     private string? _stopKey;
@@ -82,6 +72,10 @@
     /// <summary>The lines, those of one group together.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<FilterMenuOption> Options { get; set; } = [];
+
+    /// <summary>Whether Enter in the box above takes the first line, which is then marked while the box has the focus.</summary>
+    [Parameter]
+    public bool IsFirstTaken { get; set; }
 
     /// <summary>What stands beside a line's button; null for nothing.</summary>
     [Parameter]
@@ -113,7 +107,13 @@
     private string? StopKey =>
         (Options.FirstOrDefault(option => option is { IsField: true, IsOn: true }) ?? Options.FirstOrDefault(option => option.Key == _stopKey) ?? Options.FirstOrDefault(option => option.IsOn && option.Mark != FilterOptionMark.Check) ?? Options.FirstOrDefault())?.Key;
 
-    private string CrossKey => IsCrossedOnward == (Language.Current.Direction == TextDirection.Ltr) ? KeyNames.ARROW_RIGHT : KeyNames.ARROW_LEFT;
+    private string CrossKey => IsCrossedOnward ? KeyNames.Onward : KeyNames.Backward;
+
+    /// <summary>The element id of the lines of the list with <paramref name="listId" />.</summary>
+    public static string OptionsIdOf(string listId) => $"{listId}-options";
+
+    /// <summary>The element id of the button of <paramref name="option" /> in the list with <paramref name="listId" />.</summary>
+    public static string IdOf(string listId, FilterMenuOption option) => $"{listId}-{option.Key.Replace(' ', '-')}";
 
     /// <summary>Moves focus to the line Tab stops at.</summary>
     public Task FocusAsync()
@@ -124,7 +124,7 @@
         return Task.CompletedTask;
     }
 
-    protected override void OnInitialized() => _drawn = Math.Max(DRAWN_STEP, Options.Index().LastOrDefault(item => item.Item.IsOn).Index + 1);
+    protected override void OnInitialized() => _drawn.Reach(Options.Index().LastOrDefault(item => item.Item.IsOn).Index);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -142,10 +142,6 @@
         FilterOptionMark.Radio => "radio",
         _ => null,
     };
-
-    private string IdOf(FilterMenuOption option) => $"{Id}-{option.Key.Replace(' ', '-')}";
-
-    private void DrawMore() => _drawn += DRAWN_STEP;
 
     private Task PressAsync(KeyboardEventArgs args, int place)
     {
@@ -173,10 +169,8 @@
         if (place >= Options.Count)
             return;
 
-        while (place >= _drawn)
-            DrawMore();
-
+        _drawn.Reach(place);
         _stopKey = Options[place].Key;
-        _toFocus = IdOf(Options[place]);
+        _toFocus = IdOf(Id, Options[place]);
     }
 }

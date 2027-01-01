@@ -4,7 +4,7 @@
 @using Hasana.Server.Client.Extensions
 
 <SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Items="Offered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
-              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" TakesFocus="TakesFocus"/>
+              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" TakesFocus="TakesFocus" IsEmptiedOnEscape="true"/>
 
 @code {
     private readonly LatestFinds<SearchSuggestion> _finds = new();

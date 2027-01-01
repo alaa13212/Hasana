@@ -62,7 +62,7 @@
                     </ViewTabs>
                 }
                 <div class="view-tools">
-                    <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(Page is null ? null : AllRows(Page).Count())"/>
+                    <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(_page.IsReadFor(Address) ? AllRows(Page!).Count() : null)"/>
                     <SortMenu Sort="ShownSort" Sorts="TaskRowOrder.PERSON_SORTS" PositionText="@Localizer["LastAssigned"]" OnSort="WriteSort"/>
                 </div>
             </div>

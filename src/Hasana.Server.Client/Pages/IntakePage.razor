@@ -32,7 +32,7 @@
                 <TeamHead Team="team" Teams="_teams" Selected="TeamView.Intake">
                     <Tools>
                         <div class="view-tools">
-                            <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="groups.Sum(group => group.Tasks.Count + group.ToReassign.Count)"/>
+                            <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(_groups.IsReadFor(KeptAs) ? groups.Sum(group => group.Tasks.Count + group.ToReassign.Count) : null)"/>
                             <SortMenu Sort="Sort" Sorts="SORTS" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                             <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>

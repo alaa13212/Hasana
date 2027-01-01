@@ -32,7 +32,7 @@
                     </button>
                     <h2 class="filter-step-name">@Localizer["FilterAdvanced"]</h2>
                 </div>
-                <FilterGroupEditor Id="@($"{Id}-group")" Group="_grouped" Setup="setup" OnChanged="() => WriteAsync(_grouped)"/>
+                <FilterGroupEditor Id="@($"{Id}-group")" Group="_grouped" Setup="setup" OnChanged="WriteGroupedAsync"/>
             </div>
         }
         else
@@ -41,7 +41,7 @@
             {
                 <ChoiceChips TValue="FilterOf" Id="@($"{Id}-of")" Class="is-segmented filter-kinds" Label="@Localizer["FilterOfLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="of => of == Of" ValueChanged="SwitchAsync"/>
             }
-            <FilterMenu @ref="_menu" Id="@Id" Fields="FieldLines(setup)" Find="words => Found(words).Select(finding => finding.Option).ToList()" OnOpen="OpenLine" OnFound="TakeAsync" OnCross="Cross">
+            <FilterMenu @ref="_menu" Id="@Id" Fields="FieldLines(setup)" Find="words => Found(words).Select(finding => finding.Option).ToList()" OnType="() => _openTyping = _field" OnOpen="OpenLine" OnFound="TakeAsync" OnCross="Cross">
                 <FilterConditionStep @ref="_step" @key="_field!.Key" Id="@($"{Id}-new")" Condition="condition" Setup="setup" IsOn="IsPlaced(condition)" Listed="_listed" OnChanged="PlaceAsync" OnBack="() => _menu!.GoBackAsync()"
                                      OnClear="ClearFieldAsync"/>
             </FilterMenu>
@@ -78,8 +78,14 @@
 
     private FilterGroup _grouped = new();
 
-    /// <summary>Whether the values that take the focus once they are drawn are those of a field just opened; null while none do.</summary>
-    private bool? _crossing;
+    /// <summary>Whether one condition holding is enough, as the person last had it; kept while the filter holds too few to tell.</summary>
+    private bool _isAny;
+
+    /// <summary>How the focus goes to the values once they are drawn.</summary>
+    private FilterCrossing _crossing;
+
+    /// <summary>The field that was open when the words were typed, whose values are found first; null before any were.</summary>
+    private FilterFieldOption? _openTyping;
 
     /// <summary>The field whose values the menu shows; null until the choices are read.</summary>
     private FilterFieldOption? _field;
@@ -106,6 +112,9 @@
 
     protected override Task TakeUpAsync()
     {
+        if (Filter is { } filter)
+            _isAny = filter.IsAny;
+
         if (_field is { } field)
             Open(field);
 
@@ -120,11 +129,12 @@
             await Elements.FocusAsync($"{Id}-advanced-back");
         }
 
-        if (_crossing is not { } isJustOpened || _step is not { } step)
+        if (_crossing == FilterCrossing.None || _step is not { } step)
             return;
 
-        _crossing = null;
-        if (!isJustOpened)
+        bool isEntered = _crossing == FilterCrossing.Entered;
+        _crossing = FilterCrossing.None;
+        if (isEntered)
         {
             await step.FocusAsync();
             return;
@@ -143,6 +153,7 @@
         if (!isOpen)
             return Task.CompletedTask;
 
+        _isAny = Filter?.IsAny == true;
         _listed = new ListedOrder();
         RecallChoices();
         OpenFirst();
@@ -181,10 +192,10 @@
         Group = setup.Of == FilterOf.Projects ? null : Localizer.Name(FilterFieldLook.Of(field).Group),
     }).ToList();
 
-    private IReadOnlyList<FilterFinding> Found(string words) => Localizer.Find(words, new FilterSearched(Setup!, PlainOn));
+    private IReadOnlyList<FilterFinding> Found(string words) => Localizer.Find(words, new FilterSearched(Setup!, PlainOn) { Open = _openTyping });
 
-    /// <summary>Opens the field found, or puts the value or condition found in the filter; a value pressed that is there already is taken out.</summary>
-    private Task TakeAsync((FilterMenuOption Option, bool IsByEnter, string Words) taken)
+    /// <summary>Opens the field found, or puts the value or condition found in the filter; a checkbox pressed that is picked already takes its value out.</summary>
+    private Task TakeAsync(FilterTaken taken)
     {
         FilterFinding? finding = Found(taken.Words).FirstOrDefault(finding => finding.Option.Key == taken.Option.Key);
         if (finding is null)
@@ -209,19 +220,27 @@
         return PlaceAsync();
     }
 
-    /// <summary>Has the values of the open field take the focus once they are drawn; for one just opened, only a box to type in does, or on a phone the way back.</summary>
-    private void Cross(bool isJustOpened) => _crossing = isJustOpened;
+    private void Cross(FilterCrossing crossing) => _crossing = crossing;
 
     /// <summary>Puts the condition being changed in the filter once it has a value, and takes it out when it has none any more.</summary>
     private Task PlaceAsync()
     {
         FilterCondition condition = _condition!;
-        FilterGroup filter = Filter ?? new FilterGroup { Of = Of };
+        FilterGroup filter = Filter ?? NewFilter();
         bool isPlaced = IsPlaced(condition);
         if (condition.IsUnanswered)
             return isPlaced ? KeepAsync(filter.Without(filter.Conditions.IndexOf(condition))) : Task.CompletedTask;
 
         return KeepAsync(isPlaced ? filter : filter.Joined(condition));
+    }
+
+    /// <summary>A filter with nothing in it yet.</summary>
+    private FilterGroup NewFilter() => new() { Of = Of, IsAny = _isAny };
+
+    private Task WriteGroupedAsync()
+    {
+        _isAny = _grouped.IsAny;
+        return WriteAsync(_grouped);
     }
 
     /// <summary>Goes on with <paramref name="filter" />, or with the one before when it is larger than one can be.</summary>
@@ -240,13 +259,14 @@
         FilterGroup filter = Filter!;
         await KeepAsync(new FilterGroup { Of = filter.Of, IsAny = filter.IsAny, Conditions = filter.Conditions.Where(condition => !field.IsOf(condition)).ToList(), Groups = filter.Groups });
         Open(field);
-        Cross(false);
+        Cross(FilterCrossing.Entered);
     }
 
     private async Task ClearAllAsync()
     {
-        await WriteAsync(Of == FilterOf.Tasks ? null : new FilterGroup { Of = Of });
-        _grouped = new FilterGroup { Of = Of };
+        _isAny = false;
+        await WriteAsync(Of == FilterOf.Tasks ? null : NewFilter());
+        _grouped = NewFilter();
         Open(_field!);
         StateHasChanged();
         await Elements.FocusAsync(_isGrouping ? $"{Id}-advanced-back" : $"{Id}-advanced");
@@ -257,7 +277,7 @@
     {
         _isGrouping = true;
         _isFocusDue = true;
-        _grouped = Filter ?? new FilterGroup { Of = Of };
+        _grouped = Filter ?? NewFilter();
     }
 
     private void Ungroup()
@@ -272,6 +292,7 @@
         if (of == Of)
             return;
 
+        _isAny = false;
         await WriteAsync(new FilterGroup { Of = of });
         Open(Setup!.MenuFields[0]);
     }

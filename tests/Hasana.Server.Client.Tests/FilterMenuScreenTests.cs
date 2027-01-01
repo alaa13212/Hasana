@@ -1,10 +1,12 @@
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -244,8 +246,7 @@ public sealed class FilterMenuScreenTests : LocalisedContextBase
     public void A_chip_opens_its_own_field_with_a_box_only_for_a_long_list()
     {
         UseLanguage("en");
-        _text = FilterAddress.Write(new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Status, Operator = FilterOperator.Is, Values = ["ToDo"] }, Assigned("4")] });
-        IRenderedComponent<FilterChips> chips = Render<FilterChips>(parameters => parameters.Add(shown => shown.ProjectId, PROJECT).Add(shown => shown.Text, _text).Add(shown => shown.TextChanged, text => _text = text));
+        IRenderedComponent<FilterChips> chips = ShowChips(Status("ToDo"), Assigned("4"));
 
         chips.Find("#filter-chip-0-button").Click();
         Assert.Equal("filter-chip-0-values-ToDo", Elements.Focused[^1]);
@@ -277,7 +278,212 @@ public sealed class FilterMenuScreenTests : LocalisedContextBase
         Assert.Single(chips.FindAll("#filter-chip-0-operator"));
     }
 
+    [Fact]
+    public void Any_stays_any_while_the_menu_is_open_however_few_conditions_are_left()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FilterBuilder> menu = ShowFilter(new FilterGroup { IsAny = true, Conditions = [Assigned("1"), Status("ToDo")] });
+        menu.Find("#filter-button").Click();
+        menu.Find("#filter-field-Status").Click();
+
+        menu.Find("#filter-new-values-ToDo").Click();
+        menu.Find("#filter-new-values-Done").Click();
+        Assert.Equal((true, 2), (Written()!.IsAny, Written()!.Conditions.Count));
+
+        menu.Find("#filter-new-values-Done").Click();
+        menu.Find("#filter-field-Assignee").Click();
+        menu.Find("#filter-new-values-1").Click();
+        Assert.Null(_text);
+        menu.Find("#filter-new-values-1").Click();
+        menu.Find("#filter-field-Status").Click();
+        menu.Find("#filter-new-values-Done").Click();
+        Assert.Equal((true, 2), (Written()!.IsAny, Written()!.Conditions.Count));
+
+        menu.Find("#filter-clear-all").Click();
+        menu.Find("#filter-new-values-Done").Click();
+        menu.Find("#filter-field-Assignee").Click();
+        menu.Find("#filter-new-values-1").Click();
+        Assert.Equal((false, 2), (Written()!.IsAny, Written()!.Conditions.Count));
+    }
+
+    [Fact]
+    public void Any_picked_in_the_advanced_filter_holds_for_what_is_picked_afterwards()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FilterBuilder> menu = Show(Assigned("1"));
+        menu.Find("#filter-button").Click();
+        menu.Find("#filter-advanced").Click();
+        menu.FindAll("#filter-group-match input")[1].Change(true);
+        menu.Find("#filter-advanced-back").Click();
+
+        menu.Find("#filter-field-Status").Click();
+        menu.Find("#filter-new-values-Done").Click();
+
+        Assert.Equal((true, 2), (Written()!.IsAny, Written()!.Conditions.Count));
+    }
+
+    [Fact]
+    public void Typing_finds_the_values_of_the_open_field_first_and_picking_keeps_their_order()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+        menu.Find("#filter-field-Requester").Click();
+        Assert.Single(menu.FindAll("#filter-new-values-others"));
+
+        menu.Find("#filter-field-search").Input("omar");
+        string[] found = ["Requester: Omar", "Assignee: Omar", "Section: Omar's corner", "Name contains omar"];
+        Assert.Equal(found, Found(menu));
+        menu.Find("#filter-found-Section-8").Click();
+        Assert.Equal(found, Found(menu));
+        menu.Find("#filter-field-search").KeyDown("Enter");
+
+        Assert.Equal([FilterField.Section, FilterField.Requester], Written()!.Conditions.Select(condition => condition.Field));
+    }
+
+    [Theory]
+    [InlineData("en", "3 results. Press Enter for Assignee: Omar.")]
+    [InlineData("ar", "3 نتائج. اضغط Enter لأخذ المكلَّف: Omar.")]
+    public void The_line_Enter_takes_is_marked_and_named_with_how_many_were_found(string code, string status)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+        Assert.Equal(string.Empty, menu.Find("#filter-field-search-status").TextContent);
+        Assert.Null(menu.Find("#filter-field-search").GetAttribute("aria-activedescendant"));
+
+        menu.Find("#filter-field-search").Input("omar");
+
+        Assert.Equal("filter-found-Assignee-3", Assert.Single(menu.FindAll(".is-highlighted")).Id);
+        Assert.Equal(("filter-found-Assignee-3", "filter-found-options"),
+            (menu.Find("#filter-field-search").GetAttribute("aria-activedescendant"), menu.Find("#filter-field-search").GetAttribute("aria-controls")));
+        Assert.Equal(status, Plain(menu.Find("#filter-field-search-status").TextContent));
+        menu.Find("#filter-field-search").Input("zzzz".PadRight(FilterRules.MAX_VALUE_LENGTH + 1, 'z'));
+        Assert.Equal(string.Empty, menu.Find("#filter-field-search-status").TextContent);
+        Assert.Empty(menu.FindAll(".is-highlighted"));
+    }
+
+    [Fact]
+    public void Picking_values_keeps_the_menu_open_with_its_focus_and_the_lines_drawn()
+    {
+        UseLanguage("en");
+        PersonSummary[] people = Enumerable.Range(1, 150).Select(id => new PersonSummary(id, $"Person {id:000}", string.Empty)).ToArray();
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), CHOICES with { People = people, ProjectPersonIds = null });
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+        menu.Find("#filter-new-values-more").Click();
+        IReadOnlyList<string> values = Values(menu);
+        int focused = Elements.Focused.Count;
+        int written = Elements.Written.Count;
+
+        menu.Find("#filter-new-values-100").Click();
+        menu.Find("#filter-new-values-3").Click();
+
+        Assert.Equal(["100", "3"], Assert.Single(Written()!.Conditions).Values);
+        Assert.Equal(120, values.Count);
+        Assert.Equal(values, Values(menu));
+        Assert.Single(menu.FindAll("[role=dialog]"));
+        Assert.Equal((focused, written, 0), (Elements.Focused.Count, Elements.Written.Count, Elements.Shown.Count));
+    }
+
+    [Fact]
+    public void Escape_empties_the_box_of_a_chip_before_it_closes_the_menu()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FilterChips> chips = ShowChips(Assigned("4"));
+        chips.Find("#filter-chip-0-button").Click();
+        Assert.Empty(chips.FindAll("[data-closes-on-escape]"));
+
+        chips.Find("#filter-chip-0-values-search").Input("omar");
+        Assert.Single(chips.FindAll("[data-closes-on-escape]"));
+        Assert.Equal("filter-chip-0-values-3", Assert.Single(chips.FindAll(".is-highlighted")).Id);
+        chips.Find("#filter-chip-0-values-3").KeyDown("Escape");
+
+        Assert.Equal(string.Empty, chips.Find("#filter-chip-0-values-search").GetAttribute("value"));
+        Assert.Equal("filter-chip-0-values-search", Elements.Focused[^1]);
+        Assert.Empty(chips.FindAll("[data-closes-on-escape], .is-highlighted"));
+        Assert.Single(chips.FindAll("[role=dialog]"));
+    }
+
+    [Fact]
+    public void Escape_empties_the_search_for_related_tasks_before_it_closes_the_menu()
+    {
+        UseLanguage("en");
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+        menu.Find("#filter-field-RelatedTo").Click();
+        Assert.Empty(menu.FindAll("[data-closes-on-escape]"));
+
+        menu.Find("#filter-new-tasks-search").Input("rig");
+        Assert.Single(menu.FindAll("[data-closes-on-escape]"));
+        menu.Find("#filter-new-tasks-search").KeyDown("Escape");
+
+        Assert.Equal(string.Empty, menu.Find("#filter-new-tasks-search").GetAttribute("value"));
+        Assert.Empty(menu.FindAll("[data-closes-on-escape]"));
+        Assert.Equal(string.Empty, Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))[^1].Text);
+    }
+
+    [Fact]
+    public async Task A_key_leads_from_a_typed_value_back_to_its_field()
+    {
+        UseLanguage("en");
+        StubKeyboard keyboard = new();
+        Services.AddSingleton<IBrowserKeyboard>(keyboard);
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+        Assert.Empty(keyboard.Edges);
+
+        menu.Find("#filter-field-Name").Click();
+        await menu.InvokeAsync(Assert.Single(keyboard.Edges));
+
+        Assert.Equal("filter-field-Name", Elements.Focused[^1]);
+        menu.Find("#filter-field-RoundCount").Click();
+        menu.Find("#filter-field-RelatedTo").Click();
+        Assert.Equal(3, keyboard.Edges.Count);
+    }
+
+    [Theory]
+    [InlineData("en", KeyNames.ARROW_LEFT)]
+    [InlineData("ar", KeyNames.ARROW_RIGHT)]
+    public void The_key_back_is_the_arrow_against_the_reading_direction(string code, string key)
+    {
+        UseLanguage(code);
+        BunitJSModuleInterop module = JSInterop.SetupModule("./js/keyboard.js");
+        module.Mode = JSRuntimeMode.Loose;
+        IRenderedComponent<FilterBuilder> menu = Show();
+        menu.Find("#filter-button").Click();
+
+        menu.Find("#filter-field-Name").Click();
+
+        menu.WaitForAssertion(() => Assert.Equal(key, Assert.Single(module.Invocations["watchEdge"]).Arguments[1]));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_archived_project_is_offered_only_where_it_was_picked_and_can_be_taken_out_alone(string code)
+    {
+        UseLanguage(code);
+        FilterChoice[] projects = [new FilterChoice(20, "Old launch") { IsArchived = true }, new FilterChoice(21, "Older launch") { IsArchived = true }, new FilterChoice(22, "Spring release")];
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), CHOICES with { Projects = projects, ProjectPersonIds = null });
+        _text = FilterAddress.Write(new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.Is, Values = ["20", "22"] }] });
+        IRenderedComponent<FilterBuilder> menu = Render<FilterBuilder>(parameters => parameters.Add(shown => shown.Text, _text).Add(shown => shown.TextChanged, text => _text = text));
+        menu.Find("#filter-button").Click();
+        Assert.Contains("Old launch", menu.Find("#filter-field-Project .filter-option-asked").TextContent, StringComparison.Ordinal);
+
+        menu.Find("#filter-field-Project").Click();
+        Assert.Equal(["Old launch", "Spring release"], Values(menu).Skip(1));
+        Assert.Equal("true", menu.Find("#filter-new-values-20").GetAttribute("aria-checked"));
+        menu.Find("#filter-new-values-20").Click();
+
+        Assert.Equal(["22"], Assert.Single(Written()!.Conditions).Values);
+        Assert.Equal("false", menu.Find("#filter-new-values-20").GetAttribute("aria-checked"));
+        AssertFitsAPhone(menu);
+    }
+
     private static FilterCondition Assigned(string person) => new() { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [person] };
+
+    private static FilterCondition Status(string status) => new() { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [status] };
 
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Trim();
 
@@ -288,9 +494,33 @@ public sealed class FilterMenuScreenTests : LocalisedContextBase
 
     private FilterGroup? Written() => FilterAddress.Read(_text);
 
-    private IRenderedComponent<FilterBuilder> Show(params FilterCondition[] conditions)
+    private IRenderedComponent<FilterBuilder> Show(params FilterCondition[] conditions) => ShowFilter(new FilterGroup { Conditions = [.. conditions] });
+
+    private IRenderedComponent<FilterBuilder> ShowFilter(FilterGroup filter)
     {
-        _text = conditions.Length == 0 ? null : FilterAddress.Write(new FilterGroup { Conditions = [.. conditions] });
+        _text = FilterAddress.Write(filter);
         return Render<FilterBuilder>(parameters => parameters.Add(menu => menu.ProjectId, PROJECT).Add(menu => menu.Text, _text).Add(menu => menu.TextChanged, text => _text = text));
+    }
+
+    private IRenderedComponent<FilterChips> ShowChips(params FilterCondition[] conditions)
+    {
+        _text = FilterAddress.Write(new FilterGroup { Conditions = [.. conditions] });
+        return Render<FilterChips>(parameters => parameters.Add(shown => shown.ProjectId, PROJECT).Add(shown => shown.Text, _text).Add(shown => shown.TextChanged, text => _text = text));
+    }
+
+    /// <summary>An <see cref="IBrowserKeyboard" /> that records what runs when a caret is at the edge of its box.</summary>
+    private sealed class StubKeyboard : IBrowserKeyboard, IAsyncDisposable
+    {
+        public List<Func<Task>> Edges { get; } = [];
+
+        public Task<IAsyncDisposable> PreventDefaultsAsync(ElementReference element, IReadOnlyCollection<string> keys) => Task.FromResult<IAsyncDisposable>(this);
+
+        public Task<IAsyncDisposable> WatchEdgeAsync(ElementReference element, Func<Task> left)
+        {
+            Edges.Add(left);
+            return Task.FromResult<IAsyncDisposable>(this);
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

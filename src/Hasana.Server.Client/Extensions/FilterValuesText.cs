@@ -45,8 +45,8 @@ public static class FilterValuesText
             FilterValueType.ProjectKind => localizer.Named<ProjectKind>(),
             FilterValueType.StatusUpdateValue => [.. none, .. localizer.Named<StatusUpdateValue>()],
             FilterValueType.Person => [.. localizer.Standing(type, setup), .. none, .. choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-            FilterValueType.Team => [.. localizer.Standing(type, setup), .. none, .. Of(choices.Teams.Where(team => !team.IsRetired || condition.Values.Contains(team.Id.ToInvariantString())))],
-            FilterValueType.Project => [.. none, .. Of(choices.Projects)],
+            FilterValueType.Team => [.. localizer.Standing(type, setup), .. none, .. Of(choices.Teams.Where(IsListed))],
+            FilterValueType.Project => [.. none, .. Of(choices.Projects.Where(IsListed))],
             FilterValueType.Section => [.. none, .. Of(choices.Sections)],
             FilterValueType.Form => [.. none, .. Of(choices.Forms)],
             FilterValueType.Tag => [.. none, .. choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name))],
@@ -58,6 +58,8 @@ public static class FilterValuesText
             ],
             _ => [],
         };
+
+        bool IsListed(FilterChoice choice) => choice is { IsRetired: false, IsArchived: false } || condition.Values.Contains(choice.Id.ToInvariantString());
     }
 
     /// <summary>The choice of having none of a field of <paramref name="type" />.</summary>

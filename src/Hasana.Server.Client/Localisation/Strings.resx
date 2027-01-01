@@ -15786,6 +15786,9 @@
   <data name="ShortcutOpenFilter" xml:space="preserve">
     <value>Open the Filter menu, when no task is open, highlighted or selected</value>
   </data>
+  <data name="FilterFoundTaken" xml:space="preserve">
+    <value>{0}. Press Enter for {1}.</value>
+  </data>
   <data name="FilterFound" xml:space="preserve">
     <value>What the words find</value>
   </data>

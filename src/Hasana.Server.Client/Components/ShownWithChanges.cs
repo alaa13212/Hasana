@@ -13,6 +13,9 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
     private IShownBefore? _before;
     private object? _key;
 
+    /// <summary>What <see cref="Resume" /> was told of when what is shown was read or kept; null for none.</summary>
+    private object? _shownKey;
+
     /// <summary>What a change of a task's row makes of what is shown; null for something without such rows.</summary>
     public Func<T, RowChange, T>? WithRow
     {
@@ -34,7 +37,11 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
         _held = null;
         _before = null;
         _key = null;
+        _shownKey = null;
     }
+
+    /// <summary>Whether what is shown was read for <paramref name="key" />, and is not left from another until that read is answered.</summary>
+    public bool IsReadFor(object key) => Shown is not null && key.Equals(_shownKey);
 
     /// <summary>
     ///     Shows what <paramref name="before" /> kept under <paramref name="key" />, changes on their way included, and keeps there what is read from here on.
@@ -52,6 +59,7 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
         {
             LetGo();
             _held = kept;
+            _shownKey = key;
             kept.OnShown = onShown;
             onShown();
             return true;
@@ -180,7 +188,11 @@ public sealed class ShownWithChanges<T>(Action onShown, Action<MadeChange<T>>? o
     /// <summary>Shows <paramref name="read" />, the read of which began at <paramref name="began" />, and keeps it.</summary>
     private void Show(T read, long began)
     {
-        if (State.Take(read, began) && _key is { } key)
+        if (!State.Take(read, began))
+            return;
+
+        _shownKey = _key;
+        if (_key is { } key)
             _before?.Keep(key, State);
     }
 

@@ -15,8 +15,8 @@ public static class FilterFindingText
     private static readonly char[] COMMAS = [',', '،'];
 
     /// <summary>
-    ///     The fields and values <paramref name="words" /> find among those of <paramref name="searched" />, the nearest first, and tasks with those words in
-    ///     the name last.
+    ///     The fields and values <paramref name="words" /> find among those of <paramref name="searched" />: the values of the open field, then the others with the nearest first,
+    ///     and tasks with those words in the name last.
     /// </summary>
     public static IReadOnlyList<FilterFinding> Find(this IStringLocalizer<Strings> localizer, string words, FilterSearched searched)
     {
@@ -35,20 +35,25 @@ public static class FilterFindingText
             bool isWellNamed = isNamed && typed.Except(rest).All(word => StartsWordOf(names, word));
             bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
             FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
-            bool isSearched = !isFlag && (type == FilterValueType.Option || types.Add(type));
+            bool isFirstOfType = !isFlag && (type == FilterValueType.Option || types.Add(type));
+            bool isSearched = isFirstOfType || field == searched.Open;
+            bool isSearchedByName = isNamed && (isFlag || rest.Count > 0);
 
             if (rest.Count == 0 && !isFlag)
                 found.Add((isWellNamed ? FilterNearness.NamedField : FilterNearness.LikeField, new FilterFinding(FieldLine(field, name) with { Group = localizer["FilterFields"] }, field)));
 
+            if (!isSearched && !isSearchedByName)
+                continue;
+
             FilterNearness nearness = !isNamed || (rest.Count == 0 && !isFlag) ? FilterNearness.LikeValue : isWellNamed ? FilterNearness.NamedValue : FilterNearness.LikeField;
             List<(FilterNearness Nearness, FilterValueOption Option)> values = localizer.SearchedOptions(typed, (condition, setup))
-                .Where(option => (isSearched && Holds(option, typed)) || (isNamed && (isFlag || rest.Count > 0) && Holds(option, rest)))
+                .Where(option => (isSearched && Holds(option, typed)) || (isSearchedByName && Holds(option, rest)))
                 .Select(option => (Nearness: !isFlag && IsCalled(option, words) ? FilterNearness.SameValue : nearness, Option: option))
                 .OrderBy(value => value.Nearness).ThenBy(value => setup.IsFromElsewhere(condition, value.Option.Key)).ToList();
             found.AddRange(values.Select(value => (values[0].Nearness, new FilterFinding(localizer.ValueLine((field, name), value.Option.ToMenuOption(placed is not null && value.Option.IsIn(placed))), field) { Value = value.Option })));
         }
 
-        List<FilterFinding> ordered = found.OrderBy(item => item.Nearness).Select(item => item.Finding).ToList();
+        List<FilterFinding> ordered = found.OrderByDescending(item => item.Finding.Value is not null && item.Finding.Field == searched.Open).ThenBy(item => item.Nearness).Select(item => item.Finding).ToList();
         return setup.Of == FilterOf.Tasks && words.Length <= FilterRules.MAX_VALUE_LENGTH ? [.. ordered, localizer.NameFinding(words)] : ordered;
     }
 
