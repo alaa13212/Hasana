@@ -6,7 +6,7 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>The values a condition compares with as the keys of the <see cref="ChecklistItem" />s offered for it.</summary>
 public static class FilterPickExtensions
 {
-    /// <summary>The key of the item for <see cref="FilterCondition.HasNone" />, which starts with a space as no id, enum name or option name does.</summary>
+    /// <summary>The key of the item for <see cref="FilterCondition.HasNone" />; no id, enum name or option name.</summary>
     public const string NONE_KEY = " none";
 
     /// <summary>The keys of what <paramref name="condition" /> compares with.</summary>

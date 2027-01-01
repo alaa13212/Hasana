@@ -1,6 +1,6 @@
 namespace Hasana.Application.Search;
 
-/// <summary>The words of a value typed after an operator that no field, period, kind or other list of choices names.</summary>
+/// <summary>The words of a value, typed after an operator or shown in a filter, that no field, period, kind or other list of choices names.</summary>
 public enum SearchValue
 {
     /// <summary>Tasks still open.</summary>

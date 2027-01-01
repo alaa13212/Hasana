@@ -33,10 +33,10 @@ public enum SearchOperator
     /// <summary>Whether the task is open, done, Blocked or Blocking, or the project open, done or late.</summary>
     Is,
 
-    /// <summary>The day or period the task is due.</summary>
+    /// <summary>The day, period or span of days the task is due.</summary>
     Due,
 
-    /// <summary>The day or period the task or project starts.</summary>
+    /// <summary>The day, period or span of days the task or project starts.</summary>
     Start,
 
     /// <summary>A task the task is related to.</summary>
@@ -51,7 +51,7 @@ public enum SearchOperator
     /// <summary>The project's kind.</summary>
     Kind,
 
-    /// <summary>The day or period of the project's Target finish.</summary>
+    /// <summary>The day, period or span of days of the project's Target finish.</summary>
     Finish,
 
     /// <summary>The project's status, from its latest Status update, or none.</summary>

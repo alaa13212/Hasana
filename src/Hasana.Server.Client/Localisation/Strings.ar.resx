@@ -5056,7 +5056,7 @@
     <value>اليوم القادم</value>
   </data>
   <data name="RelativeDayNextDaysTwo" xml:space="preserve">
-    <value>اليومان القادمان</value>
+    <value>مدة اليومين القادمين</value>
   </data>
   <data name="RelativeDayNextDaysFew" xml:space="preserve">
     <value>الأيام الـ{0} القادمة</value>
@@ -5074,7 +5074,7 @@
     <value>اليوم الماضي</value>
   </data>
   <data name="RelativeDayLastDaysTwo" xml:space="preserve">
-    <value>اليومان الماضيان</value>
+    <value>مدة اليومين الماضيين</value>
   </data>
   <data name="RelativeDayLastDaysFew" xml:space="preserve">
     <value>الأيام الـ{0} الماضية</value>
