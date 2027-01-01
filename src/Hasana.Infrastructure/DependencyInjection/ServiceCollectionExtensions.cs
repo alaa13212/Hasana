@@ -398,6 +398,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskRowFacetReader, TaskRowFacetReader>();
         services.AddScoped<ITaskRows, TaskRows>();
+        services.AddScoped<IReaderMoves, ReaderMoves>();
         services.AddScoped<ITaskReviews, TaskReviews>();
         services.AddScoped<IReviewTypes, ReviewTypes>();
         services.AddScoped<IDeliverableKinds, DeliverableKinds>();

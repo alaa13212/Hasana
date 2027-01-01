@@ -12,6 +12,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,7 @@ internal sealed class PersonPageService(
     HasanaDbContext db,
     IVisibility visibility,
     ITaskRows rows,
+    IReaderMoves moves,
     ITaskAccess access,
     ITaskFiltering filtering,
     IWorkingCalendarService calendars,
@@ -73,6 +75,7 @@ internal sealed class PersonPageService(
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<TaskRow> read = await rows.ReadRowsAsync(tasks, today, cancellationToken);
+        IReadOnlySet<long> movedIds = await moves.FindAsync(read, cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, tasks, cancellationToken)).ToDictionary(page => page.Id);
         IReadOnlySet<long> changeable = await access.FindChangeableAsync(tasks, cancellationToken);
         Dictionary<long, int> subtasks = await db.Tasks.Where(scope.Tasks).Where(subtask => tasks.Any(task => task.Id == subtask.ParentId)).GroupBy(subtask => subtask.ParentId!.Value)
@@ -80,7 +83,7 @@ internal sealed class PersonPageService(
         return read.ToDictionary(row => row.Id, row =>
         {
             TaskPage? page = pages.GetValueOrDefault(row.Id);
-            return PersonTaskRow.From(row, new PersonTaskReadout(page?.PageProjectId, page?.PageProjectName, changeable.Contains(row.Id), subtasks.GetValueOrDefault(row.Id)));
+            return PersonTaskRow.From(row.MarkedAmong(movedIds), new PersonTaskReadout(page?.PageProjectId, page?.PageProjectName, changeable.Contains(row.Id), subtasks.GetValueOrDefault(row.Id)));
         });
     }
 }

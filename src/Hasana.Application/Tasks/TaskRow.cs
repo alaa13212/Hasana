@@ -31,6 +31,11 @@ public sealed record TaskRow(
     bool IsInIntake = false,
     string? AssigneeTeamName = null)
 {
+    /// <summary>Whether a task is open on the review path with an active Work review.</summary>
+    private static readonly Expression<Func<TaskItem, bool>> HAS_ACTIVE_REVIEW =
+        task => task.ClosedAt == null && task.Review != null && task.Review.State != ReviewState.Withdrawn && task.Review.State != ReviewState.Approved
+                && (task.Status == WorkStatus.InReview || task.Status == WorkStatus.ChangesRequested || task.Status == WorkStatus.AwaitingDecision || task.Status == WorkStatus.ReviewRejected);
+
     /// <summary>Whether the task is still being added.</summary>
     public bool IsBeingAdded => Id < 0;
 
@@ -45,6 +50,12 @@ public sealed record TaskRow(
 
     /// <summary>How many of the Expected deliverables of the task are delivered; none needed without a list and in a list of tasks that does not say.</summary>
     public ExpectedProgress Expected { get; init; }
+
+    /// <summary>How far the Work review of the open task is; none needed without one it waits on or was sent back by.</summary>
+    public ReviewProgress ReviewProgress { get; init; }
+
+    /// <summary>Whether the reader owes a verdict, a decision, the answers to a Wizard round or triage on the task; false in a list that does not say.</summary>
+    public bool IsYourMove { get; init; }
 
     /// <summary>The Tags and Custom field values of the task; none in a list that shows neither.</summary>
     public TaskRowFacets Facets { get; init; } = TaskRowFacets.NONE;
@@ -67,7 +78,7 @@ public sealed record TaskRow(
         IQueryable<Dependency> holding = queries.Holding;
         IQueryable<ExpectedDeliverable> needed = queries.Expected.Where(ExpectedProgress.IS_NEEDED);
         IQueryable<ExpectedDeliverable> delivered = queries.Expected.Where(ExpectedProgress.IS_DELIVERED);
-        Expression<Func<TaskItem, PersonSummary?, bool, bool, TaskRow>> rowOf = (task, assignee, isLate, isInIntake) => new TaskRow(task.Id, task.Name, task.Status, tasks.Count(subtask => subtask.ParentId == task.Id),
+        Expression<Func<TaskItem, PersonSummary?, bool, bool, bool, TaskRow>> rowOf = (task, assignee, isLate, isInIntake, hasActiveReview) => new TaskRow(task.Id, task.Name, task.Status, tasks.Count(subtask => subtask.ParentId == task.Id),
             assignee, task.Review != null,
             toReassign.Any(left => left.Id == task.Id), task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             isLate, task.ClosedAt == null && openPauses.Any(pause => pause.TaskId == task.Id), task.PendingTypeName, task.StartDate,
@@ -76,17 +87,26 @@ public sealed record TaskRow(
             CreatedAt = task.CreatedAt,
             ClosedAt = task.ClosedAt,
             Expected = new ExpectedProgress(delivered.Count(item => item.TaskId == task.Id), needed.Count(item => item.TaskId == task.Id)),
+            ReviewProgress = new ReviewProgress(hasActiveReview ? task.Review!.ApprovedDeliverableCount : 0, hasActiveReview ? task.Review!.NeededDeliverableCount : 0),
         };
         ParameterExpression row = Expression.Parameter(typeof(TaskItem), "row");
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
-        return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(queries.IsLate, row), Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
+        return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(queries.IsLate, row), Expression.Invoke(TaskItem.IS_IN_INTAKE, row), Expression.Invoke(HAS_ACTIVE_REVIEW, row)), row);
     }
 
     /// <summary>The row with <paramref name="count" /> as how many subtasks it has.</summary>
     public TaskRow Counting(int count) => count == SubtaskCount ? this : this with { SubtaskCount = count };
 
     /// <summary>The row moved to <paramref name="status" />.</summary>
-    public TaskRow MovedTo(WorkStatus status) => this with { Status = status, StatusName = null, ClosedAt = status.IsClosed() ? ClosedAt : null, IsLate = IsLate && !status.IsClosed() };
+    public TaskRow MovedTo(WorkStatus status) => this with
+    {
+        Status = status,
+        StatusName = null,
+        ClosedAt = status.IsClosed() ? ClosedAt : null,
+        IsLate = IsLate && !status.IsClosed(),
+        ReviewProgress = !status.IsClosed() && status.IsOnReviewPath() ? ReviewProgress : default,
+        IsYourMove = !status.IsClosed() && IsYourMove,
+    };
 
     /// <summary>The row from <paramref name="start" /> to <paramref name="due" />, in place of its own dates.</summary>
     public TaskRow Dated(DateOnly? start, DateOnly? due) => this with { StartDate = start, DueDate = due, IsLate = IsLate && due == DueDate };
@@ -96,6 +116,9 @@ public sealed record TaskRow(
 
     /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
     public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
+
+    /// <summary>The row marked as the reader's move when it is among <paramref name="owedIds" />, the ids of the tasks on which they owe something.</summary>
+    public TaskRow MarkedAmong(IReadOnlySet<long> owedIds) => owedIds.Contains(Id) ? this with { IsYourMove = true } : this;
 
     /// <summary>The row with <paramref name="facets" />, which are read beside it.</summary>
     public TaskRow Showing(TaskRowFacets facets) => this with { Facets = facets };
@@ -125,6 +148,8 @@ public sealed record TaskRow(
         IsInIntake = After((before.Triage != default, after.Triage != default), IsInIntake),
         Likes = After((before.Likes, after.Likes), Likes),
         Expected = After((before.Expected.Progress, after.Expected.Progress), Expected),
+        ReviewProgress = After((before.ReviewProgress, after.ReviewProgress), ReviewProgress),
+        IsYourMove = !after.Status.IsClosed() && (before.IsReviewUnread || after.IsReviewUnread ? IsYourMove : After((before.IsAnswerOwed, after.IsAnswerOwed), IsYourMove)),
         Facets = Facets.Following(before, after),
     };
 
@@ -141,6 +166,8 @@ public sealed record TaskRow(
         DueDate = After((before.DueDate, after.DueDate), DueDate),
         IsLate = After((before.IsLate, after.IsLate), IsLate),
         IsInIntake = After((before.IsInIntake, after.IsInIntake), IsInIntake),
+        ReviewProgress = After((before.ReviewProgress, after.ReviewProgress), ReviewProgress),
+        IsYourMove = After((before.IsYourMove, after.IsYourMove), IsYourMove),
         Facets = After((before.Facets, after.Facets), Facets),
     };
 

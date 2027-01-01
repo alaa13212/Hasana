@@ -900,7 +900,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
 
         Assert.Empty(pane.FindAll("#pane-complete"));
         Assert.Empty(pane.FindAll("#start-task, #stop-task, #task-status"));
-        Assert.Contains("In progress", pane.Find("#task-status-line").TextContent, StringComparison.Ordinal);
+        Assert.Equal("In progress", pane.Find("#task-status-line [aria-current=step]").TextContent.Trim());
     }
 
     [Theory]

@@ -24,4 +24,7 @@ public static class WorkStatusExtensions
 
     /// <summary>Whether a task in the status is on the review path, where it can go many ways, and not on the simple one between open and Done.</summary>
     public static bool IsOnReviewPath(this WorkStatus status) => status is not (WorkStatus.ToDo or WorkStatus.InProgress or WorkStatus.Done);
+
+    /// <summary>The Review type's name <paramref name="typeName" /> when the status waits for a review or a decision; null otherwise.</summary>
+    public static string? TypeNameShown(this WorkStatus status, string? typeName) => status is WorkStatus.InReview or WorkStatus.AwaitingDecision ? typeName : null;
 }

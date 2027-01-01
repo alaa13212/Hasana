@@ -26,13 +26,14 @@ using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskRowFacetReader rowFacets, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, ITaskReviewers reviewers, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskRowFacetReader rowFacets, IReaderMoves moves, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectListReader lists, ISharedProjectLists sharedLists, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IStandingEntries standing, IProjectHeadlines headlines, IStatusOwings owings, IItemMembers members, IAccessRequestSettling accessRequests, ISharedReads reads, IRemovedSections removedSections, ITaskReviewers reviewers, TimeProvider clock) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken)
     {
@@ -448,6 +449,11 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             groupField = query.GroupFieldId is { } groupFieldId ? await ReadGroupFieldAsync(project.Id, groupFieldId, cancellationToken) : null;
             IEnumerable<long> shownFieldIds = groupField is null ? query.FieldIds : query.FieldIds.Append(groupField.Id);
             views = await rowFacets.AddToAsync(views, fields.Select(field => field.Id).Intersect(shownFieldIds).ToList(), cancellationToken);
+            if (query.Layout == ViewLayout.Board)
+            {
+                IReadOnlySet<long> owedIds = await moves.FindAsync(views.SelectMany(section => section.Tasks), cancellationToken);
+                views = views.Select(section => section.Holding(section.Tasks.Select(task => task.MarkedAmong(owedIds)).ToList())).ToList();
+            }
         }
 
         bool canWork = await access.CanWorkAsync(project.TeamId, cancellationToken);

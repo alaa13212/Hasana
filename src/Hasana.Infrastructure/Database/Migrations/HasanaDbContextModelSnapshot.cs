@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231125240_TellWhoStallsAReview";
+    public override string LastMigrationId => "20261231232909_ReviewProgressCounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7271,6 +7271,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<int>("ApprovedDeliverableCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("approved_deliverable_count");
+
                 b.Property<bool>("HasStaleApproval")
                     .HasColumnType("boolean")
                     .HasColumnName("has_stale_approval");
@@ -7282,6 +7286,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsReturnHeld")
                     .HasColumnType("boolean")
                     .HasColumnName("is_return_held");
+
+                b.Property<int>("NeededDeliverableCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("needed_deliverable_count");
 
                 b.Property<long?>("PassedHandOffId")
                     .HasColumnType("bigint")

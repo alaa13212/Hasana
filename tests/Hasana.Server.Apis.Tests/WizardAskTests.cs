@@ -7,6 +7,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
@@ -15,6 +16,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
 using Hasana.Server.Apis.Tests.Extensions;
@@ -55,6 +57,19 @@ public sealed class WizardAskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
+
+    [Fact]
+    public async Task A_round_somebody_is_asked_to_answer_makes_the_card_on_the_Board_their_move_until_they_finish()
+    {
+        await AskAsync(_mona, _sara);
+        Assert.Equal((true, false), (await IsMoveOnBoardAsync(_sara), await IsMoveOnBoardAsync(_mona)));
+
+        await FinishAsync(_sara);
+        Assert.False(await IsMoveOnBoardAsync(_sara));
+
+        async Task<bool> IsMoveOnBoardAsync(TestWorkspace.Member reader) =>
+            (await reader.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Layout = ViewLayout.Board }, Ct)).Sections.SelectMany(section => section.Tasks).Single().IsYourMove;
+    }
 
     [Fact]
     public async Task Someone_named_who_could_not_read_the_task_follows_it_and_it_is_their_move_until_they_finish()

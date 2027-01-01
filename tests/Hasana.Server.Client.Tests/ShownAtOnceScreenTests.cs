@@ -40,7 +40,7 @@ public sealed class ShownAtOnceScreenTests : LocalisedContextBase
         pane.Find("#request-approval-submit").Closest("form")!.Submit();
 
         Assert.Contains(DefaultServerAnswers.OMAR.Name, pane.Find("#task-review").TextContent, StringComparison.Ordinal);
-        Assert.Contains("In review", pane.Find("#task-status-line").TextContent, StringComparison.Ordinal);
+        Assert.Equal("In review", pane.Find("#task-status-line [aria-current=step]").TextContent.Trim());
         Assert.True(pane.Find("#request-approval").HasAttribute("hidden"));
         Assert.Equal([DefaultServerAnswers.OMAR.Id], Assert.Single(Assert.Single(Server.Sent<IReviewService, RequestApprovalForm>(service => service.RequestApprovalAsync(default!, default))).Deliverables).ReviewerIds);
         answer.SetResult(null);

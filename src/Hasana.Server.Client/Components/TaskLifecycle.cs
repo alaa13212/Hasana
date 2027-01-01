@@ -12,6 +12,8 @@ public sealed record TaskLifecycle
 
     private WorkStatus Status { get; init; }
 
+    private string? StatusName { get; init; }
+
     /// <summary>Whether the task has a team, whose Intake it waits or waited in.</summary>
     private bool HasTeam { get; init; }
 
@@ -26,6 +28,7 @@ public sealed record TaskLifecycle
     public static TaskLifecycle From(TaskDetail task) => new()
     {
         Status = task.Status,
+        StatusName = task.StatusName,
         HasTeam = task.AssigneeTeam is not null || task.IsTriageAwaited(),
         IsInIntake = task.IsTriageAwaited() || (task is { AssigneeTeam: not null, Assignee: null, IsMilestone: false } && !task.Status.IsClosed()),
         IsReviewed = task.Review is not null,
@@ -35,6 +38,7 @@ public sealed record TaskLifecycle
     public static TaskLifecycle From(TaskRow task) => new()
     {
         Status = task.Status,
+        StatusName = task.StatusName,
         HasTeam = task.AssigneeTeamName is not null || task.IsInIntake,
         IsInIntake = task.IsInIntake,
         IsReviewed = task.IsReviewed,
@@ -54,12 +58,19 @@ public sealed record TaskLifecycle
     {
         bool isAtReview = Status.IsOnReviewPath() && !Status.IsClosed();
         WorkStatus[] statuses = [WorkStatus.ToDo, WorkStatus.InProgress, isAtReview ? Status : WorkStatus.InReview, Status.IsClosed() ? Status : WorkStatus.Approved];
-        int current = isAtReview ? REVIEW_STEP : IsInIntake ? 0 : Array.IndexOf(statuses, Status);
+        int current = isAtReview ? REVIEW_STEP : Array.IndexOf(statuses, Status);
         List<LifecycleStep> steps = StepsOf(statuses, current).ToList();
         if (Status == WorkStatus.Rejected)
             steps = steps.Select(step => step.Stand == LifecycleStand.Past ? step with { Stand = LifecycleStand.Ahead } : step).ToList();
 
-        steps[0] = steps[0] with { IsIntake = HasTeam && (IsInIntake || Status != WorkStatus.ToDo) };
+        steps[0] = steps[0] with
+        {
+            IsIntake = HasTeam && (IsInIntake || Status != WorkStatus.ToDo),
+            Stand = IsInIntake && steps[0].Stand == LifecycleStand.Past ? LifecycleStand.Ahead : steps[0].Stand,
+        };
+        if (Status.TypeNameShown(StatusName) is { } typeName)
+            steps[REVIEW_STEP] = steps[REVIEW_STEP] with { TypeName = typeName };
+
         return steps;
     }
 }

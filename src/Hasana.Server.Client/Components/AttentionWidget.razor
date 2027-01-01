@@ -1,7 +1,7 @@
 @using Hasana.Application.MyWork
 
 <WidgetList @ref="_list" TItem="AttentionLine" Id="@Id" Items="Lines" TotalCount="TotalCount" RestHref="@RestHref" LinkId="line => line.LinkId">
-    <AttentionList Id="@($"{Id}-list")" Lines="context" EmptyText="@EmptyText" OpenTaskId="OpenTaskId" Mine="Mine" OnOpen="OnOpen" OnStatus="OnStatus"/>
+    <AttentionList Id="@($"{Id}-list")" Lines="context" EmptyText="@EmptyText" OpenTaskId="OpenTaskId" Mine="Mine" ShouldShowTaskCue="ShouldShowTaskCue" OnOpen="OnOpen" OnStatus="OnStatus"/>
 </WidgetList>
 
 @code {
@@ -34,6 +34,10 @@
     /// <summary>The id of the task open beside the page; null for none.</summary>
     [Parameter]
     public long? OpenTaskId { get; set; }
+
+    /// <summary>Whether the person's own tasks show their action cue visually instead of only to screen readers.</summary>
+    [Parameter]
+    public bool ShouldShowTaskCue { get; set; }
 
     /// <summary>Runs with the line a person opens.</summary>
     [Parameter]
