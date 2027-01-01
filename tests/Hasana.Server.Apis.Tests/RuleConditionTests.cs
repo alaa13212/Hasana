@@ -22,7 +22,7 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         FilterGroup conditions = new()
         {
             Conditions = [Named("Poster")],
-            Groups = [new FilterGroup { IsAny = true, Conditions = [Named("Blue"), new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.IsNotEmpty }] }],
+            Groups = [new FilterGroup { IsAny = true, Conditions = [Named("Blue"), new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.IsNot, HasNone = true }] }],
         };
         long rule = await MakeAsync(("File it", RuleCast.Added), form => form.Conditions = conditions);
 
@@ -35,6 +35,30 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         Assert.Equal((WorkStatus.ToDo, null), await Rules.OutcomeAsync(sky));
         Assert.Equal([blue], (await RunsAsync(rule)).Select(run => run.Task.Id));
         Assert.Equal(FilterAddress.Write(conditions), FilterAddress.Write((await RuleAsync(rule)).Conditions));
+    }
+
+    [Fact]
+    public async Task A_rule_keeps_and_asks_for_nobody_beside_a_person_no_answer_beside_an_option_and_a_span_of_days()
+    {
+        await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["None", "Large"] }, Ct);
+        FilterGroup conditions = new()
+        {
+            Conditions =
+            [
+                new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [$"{Cast.Mona.Id}"], HasNone = true },
+                new FilterCondition { Field = FilterField.CustomField, CustomName = "Size", CustomKind = CustomFieldKind.Dropdown, Operator = FilterOperator.Is, Values = ["Large"], HasNone = true },
+                new FilterCondition { Field = FilterField.CreatedOn, Operator = FilterOperator.Is, Date = new FilterDate { Kind = RelativeDay.LastDays, Count = 1 } },
+                new FilterCondition { Field = FilterField.CreatedOn, Operator = FilterOperator.Is, Date = new FilterDate { Kind = RelativeDay.Between, From = new DateOnly(2020, 1, 1) } },
+            ],
+        };
+        long rule = await MakeAsync(("File it", RuleCast.Added), form => form.Conditions = conditions);
+
+        long unassigned = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+
+        Assert.Equal("Finished", (await Rules.OutcomeAsync(unassigned)).Item2);
+        List<FilterCondition> kept = (await RuleAsync(rule)).Conditions!.Conditions;
+        Assert.All(conditions.Conditions.Zip(kept), pair => Assert.True(pair.First.AsksSameAs(pair.Second)));
+        Assert.DoesNotContain(kept, condition => condition.IsUnavailable);
     }
 
     [Fact]

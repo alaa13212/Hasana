@@ -45,6 +45,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The browser's side of a page without a connection in this test.</summary>
     private protected StubBrowserOffline Offline { get; } = new();
 
+    /// <summary>The browser's side of the search box in this test.</summary>
+    private protected StubBrowserSearchBox Box { get; } = new();
+
     /// <summary>Starts in the default language, because a previous test's <see cref="UseLanguage" /> would otherwise stay on the thread it ran on.</summary>
     protected LocalisedContextBase()
     {
@@ -57,6 +60,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserBranding>(Branding);
         Services.AddSingleton<IBrowserPush>(Push);
+        Services.AddSingleton<IBrowserSearchBox>(Box);
         Services.AddSingleton<IBrowserShortcuts>(new StubBrowserShortcuts());
         Services.AddSingleton<IBrowserCopies>(new StubBrowserCopies());
         Services.AddSingleton<IBrowserOffline>(Offline);

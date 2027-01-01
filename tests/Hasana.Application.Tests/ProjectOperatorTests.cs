@@ -51,12 +51,12 @@ public sealed class ProjectOperatorTests
     }
 
     [Fact]
-    public void Status_none_is_an_empty_status_and_open_is_not_completed()
+    public void Status_none_is_having_no_status_and_open_is_not_completed()
     {
         FilterCondition none = TypedConditions.Projects.ConditionOf(SearchOperator.Status, "NONE")!;
         FilterCondition open = TypedConditions.Projects.ConditionOf(SearchOperator.Is, "open")!;
 
-        Assert.Equal((FilterField.ProjectStatus, FilterOperator.IsEmpty), (none.Field, none.Operator));
+        Assert.Equal((FilterField.ProjectStatus, FilterOperator.Is, true), (none.Field, none.Operator, none.HasNone));
         Assert.Equal((FilterField.ProjectCompleted, true), (open.Field, open.IsNo));
         Assert.Equal(SearchOperators.NONE, TypedConditions.ValueOf(none)?.Text);
         Assert.Equal(SearchOperators.OPEN, TypedConditions.ValueOf(open)?.Text);

@@ -15,7 +15,7 @@
     @if (_draft.Settings.Layout != ViewLayout.Overview)
     {
         <OptionField TValue="TaskFilter?" Id="@($"{Id}-tasks")" Label="@Localizer["ShowTasks"]" Items="FILTERS" ItemText="FilterText" @bind-Value="_draft.Settings.CompletionFilter"/>
-        <EnumField TEnum="TaskSort" Id="@($"{Id}-sort")" Label="@Localizer["SortBy"]" @bind-Value="_draft.Settings.Sort"/>
+        <OptionField TValue="TaskOrdering" Id="@($"{Id}-sort")" Label="@Localizer["SortBy"]" Items="Orderings" ItemText="OrderingText" @bind-Value="OrderedBy"/>
         @if (_draft.Settings.Sort != TaskSort.Position)
         {
             <ToggleField Id="@($"{Id}-descending")" Label="@Localizer["SortDescending"]" @bind-Value="_draft.Settings.IsSortDescending"/>
@@ -83,17 +83,30 @@
     [Parameter, EditorRequired]
     public Func<TemplateViewForm, Task> Send { get; set; } = null!;
 
+    /// <summary>What the view can sort by, each in its first direction: what every project has, and the template's fields.</summary>
+    private IReadOnlyList<TaskOrdering> Orderings => [.. SortChoices.FIXED.Select(sort => new TaskOrdering(sort)), .. Fields.Select(offered => TaskOrdering.ByField(offered.Id!.Value))];
+
+    /// <summary>What the view sorts by, whichever way round.</summary>
+    private TaskOrdering OrderedBy
+    {
+        get => _draft.Settings.Ordering with { IsDescending = false };
+        set => _draft.Settings.Ordering = value with { IsDescending = _draft.Settings.IsSortDescending };
+    }
+
     /// <summary>What the view can group by: what every project has, and the template's fields that tasks can be grouped by.</summary>
     private IReadOnlyList<TaskGrouping> Groupings => [.. FIXED_GROUPINGS, .. Fields.Where(offered => CustomFieldKindExtensions.GROUPED_KINDS.Contains(offered.Kind)).Select(offered => TaskGrouping.ByField(offered.Id!.Value))];
 
     protected override void OnInitialized() => Start();
 
-    /// <summary>Starts the answers from the view as it is, without a grouping that is no longer offered.</summary>
+    /// <summary>Starts the answers from the view as it is, without a sort or a grouping that is no longer offered.</summary>
     private void Start()
     {
         _draft = View is null ? new TemplateViewForm() : JsonSerializer.Deserialize<TemplateViewForm>(JsonSerializer.Serialize(View))!;
         if (!Groupings.Contains(_draft.Settings.Grouping))
             _draft.Settings.Grouping = TaskGrouping.NONE;
+
+        if (!Orderings.Contains(OrderedBy))
+            _draft.Settings.Ordering = TaskOrdering.NONE;
 
         _where = _draft.Settings.Where ?? new FilterGroup();
     }
@@ -115,6 +128,8 @@
     private string LayoutText(ViewLayout layout) => Localizer[$"View{layout}"];
 
     private string GroupingText(TaskGrouping grouping) => Fields.FirstOrDefault(field => field.Id == grouping.FieldId)?.Name ?? Localizer.Name(grouping.By);
+
+    private string OrderingText(TaskOrdering ordering) => Fields.FirstOrDefault(field => field.Id == ordering.FieldId)?.Name ?? Localizer.Name(ordering.By);
 
     private string FilterText(TaskFilter? filter) => filter is { } picked ? Localizer.Name(picked) : Localizer["ProjectsOwnFilter"];
 }

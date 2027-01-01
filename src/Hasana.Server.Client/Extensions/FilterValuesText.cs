@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Search;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -34,6 +35,7 @@ public static class FilterValuesText
     {
         FilterChoices choices = setup.Choices;
         FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
+        IReadOnlyList<ChecklistItem> none = FilterFields.KindOf(condition) == FilterFieldKind.Choice ? [localizer.NoneItem(type)] : [];
         return type switch
         {
             FilterValueType.Status => localizer.Named<WorkStatus>(),
@@ -41,18 +43,27 @@ public static class FilterValuesText
             FilterValueType.DueVersusRequested => localizer.Named<DueVersusRequested>(),
             FilterValueType.ExpectedOutcome => localizer.Named<ExpectedOutcome>(),
             FilterValueType.ProjectKind => localizer.Named<ProjectKind>(),
-            FilterValueType.StatusUpdateValue => localizer.Named<StatusUpdateValue>(),
-            FilterValueType.Person => [.. localizer.Standing(type, setup), .. choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-            FilterValueType.Team => [.. localizer.Standing(type, setup), .. Of(choices.Teams.Where(team => !team.IsRetired || condition.Values.Contains(team.Id.ToInvariantString())))],
-            FilterValueType.Project => Of(choices.Projects),
-            FilterValueType.Section => Of(choices.Sections),
-            FilterValueType.Form => Of(choices.Forms),
-            FilterValueType.Tag => choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
-            FilterValueType.Option => choices.Fields.FirstOrDefault(custom => custom.Kind == condition.CustomKind && string.Equals(custom.Name, condition.CustomName, StringComparison.OrdinalIgnoreCase))?
-                .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
+            FilterValueType.StatusUpdateValue => [.. none, .. localizer.Named<StatusUpdateValue>()],
+            FilterValueType.Person => [.. localizer.Standing(type, setup), .. none, .. choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
+            FilterValueType.Team => [.. localizer.Standing(type, setup), .. none, .. Of(choices.Teams.Where(IsListed))],
+            FilterValueType.Project => [.. none, .. Of(choices.Projects.Where(IsListed))],
+            FilterValueType.Section => [.. none, .. Of(choices.Sections)],
+            FilterValueType.Form => [.. none, .. Of(choices.Forms)],
+            FilterValueType.Tag => [.. none, .. choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name))],
+            FilterValueType.Option =>
+            [
+                .. none,
+                .. choices.Fields.FirstOrDefault(custom => custom.Kind == condition.CustomKind && string.Equals(custom.Name, condition.CustomName, StringComparison.OrdinalIgnoreCase))?
+                    .Options.Select(option => new ChecklistItem(option, option)) ?? [],
+            ],
             _ => [],
         };
+
+        bool IsListed(FilterChoice choice) => choice is { IsRetired: false, IsArchived: false } || condition.Values.Contains(choice.Id.ToInvariantString());
     }
+
+    /// <summary>The choice of having none of a field of <paramref name="type" />.</summary>
+    public static ChecklistItem NoneItem(this IStringLocalizer<Strings> localizer, FilterValueType type) => new(FilterPickExtensions.NONE_KEY, localizer.Name(TypedConditions.NoneOf(type)));
 
     /// <summary>What <paramref name="words" /> says as plain text.</summary>
     public static string PlainOf(this IStringLocalizer<Strings> localizer, ConditionWords words) =>
@@ -61,7 +72,7 @@ public static class FilterValuesText
     /// <summary>The values that stand for whoever reads and for whoever fills a Template role.</summary>
     private static IEnumerable<ChecklistItem> Standing(this IStringLocalizer<Strings> localizer, FilterValueType type, FilterEditorSetup setup) =>
     [
-        .. setup.HasReader ? [new ChecklistItem(FilterValues.ME, localizer.Me(type))] : Array.Empty<ChecklistItem>(),
+        .. setup.HasReader && (type != FilterValueType.Team || setup.HasMyTeams) ? [new ChecklistItem(FilterValues.ME, localizer.Me(type))] : Array.Empty<ChecklistItem>(),
         .. setup.Roles.Select(role => new ChecklistItem(FilterValues.OfRole(role.Id), localizer.OptionText(new OptionWords("RoleAsAssignee", role.Name)))),
     ];
 

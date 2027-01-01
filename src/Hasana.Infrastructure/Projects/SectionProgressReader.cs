@@ -21,24 +21,24 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
             .ThenBy(section => section.Id)
             .Select(section => new SectionHeading(section.Id, section.Name))
             .ToListAsync(cancellationToken);
-        return sections.Count == 0 ? [] : await ReadOnAsync(new SectionProgressRequest(project, sections, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), cancellationToken);
+        return sections.Count == 0 ? [] : (await ReadOnAsync(new SectionProgressRequest(project, sections, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), cancellationToken)).Sections;
     }
 
-    public async Task<IReadOnlyList<SectionProgress>> ReadOnAsync(SectionProgressRequest request, CancellationToken cancellationToken)
+    public async Task<ProjectProgress> ReadOnAsync(SectionProgressRequest request, CancellationToken cancellationToken)
     {
         (Project project, IReadOnlyList<SectionHeading> sections, DateOnly today) = request;
         if (sections.Count == 0)
-            return [];
+            return ProjectProgress.NONE;
 
         int? windowDays = project.Kind == ProjectKind.Backlog ? await db.ReadBacklogWindowDaysAsync(cancellationToken) : null;
         DateTimeOffset? since = windowDays is { } days ? clock.GetUtcNow().DaysBefore(days) : null;
         List<SectionTally> tallies = await db.TaskHomes.AsNoTracking()
-            .Where(home => home.ProjectId == project.Id && home.SectionId != null)
+            .Where(home => home.ProjectId == project.Id)
             .SelectTested(db.IsLateOn(today).Of((TaskHome home) => home.Task), PartOf(since))
             .GroupBy(part => new { part.SectionId, part.Part })
             .Select(group => new SectionTally(group.Key.SectionId, group.Key.Part, group.Count()))
             .ToListAsync(cancellationToken);
-        return SectionProgress.ListOf(sections, new SectionTallies(tallies, windowDays));
+        return ProjectProgress.From(sections, new SectionTallies(tallies, windowDays));
     }
 
     /// <summary>The part a task is in, given whether it is late, in a project whose completed work counts from <paramref name="since" />, or all of it when null.</summary>
@@ -47,7 +47,7 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
         IReadOnlyList<WorkStatus> inReview = OverviewCounts.ReviewStatuses;
         return (home, isLate) => new SectionedPart
         {
-            SectionId = home.SectionId!.Value,
+            SectionId = home.SectionId,
             Part = home.Task.ClosedAt != null ? (since == null || home.Task.ClosedAt >= since ? SectionPart.Completed : null)
                 : isLate ? SectionPart.Late
                 : home.Task.Status == WorkStatus.AwaitingDecision ? SectionPart.AwaitingDecision
@@ -58,7 +58,7 @@ internal sealed class SectionProgressReader(HasanaDbContext db, IWorkingCalendar
 
     private sealed class SectionedPart
     {
-        public long SectionId { get; init; }
+        public long? SectionId { get; init; }
 
         public SectionPart? Part { get; init; }
     }

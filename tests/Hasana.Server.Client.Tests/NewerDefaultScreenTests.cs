@@ -31,7 +31,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
         Services.AddSingleton<Browser.IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<Browser.IBrowserDragging>(new StubBrowserDragging());
         Services.AddScoped<IRemoteServiceInvoker>(_ => new RecentAnswers(new TextSending(Server), TimeProvider.System));
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], [], null));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync(string.Empty);
         IRenderedComponent<ProjectPage> page = Show();
-        await page.WaitForElement("#sort-menu").ClickAsync();
+        await page.WaitForElement("#display-button").ClickAsync();
         await page.Find("#task-sort-Position").ClickAsync();
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
@@ -78,7 +78,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
     {
         TaskCompletionSource<PageDefault> newer = await OpenAgainAsync("?sort=DueDate");
         IRenderedComponent<ProjectPage> page = Show();
-        page.WaitForElement("#sort-menu");
+        page.WaitForElement("#display-button");
 
         newer.SetResult(DefaultOf(BOARD) with { CanSave = false });
 

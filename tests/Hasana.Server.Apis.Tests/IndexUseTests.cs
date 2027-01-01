@@ -1,5 +1,7 @@
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Filtering;
+using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -17,6 +19,7 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
 
     private TestWorkspace _workspace = null!;
     private HasanaSession _server = null!;
+    private long _project;
     private long _task;
 
     public async ValueTask InitializeAsync()
@@ -24,9 +27,9 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
         _workspace = await TestWorkspace.StartAsync(postgres);
         long art = await _workspace.CreateTeamAsync("Art");
         TestWorkspace.Member lina = await _workspace.AddPersonToAsync("Lina Haddad", (art, TeamRole.Lead));
-        long project = await lina.CreateProjectAsync("Spring release", art);
-        _task = await lina.QuickAddAsync(project, "Zigzag page");
-        await FillAsync(project);
+        _project = await lina.CreateProjectAsync("Spring release", art);
+        _task = await lina.QuickAddAsync(_project, "Zigzag page");
+        await FillAsync(_project);
         _server = _workspace.Server.On(new HasanaServer(new NpgsqlConnectionStringBuilder(_workspace.Server.Database) { Options = NO_WHOLE_TABLES, Pooling = false }.ConnectionString, HasanaServer.WebOnly));
         _server.ReadAll();
     }
@@ -54,6 +57,13 @@ public sealed class IndexUseTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public Task The_Decisions_of_a_task_find_the_tasks_merged_into_it_by_index() =>
         AssertUsesAsync(["ix_task_activities_target_id"], () => Api<IRecordedDecisionService>().GetForTaskAsync(_task, Ct));
+
+    [Theory]
+    [InlineData(FilterField.Section)]
+    [InlineData(FilterField.Reviewer)]
+    [InlineData(FilterField.DueDate)]
+    public Task Counting_the_values_of_a_field_finds_the_tasks_of_the_project_by_index(FilterField field) =>
+        AssertUsesAsync(["ix_task_homes_project_id_section_id_position"], () => Api<ITaskFilterService>().CountValuesAsync(new ValueCountForm { Page = new ProjectQuery { ProjectId = _project }, Field = new FilterCondition { Field = field } }, Ct));
 
     /// <summary>Adds 2,000 standing tasks to the project, and as many comments and history entries, then counts the rows for the planner.</summary>
     private async Task FillAsync(long project)

@@ -144,7 +144,7 @@ public sealed class SectionProgressScreenTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = Show();
 
         Assert.False(IsHidden(page, SKETCH));
-        Assert.True(IsHidden(page, LATER));
+        Assert.Empty(page.FindAll($"#tasks-{LATER}"));
         Fold(page, SKETCH);
         Assert.True(IsHidden(page, SKETCH));
         Assert.Empty(Folds());

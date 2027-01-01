@@ -1,45 +1,62 @@
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Palette
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="search-suggestions" class="search-panel z-20 flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-    @if (Items.Count == 0)
+<div id="search-suggestions" class="search-panel z-20 flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg" @onmousedown:preventDefault>
+    @if (Suggestions.IsListed)
     {
-        <p id="search-no-match" class="text-muted px-2 py-1 text-sm">@Localizer.WithUserText("SearchNoMatch", Typed)</p>
-    }
-    else
-    {
-        <ItemList TItem="SuggestedValue" Items="Items" Label="@Localizer["SearchSuggestions"]" IsPlain="true" EmptyText="@string.Empty">
-            <ItemTemplate Context="item">
-                <ActionButton Text="@item.Text" Id="@($"search-suggestion-{_listed.IndexOf(item)}")" aria-current="@(IsHighlighted(item) ? "true" : null)" Class="@ButtonClass(item)" OnClick="() => OnPick.InvokeAsync(item)">
+        <div id="@LIST_ID" class="flex flex-col gap-1" role="listbox" aria-label="@Localizer["SearchSuggestions"]" aria-busy="@(Suggestions.IsAwaited ? "true" : "false")">
+            @foreach ((int index, SuggestedValue item) in Suggestions.Items.Index())
+            {
+                <ActionButton @key="index" Text="@item.Text" Id="@IdOf(index)" role="option" tabindex="-1" aria-selected="@(index == Suggestions.Highlighted ? "true" : "false")" Class="@ButtonClass(index)" OnClick="() => OnPick.InvokeAsync(item)">
                     <NameAndDetail Name="@item.Text" Detail="@item.Detail"/>
                 </ActionButton>
-            </ItemTemplate>
-        </ItemList>
+            }
+            @if (Results is { } results)
+            {
+                <PaletteOption Entry="results" IsHighlighted="Suggestions.IsOnResults" Caps="ResultCaps" OnPick="OnPickResults"/>
+            }
+        </div>
     }
+    <p role="status" class="@(Words is null ? "sr-only" : "text-muted px-2 py-1 text-sm")">@Words</p>
 </div>
 
 @code {
-    private List<SuggestedValue> _listed = [];
+    /// <summary>The element id of the list whose values the arrows move through.</summary>
+    public const string LIST_ID = "search-suggestion-list";
 
-    /// <summary>The values that may be picked.</summary>
+    /// <summary>The values that may be picked, and how far they are read.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<SuggestedValue> Items { get; set; } = [];
+    public SearchValueSuggestions Suggestions { get; set; } = null!;
 
-    /// <summary>The index of the value the next Enter picks; -1 for none.</summary>
+    /// <summary>The entry of all the results for what was typed, listed last; null for none.</summary>
     [Parameter]
-    public int Highlighted { get; set; } = -1;
+    public PaletteEntry? Results { get; set; }
 
-    /// <summary>What was typed after the operator, named when nothing matches it.</summary>
+    /// <summary>The keycaps that open all the results.</summary>
     [Parameter]
-    public string Typed { get; set; } = string.Empty;
+    public IReadOnlyList<string> ResultCaps { get; set; } = [];
 
     /// <summary>Runs with the value the person picked.</summary>
     [Parameter, EditorRequired]
     public EventCallback<SuggestedValue> OnPick { get; set; }
 
-    protected override void OnParametersSet() => _listed = Items.ToList();
+    /// <summary>Runs when the person picks all the results.</summary>
+    [Parameter]
+    public EventCallback OnPickResults { get; set; }
 
-    private bool IsHighlighted(SuggestedValue item) => _listed.IndexOf(item) == Highlighted;
+    /// <summary>What is said of the values: that they are awaited, could not be read or do not match; null for nothing.</summary>
+    private RenderFragment? Words => Suggestions switch
+    {
+        { IsAwaited: true } => @<span id="search-awaited">@Localizer["Loading"]</span>,
+        { DidFail: true } => @<span id="search-failed">@Localizer["PaletteFailed"]</span>,
+        { Items.Count: 0, Active: { } active } => @<span id="search-no-match">@Localizer.WithUserText("SearchNoMatch", active.Value)</span>,
+        _ => null,
+    };
 
-    private string ButtonClass(SuggestedValue item) => $"btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(IsHighlighted(item) ? "bg-base-200" : null)}";
+    /// <summary>The element id of the value at <paramref name="index" />; null for none.</summary>
+    public static string? IdOf(int index) => index < 0 ? null : $"search-suggestion-{index.ToInvariantString()}";
+
+    private string ButtonClass(int index) => $"btn-ghost text-base-content! h-auto min-h-10 w-full justify-start gap-2 py-1 text-start {(index == Suggestions.Highlighted ? "bg-base-200" : null)}";
 }

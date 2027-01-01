@@ -4,13 +4,7 @@
 
 <DropdownMenu @bind-IsOpen="_isOpen" ButtonId="sort-menu" ContentId="sort-panel" ButtonIcon="IconName.Sort" ButtonText="@ButtonText" IsTextShown="true"
               ButtonClass="@(Sort == TaskSort.Position ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@ButtonText" ContentClass="action-menu">
-    <div role="group" aria-labelledby="sort-heading">
-        <h3 id="sort-heading" class="menu-heading">@Localizer["SortBy"]</h3>
-        @foreach (TaskSort sort in Sorts)
-        {
-            <MenuChoice @key="sort" Id="@($"task-sort-{sort}")" Text="@SortText(sort)" IsPicked="sort == Sort" OnPick="() => PickAsync(sort)"/>
-        }
-    </div>
+    <SortChoices Ordering="new TaskOrdering(Sort)" Sorts="Sorts" PositionText="@PositionText" OnPick="picked => PickAsync(picked.By)"/>
     @if (Sort != TaskSort.Position && OnDescending.HasDelegate)
     {
         <div class="menu-last">
@@ -20,7 +14,6 @@
 </DropdownMenu>
 
 @code {
-    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>();
     private bool _isOpen;
 
     /// <summary>The order the tasks are in now.</summary>
@@ -29,7 +22,7 @@
 
     /// <summary>The orders offered.</summary>
     [Parameter]
-    public IReadOnlyList<TaskSort> Sorts { get; set; } = SORTS;
+    public IReadOnlyList<TaskSort> Sorts { get; set; } = SortChoices.FIXED;
 
     /// <summary>Whether the order is reversed.</summary>
     [Parameter]
@@ -49,8 +42,6 @@
 
     /// <summary>"Sort", or the order picked when it is not the first one.</summary>
     private string ButtonText => Sort == TaskSort.Position ? Localizer["Sort"] : Localizer["SortedBy", Localizer.Name(Sort)];
-
-    private string SortText(TaskSort sort) => sort == TaskSort.Position && PositionText is not null ? PositionText : Localizer.Name(sort);
 
     private Task PickAsync(TaskSort sort)
     {

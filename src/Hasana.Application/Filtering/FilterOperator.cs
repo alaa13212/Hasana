@@ -9,10 +9,10 @@ public enum FilterOperator
     /// <summary>The words do not appear in the field.</summary>
     DoesNotContain,
 
-    /// <summary>The field is one of the values, or the date falls in the period.</summary>
+    /// <summary>The field is one of the values, none counted among them where asked for, or the date falls in the period.</summary>
     Is,
 
-    /// <summary>The field is none of the values, or the date falls outside the period.</summary>
+    /// <summary>The field is not one of the values, none counted among them where asked for, or the date falls outside the period.</summary>
     IsNot,
 
     /// <summary>The number is no smaller.</summary>

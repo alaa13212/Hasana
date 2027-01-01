@@ -18,7 +18,7 @@ public sealed record PortfolioProjectRow(
     PortfolioProjectFacts Facts,
     IReadOnlyList<PortfolioFieldAnswer> Values) : IPortfolioRow
 {
-    /// <summary>Whether the project is a Delivery project that is completed, which the portfolio's page hides until Show completed is on.</summary>
+    /// <summary>Whether the project is a Delivery project that is completed, which the portfolio's page hides unless completed projects are shown or its filter asks for them.</summary>
     public bool IsCompletedDelivery => Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
 
     /// <summary>The id of the team that owns the project.</summary>

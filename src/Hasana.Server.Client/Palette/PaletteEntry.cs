@@ -31,6 +31,9 @@ public sealed record PaletteEntry
     /// <summary>The key of the entry that creates a portfolio.</summary>
     public const string CREATE_PORTFOLIO_KEY = "CreatePortfolio";
 
+    /// <summary>What tells the entry of all the results from the others.</summary>
+    public const string RESULTS_KEY = "search";
+
     private const string INTAKE_KEY = "IntakeOf";
     private const string APPEARANCE_KEY = "Appearance";
     private const string THEME_KEY = "Theme";
@@ -39,6 +42,9 @@ public sealed record PaletteEntry
     public required string Key { get; init; }
 
     public required RenderFragment Label { get; init; }
+
+    /// <summary>What <see cref="Label" /> says when it is a name alone; null when other words stand around one.</summary>
+    public string? Name { get; init; }
 
     /// <summary>The names typed words find the entry by.</summary>
     public IReadOnlyList<string> Names { get; init; } = [];
@@ -50,6 +56,9 @@ public sealed record PaletteEntry
 
     /// <summary>The item the entry opens; null for a page or an action.</summary>
     public PaletteItem? Item { get; init; }
+
+    /// <summary>Whether the entry opens a page everyone has or a place in the settings.</summary>
+    public bool IsPage { get; init; }
 
     /// <summary>The Shortcut that does the same; null for none.</summary>
     public Shortcut? Shortcut { get; init; }
@@ -65,13 +74,13 @@ public sealed record PaletteEntry
 
     /// <summary>The page <paramref name="place" />.</summary>
     public static PaletteEntry OfPage(IStringLocalizer<Strings> localizer, MenuPlace place) =>
-        OfWords(localizer, place.NameKey) with { Icon = place.Icon, Href = place.Href, Shortcut = place.Shortcut };
+        OfWords(localizer, place.NameKey) with { Icon = place.Icon, Href = place.Href, IsPage = true, Shortcut = place.Shortcut };
 
     /// <summary>What the words of <paramref name="key" /> name.</summary>
     public static PaletteEntry OfWords(IStringLocalizer<Strings> localizer, string key)
     {
         string name = localizer[key];
-        return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Names = [name, EnglishStrings.Of(key)] };
+        return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Name = name, Names = [name, EnglishStrings.Of(key)] };
     }
 
     /// <summary>Showing Hasana in <paramref name="appearance" />, found by the name of that setting too.</summary>
@@ -90,6 +99,7 @@ public sealed record PaletteEntry
         {
             Icon = IconName.Inbox,
             Href = InboxLink.PathOf(view),
+            IsPage = true,
             Note = inbox,
             Names = [.. entry.Names, $"{inbox} {entry.Names[0]}", $"{EnglishStrings.Of("Inbox")} {entry.Names[1]}"],
         };
@@ -103,6 +113,7 @@ public sealed record PaletteEntry
         {
             Key = $"{item.Kind}-{item.Id.ToInvariantString()}",
             Label = isIntake ? localizer.WithUserText(INTAKE_KEY, item.Name) : UserTextOf(item.Name),
+            Name = isIntake ? null : item.Name,
             Names = isIntake ? [item.Name, localizer[INTAKE_KEY, item.Name.Isolated()], string.Format(CultureInfo.InvariantCulture, EnglishStrings.Of(INTAKE_KEY), item.Name.Isolated())] : [item.Name],
             Note = NoteKeyOf(item) is { } note ? localizer[note].Value : null,
             Icon = IconOf(item.Kind),
@@ -111,13 +122,22 @@ public sealed record PaletteEntry
         };
     }
 
-    /// <summary>The search for <paramref name="text" /> on the search page.</summary>
-    public static PaletteEntry OfSearch(IStringLocalizer<Strings> localizer, string text) => new()
+    /// <summary>All the results for <paramref name="text" /> on the search page.</summary>
+    public static PaletteEntry OfResults(IStringLocalizer<Strings> localizer, string text) => new()
     {
-        Key = "search",
-        Label = localizer.WithUserText("PaletteSearchFor", text),
+        Key = RESULTS_KEY,
+        Label = localizer.WithUserText("SearchSeeAllFor", text),
         Icon = IconName.Search,
         Href = SearchAddress.Write(SearchQuery.ByWords(text)),
+    };
+
+    /// <summary>The results within one place alone, on the search page.</summary>
+    public static PaletteEntry OfResults(IStringLocalizer<Strings> localizer, PaletteResults results) => new()
+    {
+        Key = "search-place",
+        Label = localizer.WithUserText($"PaletteResultsIn{results.Place.Scope.Kind}", results.Place.Name),
+        Icon = IconName.Search,
+        Href = SearchAddress.Write(SearchQuery.ByWords(results.Text).In(results.Place.Scope)),
     };
 
     private static RenderFragment UserTextOf(string name) => builder =>

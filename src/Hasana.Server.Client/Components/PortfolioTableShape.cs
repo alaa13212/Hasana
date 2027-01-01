@@ -4,7 +4,7 @@ using Hasana.Domain.Portfolios;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>What every row of a portfolio's table follows, those opened in place included: the columns and Portfolio fields shown, whether completed Delivery projects are listed, and what the portfolio's own items are grouped by.</summary>
+/// <summary>What every row of a portfolio's table follows, those opened in place included: the columns and Portfolio fields shown, whether completed Delivery projects are listed, the filter and the order, and what the portfolio's own items are grouped by.</summary>
 public sealed record PortfolioTableShape(IReadOnlyList<PortfolioColumn> Columns, IReadOnlyList<PortfolioFieldSummary> Fields, bool IsCompletedShown)
 {
     /// <summary>How many columns say what an item's headline does: its status, progress and dates.</summary>
@@ -17,8 +17,14 @@ public sealed record PortfolioTableShape(IReadOnlyList<PortfolioColumn> Columns,
     private static readonly IReadOnlyList<PortfolioColumn> SUMMARY_COLUMNS =
         [PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LateTasks, PortfolioColumn.StartDate];
 
-    /// <summary>The way of counting projects that narrows the rows to those it counts; null for every row.</summary>
-    public PortfolioStanding? Standing { get; init; }
+    /// <summary>The filter that narrows the rows; null for none.</summary>
+    public PortfolioFilter? Filter { get; init; }
+
+    /// <summary>What the rows are in order of, nested portfolios before projects.</summary>
+    public PortfolioOrdering Ordering { get; init; }
+
+    /// <summary>Whether the rows stand in another order than the portfolio's own, in which they cannot be moved.</summary>
+    public bool IsSorted => Ordering != PortfolioOrdering.NONE;
 
     /// <summary>The Dropdown field the portfolio's own items are grouped by; null for no grouping.</summary>
     public PortfolioFieldSummary? GroupField { get; init; }
@@ -32,18 +38,24 @@ public sealed record PortfolioTableShape(IReadOnlyList<PortfolioColumn> Columns,
     /// <summary>The columns after the last one that belongs to the summary.</summary>
     public IEnumerable<PortfolioColumn> ColumnsAfterSummary => Columns.Skip(SummaryEnd);
 
+    private bool IsCompletedListed => IsCompletedShown || Filter is { HasCompletedAsked: true };
+
     private int SummaryEnd => Columns.ToList().FindLastIndex(IsInSummary) + 1;
 
     /// <summary>Whether <paramref name="column" /> belongs to an item's summary; the others fold under More fields on a phone.</summary>
     public static bool IsInSummary(PortfolioColumn column) => SUMMARY_COLUMNS.Contains(column);
 
-    /// <summary>The projects of <paramref name="detail" /> that have a row: those <see cref="Standing" /> counts, else every one but completed Delivery projects that are not shown.</summary>
-    public IReadOnlyList<PortfolioProjectRow> ProjectsOf(PortfolioDetail detail) =>
-        detail.Projects.Where(row => Standing is { } standing ? row.Headline.IsCountedAs(standing) : IsCompletedShown || !row.IsCompletedDelivery).ToList();
+    /// <summary>The projects of <paramref name="detail" /> that have a row, in order: those <see cref="Filter" /> lets through but completed Delivery projects that are not shown.</summary>
+    public IReadOnlyList<PortfolioProjectRow> ProjectsOf(PortfolioDetail detail) => Ordering.Arrange(detail.Projects.Where(row => IsLetThrough(row) && !IsHidden(row)).ToList());
 
-    /// <summary>The nested portfolios of <paramref name="detail" /> that have a row: those with a project <see cref="Standing" /> counts, else every one.</summary>
-    public IReadOnlyList<NestedPortfolioRow> PortfoliosOf(PortfolioDetail detail) =>
-        detail.Portfolios.Where(row => Standing is not { } standing || row.Rollup.CountOf(standing) > 0).ToList();
+    /// <summary>How many projects of <paramref name="detail" /> have a row, and how many would without <see cref="Filter" />.</summary>
+    public (int Shown, int Total) CountOf(PortfolioDetail detail) => (detail.Projects.Count(row => IsLetThrough(row) && !IsHidden(row)), detail.Projects.Count(row => !IsHidden(row)));
+
+    /// <summary>How many projects of <paramref name="detail" /> have no row only for being completed.</summary>
+    public int HiddenCountOf(PortfolioDetail detail) => detail.Projects.Count(row => IsLetThrough(row) && IsHidden(row));
+
+    /// <summary>The nested portfolios of <paramref name="detail" /> that have a row, in order: every one but those whose counts tell that <see cref="Filter" /> lets no project in them through.</summary>
+    public IReadOnlyList<NestedPortfolioRow> PortfoliosOf(PortfolioDetail detail) => Ordering.Arrange(detail.Portfolios.Where(row => Filter?.MayHold(row.Rollup) != false).ToList());
 
     /// <summary>
     ///     The groups the rows of <paramref name="detail" /> stand in, in the order of the options of <see cref="GroupField" />, with the items that have none of them last and named
@@ -79,7 +91,6 @@ public sealed record PortfolioTableShape(IReadOnlyList<PortfolioColumn> Columns,
         List<long> others = (isPortfolio ? portfolios : RowsIn(group, ProjectsOf(detail))).Where(id => id != place.ItemId).ToList();
         int among = Math.Max(0, place.Place - (isPortfolio ? 0 : portfolios.Count));
         long? before = among < others.Count ? others[among]
-            : group is null ? null
             : ItemAfter(isPortfolio ? detail.Portfolios : detail.Projects, new ItemNeighbour(place.ItemId, others.Count > 0 ? others[^1] : place.ItemId));
         return new MovePortfolioItemForm { PortfolioId = detail.Id, ItemId = place.ItemId, BeforeItemId = before };
     }
@@ -87,6 +98,10 @@ public sealed record PortfolioTableShape(IReadOnlyList<PortfolioColumn> Columns,
     /// <summary>The item that follows a neighbour in <paramref name="rows" /> once the moved item is taken out; null when none does.</summary>
     private static long? ItemAfter(IReadOnlyList<IPortfolioRow> rows, ItemNeighbour neighbour) =>
         rows.Select(row => row.ItemId).SkipWhile(id => id != neighbour.NeighbourId).Skip(1).Where(id => id > 0 && id != neighbour.MovedId).Select(id => (long?)id).FirstOrDefault();
+
+    private bool IsLetThrough(PortfolioProjectRow row) => Filter?.Holds(row) != false;
+
+    private bool IsHidden(PortfolioProjectRow row) => row.IsCompletedDelivery && !IsCompletedListed;
 
     /// <summary>The ids of the <paramref name="rows" /> in the group with <paramref name="key" />, or of all of them when it is null.</summary>
     private List<long> RowsIn(string? key, IEnumerable<IPortfolioRow> rows) => rows.Where(row => key is null || KeyOf(row) == key).Select(row => row.ItemId).ToList();

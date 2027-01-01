@@ -11,12 +11,6 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="search-start" class="search-start">
-    @if (AreFiltersOffered)
-    {
-        <PageSection Id="search-ready" Heading="@Localizer["ReadyFilters"]">
-            <ReadyFilterLinks Search="Search"/>
-        </PageSection>
-    }
     @if (_opened.Count > 0)
     {
         <PageSection Id="search-opened" Heading="@Localizer["PaletteRecent"]">
@@ -54,7 +48,7 @@
         <div class="search-examples">
             @foreach (string example in EXAMPLES)
             {
-                <a class="search-example" dir="ltr" href="@SearchAddress.Write(Search.WithWords(example))">@example</a>
+                <a class="search-example" dir="ltr" href="@SearchAddress.Write(SearchQuery.ByWords(example))">@example</a>
             }
         </div>
     </PageSection>
@@ -68,14 +62,6 @@
 
     private IReadOnlyList<PaletteItem> _opened = [];
     private IReadOnlyList<SavedSearchListing> _saved = [];
-
-    /// <summary>The search the ready-made filters and the examples are put on.</summary>
-    [Parameter]
-    public SearchQuery Search { get; set; } = SearchQuery.EMPTY;
-
-    /// <summary>Whether the ready-made filters are listed; not where the page has its own quick filters.</summary>
-    [Parameter]
-    public bool AreFiltersOffered { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }

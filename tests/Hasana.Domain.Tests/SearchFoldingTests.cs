@@ -84,6 +84,8 @@ public sealed class SearchFoldingTests
     [InlineData("Meet at the CAFÉ later", "cafe", "CAFÉ")]
     [InlineData("مراجعة المرتجعات اليوم", "مرتجعات", "المرتجعات")]
     [InlineData("صفحة مرتجعات", "المرتجعات", "مرتجعات")]
+    [InlineData("مراجعة المُرتجَعات اليوم", "مرتجعات", "المُرتجَعات")]
+    [InlineData("مراجعة المرتجعات اليوم", "مُرتجَعات", "المرتجعات")]
     [InlineData("Room ٤٥", "45", "٤٥")]
     public void A_word_is_found_where_it_is_written(string text, string typed, string expected)
     {
@@ -99,5 +101,20 @@ public sealed class SearchFoldingTests
     public void A_word_that_is_not_there_is_not_found(string text, string typed)
     {
         Assert.Null(SearchFolding.Find(text, SearchFolding.Terms(typed).Single()));
+    }
+
+    [Theory]
+    [InlineData("Store revamp", "re", "re")]
+    [InlineData("Economy rebalance", "re", "re")]
+    [InlineData("Design the cover", "cover des", "Des", "cover")]
+    [InlineData("Redesign", "design redes", "Redesign")]
+    [InlineData("Café menu", "cafe", "Café")]
+    [InlineData("Cafe\u0301 menu", "cafe", "Cafe\u0301")]
+    [InlineData("تصميم المشروع", "تصم", "تصميم")]
+    [InlineData("تصميم المشروع", "مشروع", "المشروع")]
+    [InlineData("Design", "zzz")]
+    public void The_letters_of_what_was_typed_are_found_in_a_name_and_an_Arabic_word_stays_whole(string name, string typed, params string[] letters)
+    {
+        Assert.Equal(letters, SearchFolding.FindLetters(name, SearchFolding.SearchTerms(typed)).Select(range => name[range]));
     }
 }

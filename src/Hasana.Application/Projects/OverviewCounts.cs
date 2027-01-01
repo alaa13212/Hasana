@@ -13,7 +13,7 @@ public sealed record OverviewCounts(int WaitingInIntake, int InReview, int Await
     public static FilterGroup MineFilter() => ReadyFilters.MyOpen();
 
     /// <summary>The filter that lists the tasks counted as waiting in Intake.</summary>
-    public static FilterGroup IntakeFilter() => new() { Conditions = [new FilterCondition { Field = FilterField.Intake, Operator = FilterOperator.IsNotEmpty }] };
+    public static FilterGroup IntakeFilter() => new() { Conditions = [new FilterCondition { Field = FilterField.Intake, Operator = FilterOperator.IsNot, HasNone = true }] };
 
     /// <summary>The filter that lists the tasks counted as in review.</summary>
     public static FilterGroup ReviewFilter() => StatusFilter(ReviewStatuses);

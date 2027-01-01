@@ -2,7 +2,6 @@
 @using Hasana.Application.Filtering
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IBrowserElements Elements
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
@@ -45,12 +44,6 @@
     public void Dispose() => _typing.Dispose();
 
     protected override void OnInitialized() => _typed = IsDuration && Condition.Number() is { } seconds ? Localizer.DurationText(seconds) : Kept;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            await Elements.WriteUnlessPhoneAsync(Id);
-    }
 
     private async Task TypeAsync(ChangeEventArgs change)
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -18,6 +19,9 @@ public abstract class FilterTasksBase : FilterListBase
 
     [Inject]
     private ISearchService Searching { get; set; } = null!;
+
+    /// <summary>The choice of being related to no task.</summary>
+    protected ChecklistItem NoneItem => Localizer.NoneItem(FilterValueType.Task);
 
     protected static string ValueOf(long taskId) => taskId.ToString(CultureInfo.InvariantCulture);
 
@@ -52,6 +56,12 @@ public abstract class FilterTasksBase : FilterListBase
         if (!Condition.Values.Contains(value))
             Condition.Values = [.. Condition.Values, value];
 
+        return OnChanged.InvokeAsync();
+    }
+
+    protected Task ToggleNoneAsync()
+    {
+        Condition.HasNone = !Condition.HasNone;
         return OnChanged.InvokeAsync();
     }
 

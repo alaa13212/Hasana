@@ -8,7 +8,7 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
     private const string GO = "g";
     private const string SLASH = "/";
 
-    /// <summary>Every key, the first of a Shortcut's keys being the one its button names.</summary>
+    /// <summary>Every key, the first of a Shortcut's keys being the one its button names. Of two Shortcuts on one key, the first whose reach the page shows runs.</summary>
     public static readonly IReadOnlyList<ShortcutKey> ALL =
     [
         new(Shortcut.OpenPalette, "k") { IsWithControl = true, IsHeardInDialogs = true },
@@ -48,6 +48,7 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
         new(Shortcut.TagTask, "t") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
         new(Shortcut.AddToProject, "p") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
         new(Shortcut.FollowTask, "f") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.OpenFilter, "f") { IsPlainCharacter = true, Reach = ShortcutReach.Filter },
         new(Shortcut.LikeTask, "l") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
         new(Shortcut.HandOffTask, "h") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
         new(Shortcut.AskRequester, "i") { IsPlainCharacter = true, Reach = ShortcutReach.Task },

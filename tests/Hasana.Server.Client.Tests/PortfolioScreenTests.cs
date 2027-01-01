@@ -203,6 +203,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Equal(2, page.FindAll(PROJECT_ROWS).Count);
+        page.Find("#display-button").Click();
         Assert.Contains(toggle, page.Find("label[for=show-completed-projects]").TextContent, StringComparison.Ordinal);
         page.Find("#show-completed-projects").Change(true);
 
@@ -343,7 +344,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         IRenderedComponent<PortfolioPage> page = Show();
 
         Assert.Equal(completed, page.Find("#portfolio-empty").TextContent);
-        page.Find("#show-completed-projects").Change(true);
+        page.Find("#show-hidden-tasks").Click();
         Assert.Empty(page.FindAll("#portfolio-empty"));
         Assert.Single(page.FindAll(PROJECT_ROWS));
     }

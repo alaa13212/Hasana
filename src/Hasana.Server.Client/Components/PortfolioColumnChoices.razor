@@ -1,0 +1,32 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Domain.Portfolios
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div role="group" aria-labelledby="columns-heading" aria-describedby="columns-intro">
+    <h3 id="columns-heading" class="menu-heading">@Localizer["PortfolioColumns"]</h3>
+    @foreach (PortfolioColumn column in COLUMNS)
+    {
+        <MenuChoice @key="column" Id="@($"portfolio-column-{column}")" Text="@Localizer.Name(column)" IsPicked="Shown.Contains(column)" OnPick="() => ToggleAsync(column)"/>
+    }
+    <p id="columns-intro" class="menu-note text-muted">@Localizer["PortfolioColumnsIntro"]</p>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<PortfolioColumn> COLUMNS = Enum.GetValues<PortfolioColumn>();
+
+    /// <summary>The id of the portfolio whose table the choices change.</summary>
+    [Parameter, EditorRequired]
+    public long PortfolioId { get; set; }
+
+    /// <summary>The columns the table shows now.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PortfolioColumn> Shown { get; set; } = [];
+
+    /// <summary>Runs with the column the person shows or hides.</summary>
+    [Parameter]
+    public EventCallback<PortfolioColumnForm> OnChange { get; set; }
+
+    private Task ToggleAsync(PortfolioColumn column) =>
+        OnChange.InvokeAsync(new PortfolioColumnForm { PortfolioId = PortfolioId, Column = column, IsShown = !Shown.Contains(column) });
+}

@@ -134,4 +134,7 @@ public enum FilterField
 
     /// <summary>A project's Project owner.</summary>
     ProjectOwner,
+
+    /// <summary>A project's name.</summary>
+    ProjectName,
 }

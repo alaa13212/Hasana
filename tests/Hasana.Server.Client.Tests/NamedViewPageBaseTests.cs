@@ -48,6 +48,16 @@ public sealed class NamedViewPageBaseTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_page_that_does_not_sort_by_fields_takes_no_field_from_its_address()
+    {
+        Navigation.NavigateTo("?sort=12");
+
+        Show();
+
+        Assert.Equal([new ProbeLoad(PROJECT, null, TaskSort.Position, null)], _loads);
+    }
+
+    [Fact]
     public void The_address_written_after_a_view_is_shown_loads_nothing_more()
     {
         Show();

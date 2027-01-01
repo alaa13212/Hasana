@@ -32,7 +32,7 @@
                 <TeamHead Team="team" Teams="_teams" Selected="TeamView.Intake">
                     <Tools>
                         <div class="view-tools">
-                            <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+                            <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(_groups.IsReadFor(KeptAs) ? groups.Sum(group => group.Tasks.Count + group.ToReassign.Count) : null)"/>
                             <SortMenu Sort="Sort" Sorts="SORTS" IsDescending="IsSortDescending" PositionText="@Localizer["IntakeSortOldest"]" OnSort="SortAsync" OnDescending="SortDescendingAsync"/>
                             <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
@@ -68,8 +68,8 @@
 @code {
     private const string TASK_QUERY = "task";
 
-    /// <summary>The orders offered: every one but by assignee.</summary>
-    private static readonly IReadOnlyList<TaskSort> SORTS = Enum.GetValues<TaskSort>().Except([TaskSort.Assignee]).ToList();
+    /// <summary>The orders offered: every one but by assignee and by a Custom field.</summary>
+    private static readonly IReadOnlyList<TaskSort> SORTS = SortChoices.FIXED.Except([TaskSort.Assignee]).ToList();
 
     private readonly ShownWithChanges<IReadOnlyList<IntakeGroup>> _groups;
     private IReadOnlyList<TeamSummary> _teams = [];

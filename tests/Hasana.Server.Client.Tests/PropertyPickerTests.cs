@@ -399,5 +399,7 @@ public sealed class PropertyPickerTests : LocalisedContextBase
             await Held.Task;
             return Stream.Null;
         }
+
+        public Task<IAsyncDisposable> WatchEdgeAsync(ElementReference element, Func<Task> left) => PreventDefaultsAsync(element, []);
     }
 }

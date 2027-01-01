@@ -18,6 +18,6 @@ public sealed class PaletteForm
     [MaxTextLength(Refusal.SearchTooLong, SearchForm.MAX_TEXT_LENGTH)]
     public string Text { get; set; } = string.Empty;
 
-    /// <summary>The tasks and projects opened last, the latest first, looked up while nothing is typed.</summary>
+    /// <summary>The tasks and projects opened last, the latest first: looked up while nothing is typed, and moved up among what typed words find.</summary>
     public IReadOnlyList<MentionLink> Recent { get; set; } = [];
 }

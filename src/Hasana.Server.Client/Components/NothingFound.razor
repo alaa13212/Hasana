@@ -1,0 +1,22 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="picker-none text-muted" role="status">
+    @if (Words.Length == 0)
+    {
+        @Localizer["NothingToPick"]
+    }
+    else
+    {
+        @Localizer.WithUserText("NoSearchResults", Words)
+    }
+</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words typed that found nothing; empty where there is nothing to pick at all.</summary>
+    [Parameter, EditorRequired]
+    public string Words { get; set; } = string.Empty;
+}

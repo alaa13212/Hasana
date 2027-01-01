@@ -41,9 +41,9 @@ public static class RuleFilter
         {
             FilterFieldKind.Flag => true,
             FilterFieldKind.Text => condition.Values.Count > 0 && SearchFolding.Terms(condition.Values[0]).Count > 0,
-            FilterFieldKind.Date => condition.Date is { } date && (date.Kind != RelativeDay.On || date.On is not null),
+            FilterFieldKind.Date => condition.Date is { IsUnwritten: false },
             FilterFieldKind.Number => condition.Number() is not null,
-            _ => condition.Values.Count > 0 && condition.Values.TrueForAll(value => !string.IsNullOrWhiteSpace(value)),
+            _ => !condition.IsUnanswered && condition.Values.TrueForAll(value => !string.IsNullOrWhiteSpace(value)),
         };
 
     private static string? TextByName(FilterGroup? conditions)

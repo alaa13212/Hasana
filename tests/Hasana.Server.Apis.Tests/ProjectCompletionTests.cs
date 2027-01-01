@@ -159,7 +159,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
 
         long[] ours = [_project, backlog];
         Assert.Equal([_project], (await _mona.Projects.GetActiveProjectsAsync(Ct)).Select(project => project.Id).Intersect(ours));
-        Assert.Equal([_project], (await _workspace.Server.Api<ITaskFilterService>(_mona.Browser).GetChoicesAsync(null, Ct)).Projects.Select(project => project.Id).Intersect(ours));
+        Assert.Equal([_project], (await _workspace.Server.Api<ITaskFilterService>(_mona.Browser).GetChoicesAsync(null, Ct)).Projects.Where(project => !project.IsArchived).Select(project => project.Id).Intersect(ours));
         Assert.Equal(ours.Order(), (await _mona.Projects.GetProjectsAsync(Ct)).Select(project => project.Id).Intersect(ours).Order());
     }
 

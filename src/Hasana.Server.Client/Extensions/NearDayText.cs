@@ -37,8 +37,12 @@ public static class NearDayText
         _ => null,
     };
 
-    /// <summary>The day <paramref name="date" /> counts from today, such as "in 3 days" or "10 days ago".</summary>
-    public static string CountedDay(this IStringLocalizer<Strings> localizer, FilterDate date) => localizer.DaysAway(date.Kind == RelativeDay.DaysAgo ? -date.Count : date.Count);
+    /// <summary>The day or days <paramref name="date" /> counts from today, such as "in 3 days", "10 days ago" or "Next 14 days".</summary>
+    public static string CountedDay(this IStringLocalizer<Strings> localizer, FilterDate date) => date.Kind switch
+    {
+        RelativeDay.NextDays or RelativeDay.LastDays => localizer[EnumStringExtensions.KeyOf(date.Kind).PluralKey(date.Count), date.Count.ToString(CultureInfo.CurrentCulture)],
+        _ => localizer.DaysAway(date.Kind == RelativeDay.DaysAgo ? -date.Count : date.Count),
+    };
 
     /// <summary>The project's dates in <paramref name="range" /> as read today by <paramref name="calendar" />: after the word for the one date they are, or alone when they are both.</summary>
     public static string ProjectDates(this IStringLocalizer<Strings> localizer, DateRange range, WorkingCalendar? calendar) => range switch

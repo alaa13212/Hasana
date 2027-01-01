@@ -133,6 +133,43 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_archived_project_is_marked_and_named_only_to_who_may_read_it()
+    {
+        long old = await _mona.CreateProjectAsync("Old launch", _art);
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        await _mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = old, IsArchived = true }, Ct);
+        await _lead.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = secret, IsArchived = true }, Ct);
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (await _workspace.CreateTeamAsync("Audio"), TeamRole.Member));
+
+        IReadOnlyList<FilterChoice> projects = (await Filters(outsider).GetChoicesAsync(null, Ct)).Projects;
+
+        Assert.Equal([("Old launch", true), ("Spring release", false)], projects.Select(project => (project.Name, project.IsArchived)));
+    }
+
+    [Fact]
+    public async Task A_project_tells_its_members_and_whoever_a_task_in_it_is_assigned_to_from_the_others()
+    {
+        TestWorkspace.Member done = await _workspace.AddPersonToAsync("Omar Haddad", (_art, TeamRole.Member));
+        TestWorkspace.Member elsewhere = await _workspace.AddPersonToAsync("Layla Noor", (_art, TeamRole.Member));
+        long quiet = await _mona.CreateProjectAsync("Quiet release", _art);
+        long parent = await _mona.QuickAddAsync(quiet, "Set up");
+        long part = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Part" }, Ct);
+        await _mona.AssignAsync(part, _sara.Id);
+        await _mona.AssignAsync(parent, done.Id);
+        await done.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = parent, Status = WorkStatus.Done }, Ct);
+        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = quiet, PersonId = _huda.Id }, Ct);
+        await TaskOfAsync(elsewhere, "Of another project");
+
+        FilterChoices choices = await Filters(_mona).GetChoicesAsync(quiet, Ct);
+
+        long[] near = choices.ProjectPersonIds!.ToArray();
+        Assert.Subset(near.ToHashSet(), new HashSet<long> { _sara.Id, done.Id, _huda.Id });
+        Assert.DoesNotContain(elsewhere.Id, near);
+        Assert.Contains(elsewhere.Id, choices.People.Select(person => person.Id));
+        Assert.Null((await Filters(_mona).GetChoicesAsync(null, Ct)).ProjectPersonIds);
+    }
+
+    [Fact]
     public async Task A_private_projects_fields_are_not_offered_and_a_condition_on_one_narrows_nothing_for_someone_who_cannot_read_it()
     {
         long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
@@ -188,11 +225,11 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
         {
             Assert.Equal(Sorted(found), await FindAsync(outsider, All(named)));
             Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNot))));
-            Assert.Equal(Sorted(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNotEmpty))));
-            Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsEmpty))));
-            Assert.Equal(Sorted([.. found, hidden]), await FindAsync(outsider, Any(named.With(FilterOperator.IsNotEmpty), Says(FilterField.Name, "Hidden"))));
-            Assert.Equal(Sorted(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsNotEmpty))));
-            Assert.Equal(all.Except(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsEmpty))));
+            Assert.Equal(Sorted(found), await FindAsync(outsider, All(None(named, FilterOperator.IsNot))));
+            Assert.Equal(all.Except(found), await FindAsync(outsider, All(None(named, FilterOperator.Is))));
+            Assert.Equal(Sorted([.. found, hidden]), await FindAsync(outsider, Any(None(named, FilterOperator.IsNot), Says(FilterField.Name, "Hidden"))));
+            Assert.Equal(Sorted(foundByLead), await FindAsync(_lead, All(None(named, FilterOperator.IsNot))));
+            Assert.Equal(all.Except(foundByLead), await FindAsync(_lead, All(None(named, FilterOperator.Is))));
         }
     }
 
@@ -439,6 +476,14 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     private static FilterGroup Any(params FilterCondition[] conditions) => new() { IsAny = true, Conditions = [.. conditions] };
 
     private static FilterCondition Is(FilterField field, long id) => new() { Field = field, Operator = FilterOperator.Is, Values = [id.ToString()] };
+
+    /// <summary>Whether a task has none in the field of <paramref name="condition" />.</summary>
+    private static FilterCondition None(FilterCondition condition, FilterOperator filterOperator)
+    {
+        FilterCondition none = condition.Copy();
+        (none.Operator, none.Values, none.HasNone) = (filterOperator, [], true);
+        return none;
+    }
 
     private static FilterCondition Says(FilterField field, string words) => new() { Field = field, Operator = FilterOperator.Contains, Values = [words] };
 

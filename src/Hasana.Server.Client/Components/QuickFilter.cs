@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Server.Client.Components;
 
@@ -23,7 +24,7 @@ public sealed record QuickFilter(string Key, IReadOnlyList<FilterCondition> Cond
         YOUR_MOVE,
         LATE,
         DUE_THIS_WEEK,
-        new("Unassigned", [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.IsEmpty }]),
+        new("Unassigned", [new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, HasNone = true }]),
     ];
 
     /// <summary>Those of the tasks of the whole workspace.</summary>
@@ -38,7 +39,21 @@ public sealed record QuickFilter(string Key, IReadOnlyList<FilterCondition> Cond
         new("StaleApprovals", ReadyFilters.Of(ReadyFilter.StaleApprovals).Conditions),
     ];
 
-    /// <summary>Whether <paramref name="filter" /> holds every condition for each task it lets through.</summary>
+    /// <summary>Those of the projects of a portfolio.</summary>
+    public static IReadOnlyList<QuickFilter> OfPortfolio { get; } =
+    [
+        new("NeedsAttention", [new FilterCondition { Field = FilterField.ProjectStatus, Operator = FilterOperator.Is, Values = [nameof(StatusUpdateValue.AtRisk), nameof(StatusUpdateValue.OffTrack)] }]),
+        new("Late", [LateProjects()]),
+        new("Yours", [new FilterCondition { Field = FilterField.ProjectOwner, Operator = FilterOperator.Is, Values = [FilterValues.ME] }]),
+    ];
+
+    /// <summary>What the conditions narrow.</summary>
+    private FilterOf Of => FilterFields.Of(Conditions[0].Field);
+
+    /// <summary>The condition that a project is late.</summary>
+    public static FilterCondition LateProjects() => new() { Field = FilterField.ProjectLate, Operator = FilterOperator.Is };
+
+    /// <summary>Whether <paramref name="filter" /> holds every condition for everything it lets through.</summary>
     public bool IsOnIn(FilterGroup? filter) => filter is { IsEvery: true } && Conditions.All(condition => filter.Conditions.Exists(condition.AsksSameAs));
 
     /// <summary><paramref name="filter" /> without the conditions; null when nothing is left.</summary>
@@ -51,11 +66,12 @@ public sealed record QuickFilter(string Key, IReadOnlyList<FilterCondition> Cond
     /// <summary><paramref name="filter" /> with the conditions, in place of those on the same fields and of the <paramref name="others" /> on one of them.</summary>
     public FilterGroup PutOn(FilterGroup? filter, IReadOnlyList<QuickFilter> others)
     {
-        FilterGroup? rest = others.Where(other => other.IsOnIn(filter) && other.Conditions.Any(IsOnFieldOfThese)).Aggregate(filter, (left, other) => left is null ? null : other.TakenOff(left));
+        FilterGroup? same = filter?.Of == Of ? filter : null;
+        FilterGroup? rest = others.Where(other => other.IsOnIn(same) && other.Conditions.Any(IsOnFieldOfThese)).Aggregate(same, (left, other) => left is null ? null : other.TakenOff(left));
         if (rest is { IsEvery: true })
             rest = new FilterGroup { Of = rest.Of, Conditions = rest.Conditions.Where(condition => !IsOnFieldOfThese(condition)).ToList(), Groups = rest.Groups };
 
-        return (rest ?? new FilterGroup()).With(Conditions.Select(condition => condition.Copy()).ToList());
+        return (rest ?? new FilterGroup { Of = Of }).With(Conditions.Select(condition => condition.Copy()).ToList());
     }
 
     private bool IsOnFieldOfThese(FilterCondition condition) => Conditions.Any(condition.IsOnFieldOf);

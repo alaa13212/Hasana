@@ -1,66 +1,135 @@
 @inherits FilterConditionBase
+@implements IAsyncDisposable
 @using Hasana.Application.Filtering
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IBrowserKeyboard Keyboard
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="filter-step">
+<div @ref="_root" id="@Id" class="filter-step">
     <div class="filter-step-head">
         @if (OnBack.HasDelegate)
         {
-            <button id="@($"{Id}-back")" type="button" class="btn btn-ghost btn-sm btn-square" aria-label="@Localizer["FilterBackToFields"]" title="@Localizer["FilterBackToFields"]" @onclick="OnBack">
+            <button id="@BackId" type="button" class="btn btn-ghost btn-sm btn-square filter-phone-only" aria-label="@Localizer["FilterBackToFields"]" title="@Localizer["FilterBackToFields"]" @onclick="OnBack">
                 <Icon Name="IconName.ChevronLeft" Class="size-4 rtl:-scale-x-100"/>
             </button>
         }
         <h2 class="filter-step-name"><UserText Text="@FieldName"/></h2>
-        @if (Operators.Count > 1)
+        @if (IsOn && OnClear.HasDelegate)
         {
-            <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="Operators" ItemText="Localizer.Name" Value="Condition.Operator"
-                          ValueChanged="CompareAsync" Class="select-xs w-auto"/>
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClearField"]" AriaLabel="@Localizer["FilterClearNamedField", FieldName.Isolated()]" OnClick="OnClear"/>
         }
     </div>
     @if (Condition.IsUnavailable)
     {
         <p id="@($"{Id}-unavailable")" class="alert alert-warning alert-soft" role="status">@Localizer["FilterUnavailable"]</p>
     }
-    @if (!FilterFields.IsUnary(Condition.Operator))
+    @if (Kind is FilterFieldKind.Choice or FilterFieldKind.Fixed)
     {
-        switch (FilterFields.KindOf(Condition))
+        <ChoiceChips TValue="FilterOperator" Id="@($"{Id}-operator")" Class="is-segmented" Label="@Localizer["FilterOperatorLabel"]" Items="Operators" ItemText="Localizer.Name" IsPicked="picked => picked == Condition.Operator" ValueChanged="CompareAsync"/>
+    }
+    else if (Kind is FilterFieldKind.Text or FilterFieldKind.Number || _isCompared)
+    {
+        <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="Operators" ItemText="Localizer.Name" Value="Condition.Operator"
+                      ValueChanged="CompareAsync" Class="select-sm w-auto self-start"/>
+    }
+    @if (!HasNoValues)
+    {
+        switch (Kind)
         {
             case FilterFieldKind.Text or FilterFieldKind.Number:
-                <FilterTypedValue Id="@($"{Id}-value")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync"/>
+                <div @key="Condition" class="filter-step-typed"><FilterTypedValue Id="@($"{Id}-value")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync"/></div>
                 break;
-            case FilterFieldKind.Date:
-                <FilterDateList Id="@($"{Id}-day")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync" OnBack="OnBack"/>
-                break;
-            case FilterFieldKind.Flag:
-                <ChoiceChips TValue="bool" Id="@($"{Id}-value")" Label="@FieldName" Items="FLAGS" ItemText="FlagText" IsPicked="isNo => isNo == Condition.IsNo" ValueChanged="SetFlagAsync"/>
-                break;
-            case FilterFieldKind.Choice when FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task:
-                <FilterTaskList Id="@($"{Id}-tasks")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync" OnBack="OnBack"/>
+            case FilterFieldKind.Choice when IsOnTasks:
+                <FilterTaskList Id="@($"{Id}-tasks")" Label="@FieldName" Condition="Condition" OnChanged="ChangedAsync" TakesFocus="TakesFocus"/>
                 break;
             default:
-                <FilterValueList Id="@($"{Id}-values")" Label="@FieldName" Condition="Condition" Setup="Setup" OnChanged="ChangedAsync" OnBack="OnBack"/>
+                <FilterValueList @ref="_values" Id="@($"{Id}-values")" Label="@FieldName" Condition="Condition" Setup="Setup" IsOn="IsOn" HasBox="TakesFocus" Listed="Listed" OnChanged="ChangedAsync" OnCross="OnBack"/>
                 break;
         }
     }
 </div>
 
 @code {
-    private static readonly IReadOnlyList<bool> FLAGS = [false, true];
+    private ElementReference _root;
+    private FilterValueList? _values;
+    private IAsyncDisposable? _edge;
+    private bool _isDisposed;
 
-    /// <summary>Goes back to the fields; left out where the person did not come from them.</summary>
+    /// <summary>Whether the comparisons of a date are offered, as they stay once the condition had one of its own.</summary>
+    private bool _isCompared;
+
+    /// <summary>Whether the filter holds the condition.</summary>
+    [Parameter]
+    public bool IsOn { get; set; } = true;
+
+    /// <summary>Whether the values stand alone: they take the focus when they show, and a long list has a box of its own.</summary>
+    [Parameter]
+    public bool TakesFocus { get; set; }
+
+    /// <summary>The order the lists of the menu showed their values in.</summary>
+    [Parameter]
+    public ListedOrder Listed { get; set; } = new();
+
+    /// <summary>Goes back to the fields; left out where there are none beside the values.</summary>
     [Parameter]
     public EventCallback OnBack { get; set; }
 
+    /// <summary>Takes what is asked of the field out of the filter; left out where that is not offered.</summary>
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    /// <summary>Whether the value is typed in a box.</summary>
+    public bool IsTyped => !HasNoValues && IsOnTyped;
+
+    private string BackId => $"{Id}-back";
+
     private string FieldName => Localizer.FieldText(Condition, Setup.Choices);
+
+    private FilterFieldKind Kind => FilterFields.KindOf(Condition);
+
+    /// <summary>Whether the field is one whose values are typed in a box.</summary>
+    private bool IsOnTyped => Kind is FilterFieldKind.Text or FilterFieldKind.Number || IsOnTasks;
+
+    private bool IsOnTasks => FilterFields.ShapeOf(Condition).ValueType == FilterValueType.Task;
+
+    /// <summary>Whether the comparison takes no value; having no date is one of a date's own values.</summary>
+    private bool HasNoValues => FilterFields.IsUnary(Condition.Operator) && !(Kind == FilterFieldKind.Date && Condition.Operator == FilterOperator.IsEmpty);
 
     private IReadOnlyList<FilterOperator> Operators => FilterFields.OperatorsOf(Condition);
 
-    private string FlagText(bool isNo) => Localizer[isNo ? "FilterNo" : "FilterYes"];
-
-    private Task SetFlagAsync(bool isNo)
+    public async ValueTask DisposeAsync()
     {
-        Condition.IsNo = isNo;
-        return ChangedAsync();
+        _isDisposed = true;
+        if (_edge is not null)
+            await _edge.DisposeAsync();
+    }
+
+    /// <summary>Moves focus to the box the value is typed in, or to the values.</summary>
+    public Task FocusAsync() => IsTyped ? Elements.FocusAsync(IsOnTasks ? $"{Id}-tasks-search" : $"{Id}-value") : HasNoValues ? Elements.FocusAsync($"{Id}-operator") : _values?.FocusAsync() ?? Task.CompletedTask;
+
+    /// <summary>Moves focus to the way back to the fields, which only a phone shows.</summary>
+    public Task FocusBackAsync() => Elements.FocusAsync(BackId);
+
+    protected override void OnParametersSet() => _isCompared |= Kind == FilterFieldKind.Date && Condition.Operator is not (FilterOperator.Is or FilterOperator.IsEmpty);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        if (TakesFocus && !IsOnTasks)
+            await FocusAsync();
+
+        if (!OnBack.HasDelegate || !IsOnTyped)
+            return;
+
+        IAsyncDisposable edge = await Keyboard.WatchEdgeAsync(_root, () => InvokeAsync(OnBack.InvokeAsync));
+        if (_isDisposed)
+            await edge.DisposeAsync();
+        else
+            _edge = edge;
     }
 }

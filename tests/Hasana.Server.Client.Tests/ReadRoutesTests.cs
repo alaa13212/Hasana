@@ -32,6 +32,7 @@ public sealed class ReadRoutesTests
         "SearchService/Search",
         "SearchService/Suggest",
         "SlackTieService/FindUnrecognised",
+        "TaskFilterService/CountValues",
         "TeamRemovalService/Check",
         "TeamService/CountTasksLeftBy",
     ];

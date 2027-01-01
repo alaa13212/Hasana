@@ -82,4 +82,6 @@ public enum Shortcut
     SnoozeItem,
 
     RestoreItem,
+
+    OpenFilter,
 }

@@ -16,14 +16,14 @@
         <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
     </div>
 }
-else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || filter.Of == FilterOf.Projects))
+else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || IsSwitched(filter) || ClearsQuick))
 {
     <div id="@($"{Id}-chips")" class="filter-chips" role="group" aria-label="@Localizer["FilterActive"]">
         @if (IsTooLarge)
         {
             <p id="@($"{Id}-too-large")" class="alert alert-warning alert-soft" role="alert">@Localizer["FilterTooLarge"]</p>
         }
-        @if (filter.Of == FilterOf.Projects)
+        @if (IsSwitched(filter))
         {
             <span id="@($"{Id}-chip-of")" class="filter-chip">
                 <span class="filter-chip-open">@Localizer.Name(FilterOf.Projects)</span>
@@ -41,7 +41,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             ConditionWords words = Localizer.WordsOf(condition, new ConditionNaming(NameOf, Calendar));
             string id = $"{Id}-chip-{place}";
             <span @key="place" class="@($"filter-chip {(condition.IsUnavailable ? "is-unavailable" : null)}".TrimEnd())">
-                <MoreActionsMenu Id="@id" ButtonText="@Localizer.PlainOf(words)" ButtonClass="filter-chip-open" MenuClass="filter-menu is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
+                <MoreActionsMenu Id="@id" ButtonText="@Localizer.PlainOf(words)" ButtonClass="filter-chip-open" DialogName="@Localizer.PlainOf(words)" MenuClass="filter-menu is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
                     <ButtonContent>
                         @if (condition.IsUnavailable)
                         {
@@ -52,7 +52,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
                     <ChildContent>
                         @if (Setup is { } setup)
                         {
-                            <FilterConditionStep Id="@id" Condition="condition" Setup="setup" OnChanged="() => WriteAsync(filter)"/>
+                            <FilterConditionStep Id="@id" Condition="condition" Setup="setup" TakesFocus="true" OnChanged="() => WriteAsync(filter)" OnClear="() => ClearChipAsync(place)"/>
                         }
                         else
                         {
@@ -70,7 +70,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             string id = $"{Id}-chip-group-{index}";
             string words = Localizer["SearchChipGroup", inner.AllConditions().Count()];
             <span @key="place" class="filter-chip">
-                <MoreActionsMenu Id="@id" ButtonText="@words" ButtonClass="filter-chip-open" MenuClass="filter-menu is-wide is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
+                <MoreActionsMenu Id="@id" ButtonText="@words" ButtonClass="filter-chip-open" DialogName="@words" MenuClass="filter-menu is-wide is-from-start" IsOpen="_open == place" IsOpenChanged="isOpen => TurnAsync(place, isOpen)">
                     <ButtonContent>@words</ButtonContent>
                     <ChildContent>
                         @if (Setup is { } setup)
@@ -86,7 +86,7 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
                 @RemoveButton($"{id}-remove", words, () => LeaveOutAsync(EmptyAsNone(filter.WithoutGroup(inner))))
             </span>
         }
-        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs" Text="@Localizer["FilterClear"]" OnClick="ClearAsync"/>
+        <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs filter-clear" Text="@Localizer[ClearsQuick ? "FilterClearAll" : "FilterClear"]" OnClick="ClearAsync"/>
     </div>
 }
 
@@ -107,6 +107,10 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
     /// <summary>The quick filters the page shows as pressed buttons, whose conditions get no chip.</summary>
     [Parameter]
     public IReadOnlyList<QuickFilter> QuickFilters { get; set; } = [];
+
+    /// <summary>Whether the button that clears the filter shows for pressed quick filters alone too.</summary>
+    [Parameter]
+    public bool ClearsQuick { get; set; }
 
     /// <summary>What is said of a filter that cannot be read; null for that everything is shown.</summary>
     [Parameter]
@@ -150,7 +154,8 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             return;
         }
 
-        await Task.WhenAll(MarkUnavailableAsync(cancellationToken), _names.LoadAsync(new SearchNameForm { Where = Filter }));
+        if (Offer is null)
+            await Task.WhenAll(MarkUnavailableAsync(cancellationToken), _names.LoadAsync(new SearchNameForm { Where = Filter }));
     }
 
     /// <summary>Opens or closes the menu of the chip at <paramref name="place" />, taking a condition left without a value out as it closes.</summary>
@@ -173,6 +178,13 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
             : Task.CompletedTask;
     }
 
+    /// <summary>Takes the condition at <paramref name="place" /> out and closes its chip's menu.</summary>
+    private Task ClearChipAsync(int place)
+    {
+        _open = NONE_OPEN;
+        return LeaveOutAsync(EmptyAsNone(Filter!.Without(place)));
+    }
+
     private Task SwitchMatchAsync()
     {
         FilterGroup filter = Filter!;
@@ -189,10 +201,13 @@ else if (Filter is { } filter && (Shown.Count > 0 || filter.Groups.Count > 0 || 
         await Elements.FocusIfLostAsync($"{Id}-button");
     }
 
+    /// <summary>Whether <paramref name="filter" /> narrows projects on a page that narrows tasks unless it is switched.</summary>
+    private bool IsSwitched(FilterGroup filter) => filter.Of == FilterOf.Projects && Offer is null;
+
     private static FilterGroup? EmptyAsNone(FilterGroup filter) => filter.IsEmpty && filter.Of == FilterOf.Tasks ? null : filter;
 
     /// <summary>What a thing is called, by the choices read last or else as the server names it.</summary>
-    private string NameOf(FilterValueType type, long id) => Choices?.NameOf(type, id) ?? Localizer.NamesIn(_names.Names)(type, id);
+    private string NameOf(FilterValueType type, long id) => Choices?.NameOf(type, id) ?? (Offer is null ? Localizer.NamesIn(_names.Names)(type, id) : Localizer["FilterUnavailable"]);
 
     private RenderFragment RemoveButton(string id, string words, Func<Task> remove) =>
         @<ActionButton Id="@id" Class="btn-ghost btn-circle btn-xs filter-chip-remove" Icon="IconName.Close" Text="@Localizer["SearchChipRemove", words.Isolated()]" AriaLabel="@Localizer["SearchChipRemove", words.Isolated()]" OnClick="remove"/>;

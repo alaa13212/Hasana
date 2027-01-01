@@ -23,10 +23,14 @@ public sealed class FilterCondition
     /// <summary>The ids of the options in <see cref="Values" /> by their name there, for a filter that follows them when they are renamed; null for one that goes by name.</summary>
     public Dictionary<string, long>? OptionIds { get; set; }
 
-    /// <summary>The ids, enum names, option names, words, number or seconds of a duration compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
+    /// <summary>The ids, enum names, option names, words, number or seconds of a duration compared with, empty for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
     public List<string> Values { get; set; } = new();
 
-    /// <summary>The day or period compared with, for a date.</summary>
+    /// <summary>Whether having none of a <see cref="FilterFieldKind.Choice" /> field, such as no assignee, is one of the values compared with.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasNone { get; set; }
+
+    /// <summary>The day, period or span of days compared with, for a date.</summary>
     public FilterDate? Date { get; set; }
 
     /// <summary>Whether a flag is asked not to be set.</summary>
@@ -35,7 +39,7 @@ public sealed class FilterCondition
 
     /// <summary>
     ///     Whether the condition names something that is gone or that the reader may not read, so it narrows nothing and shows as unavailable.
-    ///     The server works it out each time it reads a saved filter or runs one; a page address never holds it and a request's value is replaced.
+    ///     The server works it out each time it reads a saved filter or runs one, and a page that narrows what it has read does so itself; a page address never holds it and a request's value is replaced.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsUnavailable { get; set; }
@@ -57,8 +61,8 @@ public sealed class FilterCondition
     public bool IsUnanswered => !FilterFields.IsUnary(Operator) && FilterFields.KindOf(this) switch
     {
         FilterFieldKind.Flag => false,
-        FilterFieldKind.Date => Date is null or { Kind: RelativeDay.On, On: null },
-        _ => Values.Count == 0,
+        FilterFieldKind.Date => Date is null or { IsUnwritten: true },
+        _ => Values.Count == 0 && !HasNone,
     };
 
     /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
@@ -83,7 +87,8 @@ public sealed class FilterCondition
     public void Hide()
     {
         (CustomName, FieldId, OptionIds, GoneOptions, Date) = (null, null, null, null, null);
-        (Operator, IsNo) = (FilterOperator.IsNotEmpty, false);
+        HasNone = FilterFields.KindOf(this) == FilterFieldKind.Choice;
+        (Operator, IsNo) = (HasNone ? FilterOperator.IsNot : FilterOperator.IsNotEmpty, false);
         Values = new List<string>();
     }
 
@@ -93,8 +98,8 @@ public sealed class FilterCondition
 
     /// <summary>Whether <paramref name="other" /> asks the same, whatever the order of its values.</summary>
     public bool AsksSameAs(FilterCondition other) =>
-        IsOnFieldOf(other) && Operator == other.Operator && IsNo == other.IsNo && Values.ToHashSet().SetEquals(other.Values)
-        && (Date?.Kind, Date?.Count, Date?.On) == (other.Date?.Kind, other.Date?.Count, other.Date?.On);
+        IsOnFieldOf(other) && Operator == other.Operator && IsNo == other.IsNo && HasNone == other.HasNone && Values.ToHashSet().SetEquals(other.Values)
+        && (Date is null ? other.Date is null : other.Date is { } date && Date.IsSameAs(date));
 
     /// <summary>A condition like this one that can be changed on its own.</summary>
     public FilterCondition Copy()

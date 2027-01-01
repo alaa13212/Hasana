@@ -30,7 +30,7 @@ public static class SearchOperators
     /// <summary>The value of <see cref="SearchOperator.Is" /> for late tasks or projects.</summary>
     public const string LATE = "late";
 
-    /// <summary>The value of <see cref="SearchOperator.Status" /> for projects without a status.</summary>
+    /// <summary>The value for tasks or projects that have none of what an operator names, such as no assignee or no status.</summary>
     public const string NONE = "none";
 
     private const char SEPARATOR = ':';
@@ -40,6 +40,9 @@ public static class SearchOperators
     private const char AHEAD_SIGN = '+';
     private const char AGO_SIGN = '-';
     private const char WORD_JOINER = '-';
+    private const string NEXT_PREFIX = "next-";
+    private const string LAST_PREFIX = "last-";
+    private const string SPAN_MARK = "..";
 
     /// <summary>Every operator.</summary>
     public static IReadOnlyList<SearchOperator> All { get; } = Enum.GetValues<SearchOperator>();
@@ -107,29 +110,58 @@ public static class SearchOperators
     internal static string Spelled<T>(T value) where T : struct, Enum =>
         string.Concat(value.ToString().Select((letter, index) => index > 0 && char.IsUpper(letter) ? $"{WORD_JOINER}{char.ToLowerInvariant(letter)}" : char.ToLowerInvariant(letter).ToString()));
 
-    /// <summary>The value that writes <paramref name="date" />, a written date or a day count, such as <c>+3d</c>; null for a period or a date not written.</summary>
+    /// <summary>The value that writes <paramref name="date" />, a written date, a day count, such as <c>+3d</c>, or a span, such as <c>next-14d</c> or <c>2027-01-01..2027-01-31</c>; null for a period or a date not written.</summary>
     internal static string? WrittenTextOf(FilterDate date) => date.Kind switch
     {
         RelativeDay.DaysAhead => $"{AHEAD_SIGN}{date.Count}{DAYS_SUFFIX}",
         RelativeDay.DaysAgo => $"{AGO_SIGN}{date.Count}{DAYS_SUFFIX}",
-        RelativeDay.On => date.On?.ToString(ISO_DATE, CultureInfo.InvariantCulture),
+        RelativeDay.NextDays => $"{NEXT_PREFIX}{date.Count}{DAYS_SUFFIX}",
+        RelativeDay.LastDays => $"{LAST_PREFIX}{date.Count}{DAYS_SUFFIX}",
+        RelativeDay.On => Written(date.On),
+        RelativeDay.Between when !date.IsUnwritten => $"{Written(date.From)}{SPAN_MARK}{Written(date.To)}",
         _ => null,
     };
 
-    /// <summary>The written date or day count the lower-cased <paramref name="value" /> stands for; null for any other value.</summary>
+    /// <summary>The written date, day count or span of days the lower-cased <paramref name="value" /> stands for; null for any other value.</summary>
     internal static FilterDate? WrittenDateOf(string value)
     {
-        if (DateOnly.TryParseExact(value, ISO_DATE, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day))
+        if (ReadDate(value) is { } day)
             return new FilterDate { Kind = RelativeDay.On, On = day };
 
-        bool isCount = value.Length > 2 && value[0] is AHEAD_SIGN or AGO_SIGN && value.EndsWith(DAYS_SUFFIX, StringComparison.Ordinal)
-                                       && int.TryParse(value[1..^1], NumberStyles.None, CultureInfo.InvariantCulture, out _);
-        if (!isCount)
-            return null;
-
-        int count = Math.Min(int.Parse(value[1..^1], NumberStyles.None, CultureInfo.InvariantCulture), FilterDate.MAX_COUNT);
-        return new FilterDate { Kind = value[0] == AHEAD_SIGN ? RelativeDay.DaysAhead : RelativeDay.DaysAgo, Count = count };
+        int mark = value.IndexOf(SPAN_MARK, StringComparison.Ordinal);
+        return mark < 0 ? CountedDateOf(value) : SpanOf(value[..mark], value[(mark + SPAN_MARK.Length)..]);
     }
+
+    /// <summary>The span from one written date to another, either left empty for an open end; null for dates that cannot be read or are the wrong way round.</summary>
+    private static FilterDate? SpanOf(string from, string to)
+    {
+        FilterDate span = new() { Kind = RelativeDay.Between, From = ReadDate(from), To = ReadDate(to) };
+        bool isRead = (from.Length == 0 || span.From is not null) && (to.Length == 0 || span.To is not null);
+        return isRead && span is { IsUnwritten: false, IsBackwards: false } ? span : null;
+    }
+
+    private static FilterDate? CountedDateOf(string value)
+    {
+        (string prefix, RelativeDay kind)[] counted =
+        [
+            (AHEAD_SIGN.ToString(), RelativeDay.DaysAhead), (AGO_SIGN.ToString(), RelativeDay.DaysAgo), (NEXT_PREFIX, RelativeDay.NextDays), (LAST_PREFIX, RelativeDay.LastDays),
+        ];
+        foreach ((string prefix, RelativeDay kind) in counted)
+        {
+            if (!value.StartsWith(prefix, StringComparison.Ordinal) || !value.EndsWith(DAYS_SUFFIX, StringComparison.Ordinal) || value.Length <= prefix.Length + DAYS_SUFFIX.Length)
+                continue;
+
+            if (int.TryParse(value.AsSpan(prefix.Length, value.Length - prefix.Length - DAYS_SUFFIX.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int count))
+                return new FilterDate { Kind = kind, Count = Math.Min(count, FilterDate.MAX_COUNT) };
+        }
+
+        return null;
+    }
+
+    private static string? Written(DateOnly? day) => day?.ToString(ISO_DATE, CultureInfo.InvariantCulture);
+
+    private static DateOnly? ReadDate(string text) =>
+        DateOnly.TryParseExact(text, ISO_DATE, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day) ? day : null;
 
     private static (string Value, int End) ValueAt(string text, int start)
     {
