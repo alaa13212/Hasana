@@ -54,11 +54,11 @@
                         <PageDefaultBar Default="Default" Target="Target" Current="Current" OnReset="ResetAsync" OnChanged="TryReadDefaultAsync"/>
                         <ActionButton Id="mark-seen" Class="btn-ghost btn-sm" IsDisabled="NewIn(Shown) == 0" Text="@Localizer["MarkQueueSeen"]" title="@Localizer["MarkQueueSeen"]" OnClick="MarkSeenAsync">
                             <Icon Name="IconName.Checks" Class="size-4"/>
-                            <span>@Localizer["MarkQueueSeen"]</span>
+                            <span class="btn-words">@Localizer["MarkQueueSeen"]</span>
                         </ActionButton>
                         <ActionButton Id="archive-all" Class="btn-ghost btn-sm" IsDisabled="_folded.All(row => row.IsWaiting)" Text="@Localizer["ArchiveAll"]" title="@Localizer["ArchiveAllHint"]" OnClick="ArchiveAllAsync">
                             <Icon Name="IconName.Archive" Class="size-4"/>
-                            <span>@Localizer["ArchiveAll"]</span>
+                            <span class="btn-words">@Localizer["ArchiveAll"]</span>
                         </ActionButton>
                         <DropdownMenu @bind-IsOpen="_isQueueMenuOpen" ButtonId="inbox-queue" ContentId="inbox-queues" ButtonIcon="IconName.Filter" IsTextShown="true"
                                       ButtonText="@QueueButtonText" ButtonClass="@(Shown == InboxView.All ? "btn-ghost" : "btn-active filter-on")" AriaLabel="@QueueButtonText"

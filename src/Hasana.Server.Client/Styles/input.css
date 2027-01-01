@@ -2991,7 +2991,7 @@
 
     /* Page furniture */
     .page-title {
-        font-size: 1.35rem;
+        font-size: 1.25rem;
         font-weight: 650;
         letter-spacing: -0.025em;
         line-height: 1.2;
@@ -3054,6 +3054,7 @@
     }
 
     .entry-card > .page-title {
+        font-size: 1.35rem;
         margin-block-end: 0.25rem;
         text-wrap: balance;
     }
@@ -6757,13 +6758,13 @@
         flex-wrap: wrap;
         align-items: end;
         justify-content: space-between;
-        gap: 0.25rem 1rem;
-        min-block-size: calc(2.3rem + 1px);
+        gap: 0.25rem 0.75rem;
+        min-block-size: calc(2.25rem + 1px);
         border-block-end: 1px solid var(--color-base-300);
     }
 
     .view-bar > :not(.tabs) {
-        margin-block-end: 0.15rem;
+        margin-block-end: 0.1rem;
     }
 
     /* The tabs keep to one line that scrolls, with the views button always in sight at its end. */
@@ -6777,6 +6778,9 @@
 
     .view-bar > .tabs > .tab {
         flex: none;
+        block-size: 2.15rem;
+        padding-block: 0;
+        font-size: 0.875rem;
     }
 
     /* A page opened on a tab past the edge shows that tab; the first four fit any phone without scrolling. */
@@ -6952,7 +6956,20 @@
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
-        .view-tools > .btn > span {
+        .view-tools > .btn > .btn-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    /* So it is where an open task takes the page's room. */
+    @media (64rem <= width < 90rem) {
+        .page-content:has(+ aside) .view-tools > .dropdown > .btn > .btn-words,
+        .page-content:has(+ aside) .view-tools > .btn > .btn-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7009,19 +7026,24 @@
     }
 
     .page-content:has(> .view-bar) {
-        gap: 0.75rem;
+        gap: 0.5rem;
+        padding-block-start: 0.75rem;
     }
 
-    .view-bar + .view-toolbar {
+    .page-head + .view-bar {
+        margin-block-start: -0.25rem;
+    }
+
+    .page-content:has(> .view-bar) .view-toolbar {
         margin-block-start: 0;
     }
 
-    /* Every page opens on its name: a tile for what has one, the pages above it over the name, and under it one line of what it is and whose. */
+    /* Every page opens on its name: a tile for what has one, the pages above it over the name, and its facts flowing inline beside the name or wrapping beneath when narrow. */
     .page-head {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        min-block-size: 2.25rem;
+        gap: 0.625rem;
+        min-block-size: 2.15rem;
     }
 
     /* The back arrow's own edge is a little outside: its arrow lines up with what is under it. */
@@ -7029,34 +7051,41 @@
         margin-inline: -0.65rem -0.35rem;
     }
 
+    .page-head > .name-tile,
+    .page-head > .avatar-initials {
+        inline-size: 2rem;
+        block-size: 2rem;
+        font-size: 0.875rem;
+    }
+
+    /* However many lines the facts wrap to, the tile stays beside the name. */
     .page-head:has(> :is(.name-tile, .avatar-initials)) {
-        margin-block: -0.35rem -0.65rem;
+        align-items: flex-start;
     }
 
-    /* The heads of a project, a team, a portfolio and a person are one height, so that their tabs stand in one place. */
+    .page-head > :is(.name-tile, .avatar-initials) {
+        margin-block-start: 0.075rem;
+    }
+
+    /* Under breadcrumbs on a wide page it stands in the middle of the two lines. */
     @media (width >= 40rem) {
-        .page-head:has(> :is(.name-tile, .avatar-initials)) {
-            min-block-size: 3.635rem;
+        .page-head:has(.breadcrumbs) {
+            align-items: center;
+        }
+
+        .page-head:has(.breadcrumbs) > :is(.name-tile, .avatar-initials) {
+            margin-block-start: 0;
         }
     }
 
-    /* On a phone the facts wrap to more lines, and the tile stays beside the name. */
     @media (width < 40rem) {
-        .page-head:has(> :is(.name-tile, .avatar-initials)) {
-            align-items: flex-start;
-        }
-
-        .page-head > :is(.name-tile, .avatar-initials, .page-actions) {
-            margin-block-start: 0.3rem;
-        }
-
         /* Buttons with words stand on a line of their own under the name. */
         .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) {
             flex-wrap: wrap;
         }
 
         .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) > .page-head-text {
-            flex-basis: calc(100% - 4rem);
+            flex-basis: calc(100% - 3rem);
         }
 
         .page-actions:has(> a, > .btn > .btn-words) {
@@ -7092,7 +7121,7 @@
 
         /* A lone tool stands on the line of the tabs. */
         .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -3.75rem;
+            margin-block-start: -2.6rem;
             pointer-events: none;
         }
 
@@ -7101,30 +7130,56 @@
         }
     }
 
-    .page-head > .avatar-initials {
-        inline-size: 2.25rem;
-        block-size: 2.25rem;
-        font-size: 0.875rem;
-    }
-
     .page-head-text {
         display: flex;
         flex: 1;
-        flex-direction: column;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.15rem 0.75rem;
         min-inline-size: 0;
+    }
+
+    .page-head-text > .breadcrumbs {
+        flex-basis: 100%;
+    }
+
+    /* Home keeps its two-line greeting with the date beneath. */
+    .home .page-head-text {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .home .page-head .page-head-name {
+        min-block-size: 0;
+    }
+
+    .home .page-title {
+        font-size: 1.35rem;
+    }
+
+    .home .page-facts {
+        min-block-size: 1.48rem;
+        font-size: 0.875rem;
     }
 
     .page-head-name {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.2rem;
+        min-block-size: 2.15rem;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+    }
+
+    .page-head-name > .page-title {
         min-inline-size: 0;
     }
 
     /* What is rarely done on the page stands by its name, where the eye already is however wide the window. */
     .page-menu {
         flex: none;
-        margin-inline-start: 0.35rem;
+        margin-inline-start: 0.2rem;
     }
 
     :is(.page-menu, .page-actions) .sheet-menu-button {
@@ -7147,18 +7202,26 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0 0.5rem;
-        min-block-size: 1.48rem;
-        font-size: 0.875rem;
+        gap: 0.15rem 0.5rem;
+        min-inline-size: 0;
+        font-size: 0.8125rem;
+    }
+
+    .page-facts:empty {
+        display: none;
+    }
+
+    .page-facts > .placeholder-line {
+        inline-size: min(14rem, 50vw);
     }
 
     .project-dates-toggle {
         gap: 0.35rem;
-        block-size: 1.6rem;
+        block-size: 1.5rem;
         margin-block: -0.1rem;
         margin-inline-start: -0.35rem;
         padding-inline: 0.35rem;
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 500;
     }
 
@@ -7166,11 +7229,11 @@
     .owning-team-link {
         display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.4rem;
         min-inline-size: 0;
         border-radius: var(--radius-field);
         color: var(--color-base-content);
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 500;
     }
 
@@ -7205,7 +7268,8 @@
     }
 
     .page-facts > .owning-team {
-        flex: none;
+        flex: 0 1 auto;
+        min-inline-size: 0;
         gap: 0.15rem;
         color: var(--color-base-content);
         font-weight: 500;
@@ -7216,7 +7280,7 @@
     }
 
     .owning-team .cell-button {
-        max-inline-size: 16rem;
+        max-inline-size: min(16rem, 100%);
         padding-block: 0.1rem;
         padding-inline-end: 0.35rem;
         border-radius: var(--radius-field);
@@ -7262,6 +7326,12 @@
     @media (width < 40rem) {
         .view-bar > .tabs:has(> .tab:nth-of-type(3)) > .tab > .icon {
             display: none;
+        }
+    }
+
+    @media (pointer: coarse) and (width < 40rem) {
+        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
+            margin-block-start: -3.5rem;
         }
     }
 
@@ -7329,7 +7399,7 @@
     }
 
     main > .page-head {
-        margin-block-end: 1rem;
+        margin-block-end: 0.75rem;
     }
 
     .page-actions {
@@ -7417,32 +7487,33 @@
         inline-size: 5rem;
     }
 
-    /* The page's name, its tabs and its tools stand exactly where the page then has them. */
+    /* One line for the page's name and facts, as on a wide page; facts that wrap to more lines push the tabs down when they come. */
     .placeholder-head {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        block-size: 3.635rem;
-        margin-block: -0.35rem 0.35rem;
+        gap: 0.625rem;
+        block-size: 2.15rem;
+        margin-block-end: 0.25rem;
     }
 
     .placeholder-words {
         display: flex;
         flex: 1;
-        flex-direction: column;
-        gap: 0.7rem;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.75rem;
     }
 
     .placeholder-words > .placeholder-line {
-        inline-size: min(18rem, 70%);
+        inline-size: min(14rem, 50%);
     }
 
     .placeholder-tabs {
         display: flex;
         align-items: center;
         gap: 1.5rem;
-        block-size: 2.37rem;
-        margin-block-end: 1rem;
+        block-size: calc(2.25rem + 1px);
+        margin-block-end: 0.5rem;
         border-block-end: 1px solid var(--color-base-300);
         overflow: hidden;
     }
@@ -7455,12 +7526,12 @@
     .placeholder-toolbar {
         display: flex;
         align-items: center;
-        block-size: 2.15rem;
-        margin-block-end: 1rem;
+        block-size: 2rem;
+        margin-block-end: 0.75rem;
     }
 
     .placeholder-tabs + .placeholder-toolbar {
-        margin-block-start: -0.5rem;
+        margin-block-start: 0;
     }
 
     .placeholder-tabs + .placeholder-row {
@@ -7528,8 +7599,8 @@
     }
 
     .placeholder .placeholder-tile {
-        inline-size: 2.25rem;
-        block-size: 2.25rem;
+        inline-size: 2rem;
+        block-size: 2rem;
         border-radius: var(--radius-field);
     }
 
@@ -9399,11 +9470,34 @@
         margin-inline-start: -0.75rem;
     }
 
+    /* The tools keep to one line, where a long name is cut short. They never scroll: that would clip their menus. */
     .view-tools {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    .view-tools:has(> :is(.directory-tools, #page-default)) {
+        flex-wrap: wrap;
+    }
+
+    .view-tools > .dropdown {
+        min-inline-size: 0;
+    }
+
+    .view-tools > .dropdown > .btn,
+    .view-tools > .btn:has(> .btn-words) {
+        flex-wrap: nowrap;
+        max-inline-size: 100%;
+    }
+
+    .view-tools > .dropdown > .btn > .btn-words,
+    .view-tools > .btn > .btn-words {
+        max-inline-size: 10rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .btn.filter-on {
@@ -9635,6 +9729,16 @@
         min-inline-size: 0;
     }
 
+    /* The common filters keep to one line that scrolls, with room inside it for the outline of the one in focus. */
+    .filter-bar > .quick-filters {
+        flex-wrap: nowrap;
+        max-inline-size: calc(100% + 0.4rem);
+        margin: -0.2rem;
+        padding: 0.2rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
     .search-tools > .filter-bar {
         flex: 1 1 14rem;
     }
@@ -9737,7 +9841,19 @@
         flex: 1 1 0;
     }
 
-    /* Beside an open task the filters take a line of their own under the tools. */
+    /* Where the tools would leave the filters too little room, the filters take a line of their own under them. */
+    @media (40rem <= width < 80rem) {
+        .view-toolbar:has(> .filter-bar) {
+            flex-wrap: wrap;
+        }
+
+        .view-toolbar > .filter-bar {
+            order: 1;
+            flex-basis: 100%;
+        }
+    }
+
+    /* So they do beside an open task. */
     @media (width < 110rem) {
         .page-content:has(+ aside) .view-toolbar:has(> .filter-bar) {
             flex-wrap: wrap;
@@ -9780,15 +9896,7 @@
 
         .view-toolbar > .view-tools {
             flex: none;
-            flex-wrap: nowrap;
             gap: 0;
-        }
-
-        .filter-bar > .quick-filters {
-            flex-wrap: nowrap;
-            max-inline-size: 100%;
-            overflow-x: auto;
-            scrollbar-width: none;
         }
 
         .filter-chip {
@@ -10164,10 +10272,6 @@
         align-items: center;
         gap: 0.75rem 2.5rem;
         padding: 0.9rem 1.25rem;
-    }
-
-    .page-head + .portfolio-standing {
-        margin-block-start: 0.5rem;
     }
 
     .standing-statuses {
