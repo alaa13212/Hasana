@@ -194,6 +194,53 @@ public sealed class FilterValueCountScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Closing_while_the_numbers_are_on_their_way_shows_none_of_them_when_the_menu_opens_again()
+    {
+        UseLanguage("en");
+        TaskCompletionSource<FilterValueCounts> late = Server.HoldNext(COUNTING);
+        IRenderedComponent<FilterBuilder> menu = await OpenAsync();
+        _clock.Advance(PAUSE);
+        menu.WaitForAssertion(() => Assert.Single(Asked()));
+
+        await menu.Find("#filter-show").ClickAsync();
+        late.SetResult(Held(none: 77, ("1", 77)));
+        await menu.Find("#filter-button").ClickAsync();
+        Assert.All(Lines(menu), line => Assert.Equal(string.Empty, NumberOf(line)));
+        _clock.Advance(PAUSE);
+
+        menu.WaitForAssertion(() => Assert.Equal("3", NumberOf(menu.Find("#filter-new-values-1"))));
+    }
+
+    [Fact]
+    public async Task The_page_of_a_project_that_shows_what_it_kept_asks_once_its_read_is_answered()
+    {
+        UseLanguage("en");
+        string address = $"/projects/{DefaultServerAnswers.LAUNCH}";
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo(address);
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
+        await page.WaitForElement("#filter-button").ClickAsync();
+        page.WaitForElement("#filter-field-Status");
+        _clock.Advance(PAUSE);
+        page.WaitForAssertion(() => Assert.Single(Asked()));
+        await page.Find("#filter-new-values-options button").ClickAsync();
+        _clock.Advance(PAUSE);
+        page.WaitForAssertion(() => Assert.Equal(2, Asked().Count));
+        TaskCompletionSource<ProjectDetail> read = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+
+        await page.Find("#filter-new-values-options button").ClickAsync();
+        _clock.Advance(PAUSE * 5);
+        Assert.Equal(2, Asked().Count);
+
+        read.SetResult(DefaultServerAnswers.LAUNCH_DETAIL);
+        page.WaitForAssertion(() =>
+        {
+            _clock.Advance(PAUSE);
+            Assert.Equal(3, Asked().Count);
+        });
+    }
+
+    [Fact]
     public async Task A_comparison_that_leaves_values_out_shows_no_numbers()
     {
         UseLanguage("en");

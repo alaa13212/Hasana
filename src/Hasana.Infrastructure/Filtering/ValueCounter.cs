@@ -81,7 +81,7 @@ internal sealed class ValueCounter(HasanaDbContext db, IVisibility visibility, I
         return held with { ByValue = new Dictionary<string, int>(held.ByValue) { [FilterValues.ME] = mine } };
     }
 
-    /// <summary>How many tasks of <paramref name="list" /> meet each of <paramref name="tests" />.</summary>
+    /// <summary>How many tasks of <paramref name="list" /> meet each of <paramref name="tests" />, which <see cref="FilterRules.MAX_PARTS" /> keeps below the 64 bits that note them.</summary>
     private static async Task<int[]> TestAsync(CountedList list, IReadOnlyList<Expression<Func<TaskItem, bool>>> tests, CancellationToken cancellationToken)
     {
         Expression<Func<TaskItem, long>> met = tests.Index().Aggregate((Expression<Func<TaskItem, long>>)(_ => 0L), (sum, test) => sum.Plus(test.Item, 1L << test.Index));

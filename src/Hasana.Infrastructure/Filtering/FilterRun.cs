@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -23,8 +24,8 @@ internal sealed record FilterRun(ReadScope Scope, long? ProjectId, WorkingCalend
     /// <summary>Those of <paramref name="tasks" /> that every reader may read.</summary>
     public IQueryable<TaskItem> Readable(IQueryable<TaskItem> tasks) => ReadByAll(tasks, reader => reader.Tasks);
 
-    /// <summary>Whether the reader may see a Form named.</summary>
-    public Expression<Func<Form, bool>> IsFormNamed() => Form.IsNamedTo(Scope);
+    /// <summary>Whether every reader may see a Form named.</summary>
+    public Expression<Func<Form, bool>> IsFormNamed() => AlsoReadBy is { } other ? Form.IsNamedTo(Scope).And(Form.IsNamedTo(other)) : Form.IsNamedTo(Scope);
 
     /// <summary>The ids of the people <paramref name="condition" /> names, <see cref="FilterValues.ME" /> being the reader.</summary>
     public List<long> PeopleOf(FilterCondition condition) => condition.Values.Select(IdOf).Distinct().ToList();

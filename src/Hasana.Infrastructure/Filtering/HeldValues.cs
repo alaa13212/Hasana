@@ -66,7 +66,7 @@ internal sealed class HeldValues(HasanaDbContext db) : IHeldValues
     private IQueryable<HeldValue<long?>> Tags(FilterRun run) =>
         db.TaskTags.Where(tagged => db.ProjectTags.Any(listed => listed.ProjectId == run.ProjectId && listed.TagId == tagged.TagId)).Select(tagged => new HeldValue<long?> { TaskId = tagged.TaskId, Value = tagged.TagId });
 
-    /// <summary>The sections that <paramref name="homes" /> are in, with the other sections of the project that hold a task above them; such a task without a section of its own is taken off those with none.</summary>
+    /// <summary>How many of <paramref name="homes" /> have each section: their own and those of the tasks above them, and none only where neither they nor a task above them has one.</summary>
     private IQueryable<HeldCount<long?>> CountSections(IQueryable<TaskHome> homes, FilterRun run)
     {
         IQueryable<TaskHome> holding = db.TaskHomes.Where(home => home.ProjectId == run.ProjectId && home.SectionId != null);
@@ -82,6 +82,8 @@ internal sealed class HeldValues(HasanaDbContext db) : IHeldValues
     private IQueryable<HeldValue<long?>> Forms(FilterRun run)
     {
         IQueryable<long> named = db.Forms.Where(run.IsFormNamed()).Select(form => form.Id);
-        return db.FilledForms.Select(filled => new HeldValue<long?> { TaskId = filled.TaskId, Value = named.Contains(filled.FormId) ? filled.FormId : UNNAMED }).Distinct();
+        return db.TaskHomes.Where(home => home.ProjectId == run.ProjectId)
+            .Join(db.FilledForms, home => home.TaskId, filled => filled.TaskId, (_, filled) => new HeldValue<long?> { TaskId = filled.TaskId, Value = named.Contains(filled.FormId) ? filled.FormId : UNNAMED })
+            .Distinct();
     }
 }

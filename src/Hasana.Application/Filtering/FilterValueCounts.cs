@@ -1,7 +1,7 @@
 namespace Hasana.Application.Filtering;
 
 /// <summary>How many tasks a project's page would show with each value of a field alone in that field.</summary>
-/// <param name="Values">The counts by value as a condition names it, an option in lower case, <see cref="FilterValues.ME" /> among them.</param>
+/// <param name="Values">The counts by value as a condition names it, an option in lower case, <see cref="FilterValues.ME" /> among them; the Forms the reader may not see named are together under 0.</param>
 /// <param name="Dates">The counts of the dates asked for.</param>
 public sealed record FilterValueCounts(IReadOnlyDictionary<string, int> Values, IReadOnlyList<FilterDateCount> Dates)
 {

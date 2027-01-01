@@ -51,6 +51,8 @@ public sealed class FilterValueCountTests(PostgresContainer postgres) : IAsyncLi
     [InlineData(TaskFilter.Incomplete, true, 1)]
     [InlineData(TaskFilter.OpenAndRecentlyClosed, true, 3)]
     [InlineData(TaskFilter.CompletedOnly, false, 1)]
+    [InlineData(TaskFilter.All, false, 4)]
+    [InlineData(TaskFilter.Incomplete, true, 4)]
     public async Task Each_count_is_the_number_of_rows_the_page_shows_with_that_value_alone_in_its_field(TaskFilter completion, bool isAny, int others)
     {
         FilterCondition[] conditions =
@@ -58,15 +60,17 @@ public sealed class FilterValueCountTests(PostgresContainer postgres) : IAsyncLi
             new() { Field = FilterField.Milestone, Operator = FilterOperator.Is, IsNo = true },
             new() { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.Done), nameof(WorkStatus.ToDo)] },
             new() { Field = FilterField.Requester, Operator = FilterOperator.IsNot, Values = [Written(_sara.Id)] },
+            new() { Field = FilterField.Status, Operator = FilterOperator.IsNot, Values = [nameof(WorkStatus.ToDo)] },
         ];
-        FilterGroup where = new() { IsAny = isAny, Conditions = [.. conditions.Take(others)] };
+        FilterGroup group = new() { IsAny = true, Conditions = [Of(FilterField.Assignee, Written(_mona.Id)), Of(FilterField.Status, nameof(WorkStatus.InProgress))] };
+        FilterGroup where = new() { IsAny = isAny, Conditions = [.. conditions.Take(others)], Groups = others == conditions.Length ? [group] : [] };
 
         foreach (IReadOnlyList<FilterCondition> values in await ValuesAsync())
         {
             FilterValueCounts counts = await CountAsync(FormOf(values, new ProjectQuery { ProjectId = _project, Filter = completion, Where = where }));
             foreach (FilterCondition value in values)
             {
-                FilterGroup alone = new() { IsAny = isAny, Conditions = [.. where.Conditions.Where(condition => condition.Field != value.Field), value] };
+                FilterGroup alone = new() { IsAny = isAny, Conditions = [.. where.Conditions.Where(condition => condition.Field != value.Field), value], Groups = where.Groups };
                 int shown = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project, Filter = completion, Where = alone }, Ct)).Sections.Sum(section => section.Tasks.Count);
                 Assert.True(shown == counts.Of(value), $"{value.Field} {string.Join(',', value.Values)}{value.Date?.Kind} none={value.HasNone} no={value.IsNo}: the page shows {shown}, counted {counts.Of(value)}.");
             }
