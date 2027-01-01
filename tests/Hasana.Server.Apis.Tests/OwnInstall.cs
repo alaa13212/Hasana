@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data;
 using System.Data.Common;
 using System.Text.RegularExpressions;
 using Hasana.Infrastructure.Filtering;
@@ -12,13 +13,16 @@ namespace Hasana.Server.Apis.Tests;
 ///     Asana id. A column of these tables names the test that made the row.
 /// </summary>
 /// <param name="test">The test whose rows are added; the calling test when it is null.</param>
-internal sealed partial class OwnInstall(CallingTest? test) : DbCommandInterceptor
+internal sealed partial class OwnInstall(CallingTest? test) : DbCommandInterceptor, IDbTransactionInterceptor
 {
     private const string ORGANISATIONS = "organisations";
     private const string PEOPLE = "people";
 
     /// <summary>The parameter that names the test in a condition.</summary>
     private const string TEST = "own_test";
+
+    /// <summary>The parameter that shifts advisory lock keys into this test's range.</summary>
+    private const string LOCK_PREFIX = "own_lock";
 
     /// <summary>The tables of which every test finds only its own rows.</summary>
     private static readonly HashSet<string> SETTINGS = ["daily_checks", "git_hub_connections", "group_mappings", ORGANISATIONS, PEOPLE, "seen_groups", "sign_in_providers", "slack_connections", "slack_ties", "tags", "turnstile_keys", "used_sums", "weekly_capacity_defaults", "wrong_password_counts"];
@@ -27,6 +31,9 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
     private static readonly string[] NAMED = [.. SETTINGS, "asana_goal_teams", "asana_goals", "asana_portfolios", "asana_projects", "asana_users", "raw_items", "slack_links"];
 
     private static readonly ConcurrentDictionary<int, string> CONNECTION_KEYS = new();
+
+    /// <summary>The transaction of each connection that names its test already, until it ends or a statement in it fails, which may undo the naming.</summary>
+    private static readonly ConcurrentDictionary<int, (Guid Transaction, string Key)> TRANSACTION_KEYS = new();
 
     /// <summary>Adds the test that made a row to it and to what is unique in its table, but for generated ids.</summary>
     public static string Schema { get; } =
@@ -72,24 +79,45 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
 
     public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
-        await PrepareAsync(command, cancellationToken);
+        await PrepareAsync(command, eventData, cancellationToken);
         return result;
     }
 
     public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
-        await PrepareAsync(command, cancellationToken);
+        await PrepareAsync(command, eventData, cancellationToken);
         return result;
     }
 
-    private async Task PrepareAsync(DbCommand command, CancellationToken cancellationToken)
+    public override void CommandFailed(DbCommand command, CommandErrorEventData eventData) => ForgetTransactionOn(command.Connection);
+
+    public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        ForgetTransactionOn(command.Connection);
+        return Task.CompletedTask;
+    }
+
+    public void RolledBackToSavepoint(DbTransaction transaction, TransactionEventData eventData) => ForgetTransactionOn(transaction.Connection);
+
+    public Task RolledBackToSavepointAsync(DbTransaction transaction, TransactionEventData eventData, CancellationToken cancellationToken = default)
+    {
+        ForgetTransactionOn(transaction.Connection);
+        return Task.CompletedTask;
+    }
+
+    private async Task PrepareAsync(DbCommand command, CommandEventData eventData, CancellationToken cancellationToken)
     {
         string text = command.CommandText;
         OwnRows? rows = (test ?? CallingTest.Current)?.Rows;
         if (rows is not null && text.Contains("pg_advisory_xact_lock", StringComparison.Ordinal))
         {
-            text = InstallLock().Replace(text, $"$1(({rows.Key}::bigint << 40) + $2)");
-            command.CommandText = text;
+            string replaced = InstallLock().Replace(text, $"$1(@{LOCK_PREFIX} + $2)");
+            if (!ReferenceEquals(replaced, text))
+            {
+                text = replaced;
+                command.CommandText = text;
+                command.Parameters.Add(new NpgsqlParameter<long>(LOCK_PREFIX, rows.KeyNumber << 40));
+            }
         }
 
         bool isAdding = text.Contains("INSERT INTO ", StringComparison.Ordinal)
@@ -100,6 +128,7 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
                 command.CommandText = NamedConflict().Replace(text, "ON CONFLICT ($1, test)");
 
             string key = rows?.Key ?? string.Empty;
+            Guid transaction = eventData.Context?.Database.CurrentTransaction?.TransactionId ?? Guid.NewGuid();
             int processId = ((NpgsqlConnection)command.Connection!).ProcessID;
             if (!CONNECTION_KEYS.TryGetValue(processId, out string? current) || current != key)
             {
@@ -108,15 +137,22 @@ internal sealed partial class OwnInstall(CallingTest? test) : DbCommandIntercept
                     await RunAsync(command, ("SELECT set_config('hasana.test', $1, false)", key), cancellationToken);
                     CONNECTION_KEYS[processId] = key;
                 }
-                else
+                else if (!TRANSACTION_KEYS.TryGetValue(processId, out (Guid Transaction, string Key) named) || named != (transaction, key))
                 {
                     await RunAsync(command, ("SELECT set_config('hasana.test', $1, true)", key), cancellationToken);
+                    TRANSACTION_KEYS[processId] = (transaction, key);
                 }
             }
         }
 
         if (rows is { IsSetUp: true } && text.Contains(ORGANISATIONS, StringComparison.Ordinal) && OrganisationHeld().IsMatch(text))
             await RunAsync(command, ($"INSERT INTO {ORGANISATIONS} SELECT (jsonb_populate_record(shared, jsonb_build_object('test', $1))).* FROM {ORGANISATIONS} AS shared WHERE test = '' ON CONFLICT DO NOTHING", rows.Key), cancellationToken);
+    }
+
+    private static void ForgetTransactionOn(DbConnection? connection)
+    {
+        if (connection is NpgsqlConnection { State: ConnectionState.Open } open)
+            TRANSACTION_KEYS.TryRemove(open.ProcessID, out _);
     }
 
     /// <summary>Runs the statement of <paramref name="setup" /> with its key just before <paramref name="command" />.</summary>

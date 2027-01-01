@@ -213,7 +213,6 @@ public sealed class FilterValueCountTests(PostgresContainer postgres) : IAsyncLi
     /// <summary>Gives the project 60 tasks that differ in every field counted, some of them listed beneath others, and subtasks it does not list itself.</summary>
     private async Task FillAsync(long hidden)
     {
-        _workspace.Server.ReadAll();
         DateTimeOffset now = _workspace.Server.Clock.GetUtcNow();
         DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
         await using HasanaDbContext db = _workspace.OpenDatabase();
@@ -246,6 +245,17 @@ public sealed class FilterValueCountTests(PostgresContainer postgres) : IAsyncLi
               INSERT INTO due_date_pauses (task_id, paused_at) SELECT id, {{now}} FROM tasks WHERE project_id = {{_project}} AND position % 7 = 0;
               INSERT INTO filled_forms (task_id, form_id) SELECT task.id, form.id FROM tasks task JOIN forms form ON form.project_id = CASE WHEN task.position % 4 = 0 THEN {{hidden}} ELSE {{_project}} END WHERE task.project_id = {{_project}} AND task.position % 2 = 0;
               """, Ct);
+        await _workspace.Server.OwnAsync(
+            $"""
+             SELECT 'sections' AS "table", id FROM sections WHERE project_id = {_project}
+             UNION ALL SELECT 'custom_fields', id FROM custom_fields WHERE project_id = {_project}
+             UNION ALL SELECT 'custom_field_options', option.id FROM custom_field_options option JOIN custom_fields field ON field.id = option.custom_field_id WHERE field.project_id = {_project}
+             UNION ALL SELECT 'forms', id FROM forms WHERE project_id IN ({_project}, {hidden})
+             UNION ALL SELECT 'tasks', id FROM tasks WHERE project_id = {_project}
+             UNION ALL SELECT 'work_reviews', review.id FROM work_reviews review JOIN tasks task ON task.id = review.task_id WHERE task.project_id = {_project}
+             UNION ALL SELECT 'deliverables', deliverable.id FROM deliverables deliverable JOIN work_reviews review ON review.id = deliverable.review_id JOIN tasks task ON task.id = review.task_id WHERE task.project_id = {_project}
+             UNION ALL SELECT 'expected_deliverables', item.id FROM expected_deliverables item JOIN tasks task ON task.id = item.task_id WHERE task.project_id = {_project}
+             """, Ct);
         _form = await db.Forms.Where(form => form.ProjectId == _project).Select(form => form.Id).SingleAsync(Ct);
         _hiddenForm = await db.Forms.Where(form => form.ProjectId == hidden).Select(form => form.Id).SingleAsync(Ct);
     }

@@ -21,7 +21,7 @@ namespace Hasana.Server.Apis.Tests;
 
 /// <summary>An install whose configuration puts attached files in object storage, over HTTP.</summary>
 [Collection(typeof(ObjectStorageCollection))]
-public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, ObjectStorageContainers containers)
+public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, ObjectStorageContainers containers) : IAsyncLifetime
 {
     private const string UNREACHABLE = "http://127.0.0.1:1";
 
@@ -31,6 +31,10 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
     private static readonly HttpClient BROWSER = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => await containers.Ready;
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Theory]
     [InlineData(true)]

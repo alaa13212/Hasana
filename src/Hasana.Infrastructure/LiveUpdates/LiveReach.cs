@@ -275,10 +275,11 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
         long[] closedIds = reach.ClosedAtChangedTaskIds.ToArray();
         IQueryable<Dependency> links = db.Dependencies.AsNoTracking().IgnoreQueryFilters();
-        List<long> linkedIds = await links.Where(link => blockingIds.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId)
-            .Concat(links.Where(link => closedIds.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId))
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        IQueryable<long> query = links.Where(link => blockingIds.Contains(link.BlockingTaskId)).Select(link => link.BlockedTaskId);
+        if (closedIds.Length > 0)
+            query = query.Concat(links.Where(link => closedIds.Contains(link.BlockedTaskId)).Select(link => link.BlockingTaskId));
+
+        List<long> linkedIds = await query.Distinct().ToListAsync(cancellationToken);
         reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
         reach.TaskIds.AddRange(linkedIds);
     }

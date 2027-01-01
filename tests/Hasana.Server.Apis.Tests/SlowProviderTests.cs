@@ -12,7 +12,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class SlowProviderTests(PostgresContainer postgres, SlowProviderTests.Servers servers) : IClassFixture<SlowProviderTests.Servers>
 {
     private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan SHORT = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan SHORT = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
     private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
@@ -28,6 +29,15 @@ internal sealed class SampleAnswer(int variant)
         [typeof(JsonElement)] = [JsonElement.Parse("{}"), JsonElement.Parse("""[1,{"a":[null,"b"]}]""")],
     };
 
+    /// <summary>The JSON node for each variant of a value type, built once and cloned on demand.</summary>
+    private static readonly ConcurrentDictionary<Type, JsonNode?[]> SAMPLE_NODES = new();
+
+    /// <summary>The dictionary-key text for each variant of a value type.</summary>
+    private static readonly ConcurrentDictionary<Type, string[]> SAMPLE_TEXTS = new();
+
+    /// <summary>The readable JSON properties of each object type.</summary>
+    private static readonly ConcurrentDictionary<JsonTypeInfo, JsonPropertyInfo[]> READABLE_PROPERTIES = new();
+
     /// <summary>The objects being built, outermost first.</summary>
     private readonly Stack<Type> _open = [];
 
@@ -53,7 +63,8 @@ internal sealed class SampleAnswer(int variant)
     {
         JsonObject built = [];
         _open.Push(form.Type);
-        foreach (JsonPropertyInfo part in form.Properties.Where(part => part.Get is not null))
+        JsonPropertyInfo[] properties = READABLE_PROPERTIES.GetOrAdd(form, static info => [.. info.Properties.Where(part => part.Get is not null)]);
+        foreach (JsonPropertyInfo part in properties)
             built[part.Name] = part.IsGetNullable && (variant == 0 || IsOpen(part.PropertyType)) ? null : Build(part.PropertyType);
 
         _open.Pop();
@@ -73,13 +84,32 @@ internal sealed class SampleAnswer(int variant)
 
     private JsonNode? BuildValue(Type type)
     {
-        object[] values = type.IsEnum ? [.. Enum.GetValuesAsUnderlyingType(type).Cast<object>().Select(value => Enum.ToObject(type, value))]
-            : VALUES.GetValueOrDefault(type) ?? throw new InvalidOperationException($"Add values of {type} to {nameof(SampleAnswer)}, so that answers with it are tested.");
-
+        JsonNode?[] values = NodesOf(type);
         Variants = Math.Max(Variants, values.Length);
-        return JsonSerializer.SerializeToNode(values[variant % values.Length], type, RemoteJson.OPTIONS);
+        return values[variant % values.Length]?.DeepClone();
     }
 
     /// <summary>A value of <paramref name="type" /> as the key of a dictionary.</summary>
-    private string TextOf(Type type) => BuildValue(type)!.ToString();
+    private string TextOf(Type type)
+    {
+        string[] texts = SAMPLE_TEXTS.GetOrAdd(type, static target => [.. NodesOf(target).Select(node => node!.ToString())]);
+        Variants = Math.Max(Variants, texts.Length);
+        return texts[variant % texts.Length];
+    }
+
+    private static JsonNode?[] NodesOf(Type type) => SAMPLE_NODES.GetOrAdd(type, static target =>
+    {
+        object[] values = target.IsEnum
+            ? [.. Enum.GetValuesAsUnderlyingType(target).Cast<object>().Select(value => Enum.ToObject(target, value))]
+            : VALUES.GetValueOrDefault(target) ?? throw new InvalidOperationException($"Add values of {target} to {nameof(SampleAnswer)}, so that answers with it are tested.");
+        JsonNode?[] nodes = new JsonNode?[values.Length];
+        for (int i = 0; i < values.Length; i++)
+        {
+            JsonNode? node = JsonSerializer.SerializeToNode(values[i], target, RemoteJson.OPTIONS);
+            _ = node?.DeepClone();
+            nodes[i] = node;
+        }
+
+        return nodes;
+    });
 }

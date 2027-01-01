@@ -115,7 +115,11 @@ internal static class ConditionExpressions
         };
         return Present(field).And(Expression.Lambda<Func<TRow, bool>>(test, field.Parameters));
 
-        static Expression Bound(T bound) => Expression.Constant(bound, typeof(T?));
+        static Expression Bound(T bound)
+        {
+            T? value = bound;
+            return ((Expression<Func<T?>>)(() => value)).Body;
+        }
     }
 
     /// <summary>The time from a start up to, not including, an end, null for an open one, and how a field is to stand against it.</summary>

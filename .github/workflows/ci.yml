@@ -66,6 +66,8 @@ jobs:
   # The analyzers, and every test but those of the API on the same build.
   lint-and-tests:
     runs-on: ubuntu-latest
+    # It takes six. A test that waits for ever would hold the job for six hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -98,6 +100,8 @@ jobs:
   # On an ARM runner, whose four processors are whole cores. Those of ubuntu-latest are two cores shared by four threads.
   api-tests:
     runs-on: ubuntu-24.04-arm
+    # Tests that are overdue are named after up to twenty minutes of testing.
+    timeout-minutes: 30
     steps:
       # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hasana.Domain.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Primitives;
 
@@ -71,7 +72,18 @@ internal sealed class CallingTest : IDisposable
                 return following(http);
             });
             next(app);
+            DropClientFiles(app);
         };
+
+        /// <summary>Takes out the routes of the client's 1,700 files, which no test asks for and which took each server more memory than all its others.</summary>
+        private static void DropClientFiles(IApplicationBuilder app)
+        {
+            if (!app.Properties.TryGetValue("__EndpointRouteBuilder", out object? routes) || routes is not IEndpointRouteBuilder endpoints)
+                return;
+
+            foreach (EndpointDataSource files in endpoints.DataSources.Where(source => source.GetType().Name == "StaticAssetsEndpointDataSource").ToList())
+                endpoints.DataSources.Remove(files);
+        }
     }
 
     /// <summary>Names the test on every request it sends.</summary>

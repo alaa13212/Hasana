@@ -23,16 +23,31 @@ internal sealed class SearchTextInterceptor : SaveChangesInterceptor
 
     private static void Fold(DbContext db, CancellationToken cancellationToken)
     {
-        MarkdownText markdown = new() { Stop = cancellationToken };
         db.ChangeTracker.DetectChanges();
-        foreach (EntityEntry entry in db.ChangeTracker.TrackedEntries().Where(entry => entry.State is EntityState.Added or EntityState.Modified).ToList())
+        MarkdownText? markdown = null;
+        foreach (EntityEntry entry in db.ChangeTracker.TrackedEntries())
         {
-            if (entry.Entity is not ISearchable searchable)
+            if (entry.State is not (EntityState.Added or EntityState.Modified) || entry.Entity is not ISearchable searchable)
                 continue;
 
+            if (entry.State == EntityState.Modified && !HasModifiedStringProperty(entry))
+                continue;
+
+            markdown ??= new MarkdownText { Stop = cancellationToken };
             searchable.UpdateSearchText(markdown);
             if (entry.State == EntityState.Modified)
                 entry.DetectChanges();
         }
+    }
+
+    private static bool HasModifiedStringProperty(EntityEntry entry)
+    {
+        foreach (PropertyEntry property in entry.Properties)
+        {
+            if (property.IsModified && property.Metadata.ClrType == typeof(string))
+                return true;
+        }
+
+        return false;
     }
 }

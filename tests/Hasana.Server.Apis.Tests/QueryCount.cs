@@ -115,7 +115,7 @@ internal sealed partial class QueryCount : DbCommandInterceptor
     private static partial Regex LockOrRightsWrite();
 
     /// <summary>A read of a person's memberships, of whether they are an active Workspace admin, or of the team tree.</summary>
-    [GeneratedRegex(@"^SELECT (t\.team_id, t\.person_id, t\.role\s+FROM team_memberships AS t\s+WHERE t\.person_id = \S+|EXISTS \(\s*SELECT 1\s+FROM people AS p\s+WHERE p\.is_workspace_admin AND [^()]*\)|t\.id, t\.parent_id\s+FROM teams AS t)\s*$")]
+    [GeneratedRegex(@"^SELECT (t\.team_id, t\.person_id, t\.role\s+FROM team_memberships AS t\s+WHERE t\.person_id = \S+|EXISTS \(\s*SELECT 1\s+FROM people AS p\s+WHERE p\.is_workspace_admin AND [^()]*\)|p\.is_workspace_admin AND p\.deactivated_at IS NULL, s\.team_id, s\.role[\s\S]*FROM team_memberships AS t\s+WHERE t\.person_id = \S+[\s\S]*WHERE p\.id = \S+|t\.id, t\.parent_id\s+FROM teams AS t)\s*$")]
     private static partial Regex RightsRead();
 
     private TestWorkspace Counted(TestWorkspace workspace)

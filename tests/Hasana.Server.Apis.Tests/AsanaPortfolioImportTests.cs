@@ -601,7 +601,7 @@ public sealed class AsanaPortfolioImportTests(PostgresContainer postgres) : Asan
         await using HasanaDbContext db = Workspace.Server.OpenDatabase();
         Workspace.Server.Files.SilentKey = await db.RawItems.Where(item => item.Kind == RawItemKind.PortfolioItems && item.Gid == "4001").Select(item => item.StorageKey).SingleAsync(Ct);
         await Crawl.Load.StartAsync(Bulk(), Ct);
-        for (int attempt = 0; attempt < 400 && !await db.Portfolios.AnyAsync(Ct); attempt++)
+        for (int attempt = 0; attempt < 400 && !await db.ImportLoadPortfolios.AnyAsync(portfolio => portfolio.IsDone, Ct); attempt++)
         {
             Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);

@@ -823,13 +823,15 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
 
     private async Task<AsanaImportView> UntilAsync(Func<AsanaImportView, bool> isReached, TimeSpan step)
     {
+        using DueJobs jobs = new(_workspace.Server, JobRunner<CrawlSlice>.Type);
         for (int attempt = 0; attempt < 400; attempt++)
         {
             AsanaImportView view = await Import.GetAsync(Ct);
             if (isReached(view))
                 return view;
 
-            await TickAsync(step);
+            if (!await jobs.TryRunNextAsync())
+                await TickAsync(step);
         }
 
         Assert.Fail("The crawl did not get there.");
