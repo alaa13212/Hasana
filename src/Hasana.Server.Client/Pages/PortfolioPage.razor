@@ -113,9 +113,9 @@
         else
         {
             <ItemMenus Id="portfolio-menus" Find="MenuOf">
-            <PortfolioTable @key="@($"table-{PortfolioId}")" Label="@detail.Name" Shape="shape" Groups="@(shape.GroupsOf(detail, Localizer["NoFieldValue"]))" OnOrder="OrderBy" OnDropped="DropAsync" Context="group">
+            <PortfolioTable Label="@detail.Name" Shape="shape" Groups="@(shape.GroupsOf(detail, Localizer["NoFieldValue"]))" OnOrder="OrderBy" OnDropped="DropAsync" Context="group">
                 <PortfolioRows Detail="detail" Group="group" Opened="_opened" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="shape" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"
-                               OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync" OnNestedShown="OfferAlso"/>
+                               OnRemovePortfolio="RemovePortfolioAsync" OnSetValue="SetValueAsync" OnEdit="EditAsync" OnMove="MoveAsync"/>
             </PortfolioTable>
             </ItemMenus>
         }
@@ -272,13 +272,6 @@
         }
 
         return _offer;
-    }
-
-    /// <summary>Has the filter offer the people and teams of <paramref name="nested" />, opened in place, too.</summary>
-    private void OfferAlso(PortfolioDetail nested)
-    {
-        _choices = PortfolioFilter.ChoicesOf(nested, _choices);
-        _offer = null;
     }
 
     /// <summary>What the page shows of <paramref name="detail" /> under the filter of the address.</summary>

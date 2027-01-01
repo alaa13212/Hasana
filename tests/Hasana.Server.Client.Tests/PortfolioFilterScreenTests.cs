@@ -331,29 +331,6 @@ public sealed class PortfolioFilterScreenTests : LocalisedContextBase
         Assert.Equal("2 of 4 projects", Count(page));
     }
 
-    [Fact]
-    public void The_owners_and_teams_of_a_nested_portfolio_can_be_picked_once_it_is_opened_in_place()
-    {
-        UseLanguage("en");
-        PersonSummary huda = new(9, "Huda", "huda@alnoor.example");
-        PortfolioProjectRow ofHuda = Project((31, "Film"), (null, null, huda)) with { TeamId = 6, TeamName = "Cinema" };
-        PortfolioDetail inside = PORTFOLIO with { Id = SPRING, Portfolios = [Nested(AUTUMN, "Autumn")], Projects = [ofHuda, Project((32, "Poster"), (null, null, SARA))] };
-        PortfolioDetail deeper = PORTFOLIO with { Id = AUTUMN, Portfolios = [], Projects = [ofHuda with { ProjectId = 33, TeamId = 7, TeamName = "Deep" }] };
-        Server.Answer<IPortfolioService, long, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), id => id == SPRING ? inside : id == AUTUMN ? deeper : PORTFOLIO);
-        IRenderedComponent<PortfolioPage> page = Show();
-        Open(page, FilterField.ProjectOwner);
-        Assert.Empty(page.FindAll($"#filter-new-values-{huda.Id}"));
-
-        page.Find($"#portfolio-open-{SPRING}").Click();
-        page.Find($"#nested-{SPRING}-open-{AUTUMN}").Click();
-        Open(page, FilterField.ProjectTeam);
-        Assert.Equal(["Art", "Cinema", "Deep", "Games"], page.FindAll("#filter-new-values-options .filter-option-words").Select(Words));
-        Pick(page, (FilterField.ProjectOwner, [$"{huda.Id}"]));
-
-        Assert.Equal([$"nested-{SPRING}-portfolio-{AUTUMN}", $"nested-{AUTUMN}-project-33", $"nested-{SPRING}-project-31"], page.FindAll("tr.is-nested").Select(row => row.Id));
-        Assert.Empty(page.FindAll(".filter-chip.is-unavailable"));
-    }
-
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]

@@ -39,7 +39,7 @@
     </PortfolioItemRow>
     @if (Opened.PortfolioIds.Contains(row.PortfolioId))
     {
-        <NestedPortfolioRows @key="@($"nested-{row.PortfolioId}")" PortfolioId="row.PortfolioId" OpenedFromIds="Trail" Shape="Shape" Depth="Depth + 1" OnShown="OnNestedShown"/>
+        <NestedPortfolioRows @key="@($"nested-{row.PortfolioId}")" PortfolioId="row.PortfolioId" OpenedFromIds="Trail" Shape="Shape" Depth="Depth + 1"/>
     }
 }
 @foreach (PortfolioProjectRow row in Projects)
@@ -109,10 +109,6 @@
     /// <summary>Runs with where the person moves a row with the keyboard.</summary>
     [Parameter]
     public EventCallback<ItemPlace> OnMove { get; set; }
-
-    /// <summary>Runs with each nested portfolio opened in place, however deep, once its rows show or change.</summary>
-    [Parameter]
-    public EventCallback<PortfolioDetail> OnNestedShown { get; set; }
 
     private IReadOnlyList<PortfolioProjectRow> Projects => Group?.Projects ?? Shape.ProjectsOf(Detail);
 

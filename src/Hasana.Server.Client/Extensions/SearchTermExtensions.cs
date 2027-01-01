@@ -2,7 +2,7 @@ using Hasana.Domain.Search;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Looks for the words of a search in the browser as the server does.</summary>
+/// <summary>Looks for the words of a search in the browser, folded as on the server, which also finds other forms of an English word.</summary>
 public static class SearchTermExtensions
 {
     private const string WORD_START = " ";
