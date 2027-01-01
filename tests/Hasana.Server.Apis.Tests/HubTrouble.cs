@@ -10,16 +10,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Makes a server's hub fail or answer slowly when asked for a list, or let everyone watch any task and project, and tells what the hub has for each connection.</summary>
+/// <summary>Makes a server's hub let everyone watch any task and project, and tells what the hub has for each connection.</summary>
 internal sealed class HubTrouble
 {
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _groups = new();
-    private int _asked;
-    private int _opened;
     private volatile string? _last;
-
-    /// <summary>Runs before the hub reads the rights to a list, which fails when this does; given how many lists were asked for before.</summary>
-    public Func<int, Task> OnList { get; set; } = _ => Task.CompletedTask;
 
     /// <summary>Whether everyone may watch every task and project, those that do not exist too.</summary>
     public bool IsEveryItemReadable { get; init; }
@@ -45,18 +40,14 @@ internal sealed class HubTrouble
 
         public Task RequireProjectAsync(long projectId, CancellationToken cancellationToken) => trouble.IsEveryItemReadable ? Task.CompletedTask : rights.RequireProjectAsync(projectId, cancellationToken);
 
-        public async Task<IReadOnlySet<LiveItem>> WatchableAmongAsync(IReadOnlyCollection<LiveItem> items, CancellationToken cancellationToken)
-        {
-            await trouble.OnList(Interlocked.Increment(ref trouble._asked) - 1);
-            return trouble.IsEveryItemReadable ? items.ToHashSet() : await rights.WatchableAmongAsync(items, cancellationToken);
-        }
+        public async Task<IReadOnlySet<LiveItem>> WatchableAmongAsync(IReadOnlyCollection<LiveItem> items, CancellationToken cancellationToken) =>
+            trouble.IsEveryItemReadable ? items.ToHashSet() : await rights.WatchableAmongAsync(items, cancellationToken);
     }
 
     private sealed class WatchedGroups(ILogger<DefaultHubLifetimeManager<ChangesHub>> logger, HubTrouble trouble) : DefaultHubLifetimeManager<ChangesHub>(logger)
     {
         public override Task OnConnectedAsync(HubConnectionContext connection)
         {
-            Interlocked.Increment(ref trouble._opened);
             trouble._groups[connection.ConnectionId] = new ConcurrentDictionary<string, byte>();
             trouble._last = connection.ConnectionId;
             return base.OnConnectedAsync(connection);

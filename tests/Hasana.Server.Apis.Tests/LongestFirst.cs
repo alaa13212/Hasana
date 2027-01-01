@@ -10,7 +10,7 @@ public sealed class LongestFirst : ITestCollectionOrderer
 {
     private static readonly string[] LONGEST =
     [
-        nameof(ReviewReminderQueryTests), nameof(TangledTextTests), nameof(LiveUpdateRetryTests), nameof(ObjectStorageCollection),
+        nameof(ReviewReminderQueryTests), nameof(TangledTextTests), nameof(ObjectStorageCollection),
         nameof(OrganisationBrandingTests), nameof(SlowProviderTests), nameof(MentionRelateTests),
     ];
 
