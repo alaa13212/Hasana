@@ -6956,7 +6956,20 @@
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
-        .view-tools > .btn > span {
+        .view-tools > .btn > .btn-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    /* So it is where an open task takes the page's room. */
+    @media (64rem <= width < 90rem) {
+        .page-content:has(+ aside) .view-tools > .dropdown > .btn > .btn-words,
+        .page-content:has(+ aside) .view-tools > .btn > .btn-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7046,24 +7059,26 @@
     }
 
     /* However many lines the facts wrap to, the tile stays beside the name. */
-    .page-head:has(> :is(.name-tile, .avatar-initials)):not(:has(.breadcrumbs)) {
+    .page-head:has(> :is(.name-tile, .avatar-initials)) {
         align-items: flex-start;
     }
 
-    .page-head:not(:has(.breadcrumbs)) > :is(.name-tile, .avatar-initials) {
+    .page-head > :is(.name-tile, .avatar-initials) {
         margin-block-start: 0.075rem;
     }
 
-    /* On a phone the facts wrap to more lines, and the tile stays beside the name. */
+    /* Under breadcrumbs on a wide page it stands in the middle of the two lines. */
+    @media (width >= 40rem) {
+        .page-head:has(.breadcrumbs) {
+            align-items: center;
+        }
+
+        .page-head:has(.breadcrumbs) > :is(.name-tile, .avatar-initials) {
+            margin-block-start: 0;
+        }
+    }
+
     @media (width < 40rem) {
-        .page-head:has(> :is(.name-tile, .avatar-initials)) {
-            align-items: flex-start;
-        }
-
-        .page-head > :is(.name-tile, .avatar-initials) {
-            margin-block-start: 0.1rem;
-        }
-
         /* Buttons with words stand on a line of their own under the name. */
         .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) {
             flex-wrap: wrap;
@@ -7314,6 +7329,12 @@
         }
     }
 
+    @media (pointer: coarse) and (width < 40rem) {
+        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
+            margin-block-start: -3.5rem;
+        }
+    }
+
     @media (pointer: coarse) {
         :is(.view-bar, .view-toolbar, .page-head) .btn.btn-sm {
             --aim: 2.95rem;
@@ -7325,10 +7346,6 @@
 
         .view-bar > .tabs > .tab {
             block-size: 2.95rem;
-        }
-
-        .view-toolbar.is-by-tabs:not(:has(> .add-picked)) {
-            margin-block-start: -3.5rem;
         }
 
         main .btn:not(.btn-xs, .date-menu *, .picker-menu *, dialog *),
@@ -7470,7 +7487,7 @@
         inline-size: 5rem;
     }
 
-    /* The page's name, its tabs and its tools stand exactly where the page then has them. */
+    /* One line for the page's name and facts, as on a wide page; facts that wrap to more lines push the tabs down when they come. */
     .placeholder-head {
         display: flex;
         align-items: center;
@@ -9453,11 +9470,34 @@
         margin-inline-start: -0.75rem;
     }
 
+    /* The tools keep to one line, where a long name is cut short. They never scroll: that would clip their menus. */
     .view-tools {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    .view-tools:has(> :is(.directory-tools, #page-default)) {
+        flex-wrap: wrap;
+    }
+
+    .view-tools > .dropdown {
+        min-inline-size: 0;
+    }
+
+    .view-tools > .dropdown > .btn,
+    .view-tools > .btn:has(> .btn-words) {
+        flex-wrap: nowrap;
+        max-inline-size: 100%;
+    }
+
+    .view-tools > .dropdown > .btn > .btn-words,
+    .view-tools > .btn > .btn-words {
+        max-inline-size: 10rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .btn.filter-on {
@@ -9689,6 +9729,16 @@
         min-inline-size: 0;
     }
 
+    /* The common filters keep to one line that scrolls, with room inside it for the outline of the one in focus. */
+    .filter-bar > .quick-filters {
+        flex-wrap: nowrap;
+        max-inline-size: calc(100% + 0.4rem);
+        margin: -0.2rem;
+        padding: 0.2rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
     .search-tools > .filter-bar {
         flex: 1 1 14rem;
     }
@@ -9791,7 +9841,19 @@
         flex: 1 1 0;
     }
 
-    /* Beside an open task the filters take a line of their own under the tools. */
+    /* Where the tools would leave the filters too little room, the filters take a line of their own under them. */
+    @media (40rem <= width < 80rem) {
+        .view-toolbar:has(> .filter-bar) {
+            flex-wrap: wrap;
+        }
+
+        .view-toolbar > .filter-bar {
+            order: 1;
+            flex-basis: 100%;
+        }
+    }
+
+    /* So they do beside an open task. */
     @media (width < 110rem) {
         .page-content:has(+ aside) .view-toolbar:has(> .filter-bar) {
             flex-wrap: wrap;
@@ -9834,15 +9896,7 @@
 
         .view-toolbar > .view-tools {
             flex: none;
-            flex-wrap: nowrap;
             gap: 0;
-        }
-
-        .filter-bar > .quick-filters {
-            flex-wrap: nowrap;
-            max-inline-size: 100%;
-            overflow-x: auto;
-            scrollbar-width: none;
         }
 
         .filter-chip {

@@ -86,8 +86,9 @@ public sealed class ProjectHeaderScreenTests : ProjectPageContextBase
             Dates = new ProjectDates(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), new DateOnly(2026, 12, 31), IsLate: false),
         });
 
-        IRenderedComponent<ProjectPage> page = ShowHeader(view, tabId);
+        IRenderedComponent<ProjectPage> page = ShowWithMenuOpen(view);
 
+        AssertHeaderControls(page, tabId);
         Assert.Contains(kind, page.Find(".page-facts").TextContent);
         Assert.Single(page.FindAll(".page-facts #project-standing"));
         Assert.Single(page.FindAll(".page-facts #project-dates-toggle"));
@@ -105,17 +106,19 @@ public sealed class ProjectHeaderScreenTests : ProjectPageContextBase
             Visibility = ItemVisibility.Private,
         });
 
-        IRenderedComponent<ProjectPage> page = ShowHeader(view, tabId);
+        IRenderedComponent<ProjectPage> page = ShowWithMenuOpen(view);
 
+        AssertHeaderControls(page, tabId);
         Assert.Contains(kind, page.Find(".page-facts").TextContent);
         Assert.Contains(visibility, page.Find(".page-facts .badge").TextContent);
         Assert.Empty(page.FindAll("#project-standing, #project-dates-toggle, #project-dates-text, #view-timeline"));
     }
 
-    [Fact]
-    public void Inline_renaming_pinning_dates_and_views_work_from_the_compressed_header()
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_project_is_renamed_dated_and_pinned_and_its_views_open_from_its_header(string code)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         NavigateToView(ProjectLink.BOARD_VIEW);
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -135,13 +138,18 @@ public sealed class ProjectHeaderScreenTests : ProjectPageContextBase
         Assert.Equal(launch, Assert.Single(Server.Sent<IPinService, NewPinForm>(service => service.PinAsync(default!, default))).Subject);
     }
 
-    /// <summary>The project on <paramref name="view" /> with its menu open, checked for what the header holds on every tab.</summary>
-    private IRenderedComponent<ProjectPage> ShowHeader(string view, string tabId)
+    /// <summary>The project on <paramref name="view" /> with its menu open.</summary>
+    private IRenderedComponent<ProjectPage> ShowWithMenuOpen(string view)
     {
         NavigateToView(view);
         IRenderedComponent<ProjectPage> page = Show();
         page.Find("#project-actions-button").Click();
+        return page;
+    }
 
+    /// <summary>Checks what the header holds on every tab, while the project's menu is open.</summary>
+    private void AssertHeaderControls(IRenderedComponent<ProjectPage> page, string tabId)
+    {
         Assert.Single(page.FindAll(".page-head > .name-tile"));
         Assert.Single(page.FindAll(".page-head-name #project-name"));
         Assert.Single(page.FindAll($".page-head-name #pin-project-{DefaultServerAnswers.LAUNCH}"));
@@ -150,8 +158,6 @@ public sealed class ProjectHeaderScreenTests : ProjectPageContextBase
         Assert.Single(page.FindAll(".page-facts #owned-by"));
         Assert.Equal("true", page.Find($".view-bar #view-tabs #{tabId}").GetAttribute("aria-selected"));
         AssertFitsAPhone(page);
-
-        return page;
     }
 
     private void NavigateToView(string view) =>
