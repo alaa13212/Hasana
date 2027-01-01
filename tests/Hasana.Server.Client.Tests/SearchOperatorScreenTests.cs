@@ -333,6 +333,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Box.Settling = settling.Task;
         Task first = box.Find("#search-box").InputAsync("assignee:me rig");
         _clock.Advance(TimeSpan.FromSeconds(1));
+        box.WaitForAssertion(() => Assert.Equal(1, Box.Settled));
         Task second = box.Find("#search-box").InputAsync("assignee:me rigging");
 
         settling.SetResult();

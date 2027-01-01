@@ -21,6 +21,9 @@ internal sealed class StubBrowserSearchBox : IBrowserSearchBox
     /// <summary>Runs when focus is given back.</summary>
     public Action? Leaving { get; set; }
 
+    /// <summary>How many times the box was asked to settle.</summary>
+    public int Settled { get; private set; }
+
     /// <summary>Ends once the browser has settled the box; at once unless the test says otherwise.</summary>
     public Task Settling { get; set; } = Task.CompletedTask;
 
@@ -42,7 +45,11 @@ internal sealed class StubBrowserSearchBox : IBrowserSearchBox
             return Task.CompletedTask;
         }
 
-        public Task SettleAsync() => browser.Settling;
+        public Task SettleAsync()
+        {
+            browser.Settled++;
+            return browser.Settling;
+        }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
