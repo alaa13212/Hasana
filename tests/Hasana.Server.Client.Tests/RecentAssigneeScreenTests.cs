@@ -293,7 +293,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
         AngleSharp.Dom.IElement badr = pane.FindAll("#task-assignee-options .picker-option").First(option => option.TextContent.Contains(BADR.Name));
         Assert.Equal((BADR.Name, "auto"), (badr.QuerySelector(".truncate")!.TextContent, badr.QuerySelector(".truncate")!.GetAttribute("dir")));
         Assert.Equal(("Research", "auto"), (badr.QuerySelector(".picker-option-note")!.TextContent, badr.QuerySelector(".picker-option-note")!.GetAttribute("dir")));
-        Assert.Equal("auto", pane.Find("#task-assignee > .truncate").GetAttribute("dir"));
+        Assert.Equal("auto", pane.Find("#task-assignee > .property-words").GetAttribute("dir"));
     }
 
     [Theory]
@@ -309,7 +309,7 @@ public sealed class RecentAssigneeScreenTests : LocalisedContextBase
             IRenderedComponent<TaskPane> pane = ShowPane();
             pane.Find("#task-assignee").Click();
 
-            AssertYouStandsOutsideTheName(pane.Find("#task-assignee > .truncate"), name);
+            AssertYouStandsOutsideTheName(pane.Find("#task-assignee > .property-words"), name);
             AssertYouStandsOutsideTheName(pane.Find("#task-assignee-options .picker-option.is-current > .truncate"), name);
         }
     }
