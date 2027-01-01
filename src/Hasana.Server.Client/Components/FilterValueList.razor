@@ -1,24 +1,135 @@
 @inherits FilterListBase
+@using System.Globalization
+@using Hasana.Application.Filtering
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterFindValue"]" Items="Ordered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
-              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnPick="ToggleAsync" OnBack="OnBack"/>
+<EmptiedOnEscape Class="filter-values" BoxId="@BoxId" Words="@Words" OnEmpty="() => _typed = string.Empty">
+    @{ IReadOnlyList<FilterMenuOption> shown = Shown().Select(option => option.ToMenuOption(IsPicked(option))).ToList(); }
+    @if (IsSearched)
+    {
+        <FilterBox Id="@BoxId" Label="@Localizer["FilterFindValue"]" Words="@_typed" WordsChanged="typed => _typed = typed" ListId="@Id" Found="@(Words.Length == 0 ? [] : shown)" OnEnter="PickFirstAsync" OnDown="FocusListAsync"/>
+    }
+    @if (shown.Count > 0)
+    {
+        <FilterOptionList @ref="_list" Id="@Id" Label="@Label" Options="shown" IsFirstTaken="Words.Length > 0" Beside="IsDate ? DaysBeside : null" OnPick="PickAsync" OnCross="OnCross" OnLeaveTop="FocusBoxAsync"/>
+    }
+    else
+    {
+        <NothingFound Id="@($"{Id}-none")" Words="@Words"/>
+    }
+    @if (Words.Length == 0 && Options().Any(IsLeftOut))
+    {
+        <p id="@($"{Id}-others")" class="filter-others text-muted">@Localizer["FilterOthersTyped"]</p>
+    }
+    @if (IsDate)
+    {
+        <div class="filter-step-more">
+            <FilterSpan Id="@($"{Id}-span")" Date="Condition.Date" DateChanged="SetAsync"/>
+        </div>
+    }
+</EmptiedOnEscape>
 
 @code {
-    private HashSet<string>? _first;
+    /// <summary>The most values a list shows without a box to find one.</summary>
+    private const int MAX_UNSEARCHED = 10;
+
+    private readonly List<FilterDate> _written = new();
+    private FilterOptionList? _list;
+    private string _typed = string.Empty;
 
     [Parameter, EditorRequired]
     public FilterEditorSetup Setup { get; set; } = null!;
 
-    /// <summary>The values, those picked as the list opened first.</summary>
-    private IReadOnlyList<ChecklistItem> Ordered => Localizer.ValuesOf(Condition, Setup).OrderByDescending(item => _first!.Contains(item.Key)).ToList();
+    /// <summary>Whether the filter holds the condition.</summary>
+    [Parameter]
+    public bool IsOn { get; set; } = true;
 
-    protected override void OnParametersSet() => _first ??= [.. Condition.PickedKeys()];
+    /// <summary>Whether a long list has a box of its own to find a value.</summary>
+    [Parameter]
+    public bool HasBox { get; set; }
 
-    private Task ToggleAsync(ChecklistItem item)
+    /// <summary>The order the lists of the menu showed their values in.</summary>
+    [Parameter]
+    public ListedOrder Listed { get; set; } = new();
+
+    /// <summary>Runs when the keys cross back to the fields.</summary>
+    [Parameter]
+    public EventCallback OnCross { get; set; }
+
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private string BoxId => $"{Id}-search";
+
+    private string Words => _typed.Trim();
+
+    private string ListKey => FilterFieldOption.Of(Condition).Key;
+
+    private bool IsDate => FilterFields.KindOf(Condition) == FilterFieldKind.Date;
+
+    private bool IsSearched => HasBox && !IsDate && Options() is { } options && (options.Count > MAX_UNSEARCHED || options.Any(option => Setup.IsFromElsewhere(Condition, option.Key)));
+
+    /// <summary>Moves focus to the box, or to the values on a phone and where there is no box.</summary>
+    public async Task FocusAsync()
     {
-        Condition.Toggle(item.Key);
+        if (!IsSearched || !await Elements.WriteUnlessPhoneAsync(BoxId))
+            await FocusListAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (IsDate && !FilterFields.IsUnary(Condition.Operator) && Condition.Date is { Kind: RelativeDay.On or RelativeDay.DaysAgo or RelativeDay.DaysAhead, IsUnwritten: false } date && !_written.Exists(date.IsSameAs))
+            _written.Add(date);
+    }
+
+    /// <summary>Every value offered, with the days the condition asked for that no period names.</summary>
+    private IReadOnlyList<FilterValueOption> Options() => [.. Localizer.OptionsOf(Condition, Setup), .. _written.Select(date => Localizer.DayOption(date, Calendar))];
+
+    private IReadOnlyList<FilterValueOption> Shown() =>
+        Words.Length == 0 ? Listed.Keep(ListKey, Options().Where(option => !IsLeftOut(option)).ToList()) : Options().Where(option => option.Text.HoldsWords(Words)).ToList();
+
+    /// <summary>Whether <paramref name="option" /> is someone to find by typing only.</summary>
+    private bool IsLeftOut(FilterValueOption option) => Setup.IsFromElsewhere(Condition, option.Key) && !IsPicked(option) && !Listed.HasShown(ListKey, option.Key);
+
+    private bool IsPicked(FilterValueOption option) => IsOn && option.IsIn(Condition);
+
+    private Task FocusListAsync() => _list?.FocusAsync() ?? Task.CompletedTask;
+
+    private Task FocusBoxAsync() => IsSearched ? Elements.FocusAsync(BoxId) : Task.CompletedTask;
+
+    private Task PickAsync(FilterMenuOption picked)
+    {
+        Shown().First(option => option.Key == picked.Key).Turn(Condition);
         return OnChanged.InvokeAsync();
     }
+
+    private Task PickFirstAsync()
+    {
+        if (Words.Length == 0 || Shown() is not [{ } first, ..])
+            return Task.CompletedTask;
+
+        _typed = string.Empty;
+        first.PutIn(Condition);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetAsync(FilterDate date)
+    {
+        Condition.Ask(date);
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>The number of days beside the value that counts them.</summary>
+    private RenderFragment DaysBeside(FilterMenuOption option) => @<text>
+        @if (Enum.TryParse(option.Key, out RelativeDay kind) && FilterDate.Of(kind) is { IsCounted: true } first)
+        {
+            <CommitInput Id="@($"{Id}-{option.Key}-count")" Label="@Localizer["FilterDaysOf", option.Text.Isolated()]" Placeholder="@string.Empty" Value="@((option.IsOn && Condition.Date is { } date ? date : first).Count.ToString(CultureInfo.InvariantCulture))"
+                         ValueChanged="typed => SetAsync(FilterDate.Counted(kind, typed))" Type="number" InputMode="numeric" Class="w-20"/>
+        }
+    </text>;
 }

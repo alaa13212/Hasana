@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>A searched list whose options are what a condition of a filter asks for.</summary>
+/// <summary>A list whose options are what a condition of a filter asks for.</summary>
 public abstract class FilterListBase : ComponentBase
 {
     /// <summary>What the element ids of the list start with.</summary>
@@ -21,8 +21,4 @@ public abstract class FilterListBase : ComponentBase
     /// <summary>Runs once the condition was changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
-
-    /// <summary>Runs when the person goes back to the fields.</summary>
-    [Parameter]
-    public EventCallback OnBack { get; set; }
 }

@@ -4,12 +4,16 @@
 @using Hasana.Server.Client.Extensions
 
 <SearchedList TItem="ChecklistItem" Id="@Id" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Items="Offered" ItemKey="item => item.Key" ItemText="item => item.Text" IsMultiple="true"
-              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" OnBack="OnBack"/>
+              IsPicked="item => Condition.PickedKeys().Contains(item.Key)" OnSearch="SearchAsync" IsReading="_finds.IsReading" Refusal="_finds.Refusal" OnPick="ToggleAsync" TakesFocus="TakesFocus" IsEmptiedOnEscape="true"/>
 
 @code {
     private readonly LatestFinds<SearchSuggestion> _finds = new();
     private List<string> _first = [];
     private string _words = string.Empty;
+
+    /// <summary>Whether the search box takes the focus when the list shows.</summary>
+    [Parameter]
+    public bool TakesFocus { get; set; } = true;
 
     /// <summary>The tasks found, after those picked as the list opened while nothing is searched for, and none.</summary>
     private IReadOnlyList<ChecklistItem> Offered

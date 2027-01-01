@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Hasana.Domain.Calendar;
 
@@ -40,6 +41,10 @@ public sealed class FilterDate
 
     /// <summary>A new date of <paramref name="kind" />, without a written day.</summary>
     public static FilterDate Of(RelativeDay kind) => new() { Kind = kind, Count = kind is RelativeDay.NextDays or RelativeDay.LastDays ? FIRST_SPAN : 0 };
+
+    /// <summary>A date of <paramref name="kind" /> with the number of days <paramref name="typed" />, 0 for what is no number.</summary>
+    public static FilterDate Counted(RelativeDay kind, string typed) =>
+        new() { Kind = kind, Count = int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out int count) ? Math.Min(count, MAX_COUNT) : 0 };
 
     /// <summary>Whether <paramref name="other" /> names the same day, period or span.</summary>
     public bool IsSameAs(FilterDate other) => (Kind, Count, On, From, To) == (other.Kind, other.Count, other.On, other.From, other.To);

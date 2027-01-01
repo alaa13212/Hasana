@@ -1,0 +1,149 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<EmptiedOnEscape Class="@($"filter-sides {(_isOnValues ? "is-on-values" : null)}".TrimEnd())" BoxId="@BoxId" Words="@Words" OnEmpty="() => _typed = string.Empty">
+    <div class="filter-sides-box">
+        <FilterBox Id="@BoxId" Label="@Localizer["FilterFindField"]" Words="@_typed" WordsChanged="TypeAsync" ListId="@FoundId" Found="Found" OnEnter="PickFirstAsync" OnDown="() => FocusListAsync()"/>
+    </div>
+    @if (Words.Length > 0)
+    {
+        <div class="filter-found">
+            @if (Found is [_, ..] found)
+            {
+                <FilterOptionList @key="Words" @ref="_found" Id="@FoundId" Label="@Localizer["FilterFound"]" Options="found" IsFirstTaken="true" OnPick="PickFoundAsync" OnLeaveTop="FocusBoxAsync"/>
+            }
+            else
+            {
+                <NothingFound Id="@($"{Id}-none")" Words="@Words"/>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="filter-side-fields">
+            <FilterOptionList @ref="_fields" Id="@($"{Id}-field")" Label="@Localizer["FilterFields"]" Options="Fields" IsCrossedOnward="true" OnPick="OpenAsync" OnMove="OnOpen" OnCross="CrossAsync" OnLeaveTop="FocusBoxAsync"/>
+        </div>
+        <div class="filter-side-values">
+            @ChildContent
+        </div>
+    }
+</EmptiedOnEscape>
+
+@code {
+    private FilterOptionList? _fields;
+    private FilterOptionList? _found;
+    private string _typed = string.Empty;
+
+    /// <summary>Whether a phone shows the values of the open field in place of the fields.</summary>
+    private bool _isOnValues;
+
+    /// <summary>Whether the box, or on a phone the list, takes the focus once the menu is drawn.</summary>
+    private bool _isFocusDue;
+
+    /// <summary>What the element ids of the menu start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The fields, the open one marked.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FilterMenuOption> Fields { get; set; } = [];
+
+    /// <summary>The values of the open field.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The lines that words typed find.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, IReadOnlyList<FilterMenuOption>> Find { get; set; } = null!;
+
+    /// <summary>Runs each time the words typed change.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnType { get; set; }
+
+    /// <summary>Runs with the field the person opens.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<FilterMenuOption> OnOpen { get; set; }
+
+    /// <summary>Runs with a line found that the person takes.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<FilterTaken> OnFound { get; set; }
+
+    /// <summary>Runs to move the focus to the values of the open field.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<FilterCrossing> OnCross { get; set; }
+
+    private string BoxId => $"{Id}-field-search";
+
+    private string FoundId => $"{Id}-found";
+
+    private string Words => _typed.Trim();
+
+    /// <summary>The lines the words typed find; empty while nothing is typed.</summary>
+    private IReadOnlyList<FilterMenuOption> Found => Words.Length == 0 ? [] : Find(Words);
+
+    /// <summary>Goes back from the values to the open field.</summary>
+    public Task GoBackAsync()
+    {
+        _isOnValues = false;
+        StateHasChanged();
+        return FocusListAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender && !_isFocusDue)
+            return;
+
+        _isFocusDue = false;
+        if (!await Elements.WriteUnlessPhoneAsync(BoxId))
+            await FocusListAsync();
+    }
+
+    private Task TypeAsync(string typed)
+    {
+        _typed = typed;
+        return OnType.InvokeAsync();
+    }
+
+    private Task FocusBoxAsync() => Elements.FocusAsync(BoxId);
+
+    private Task FocusListAsync() => (Words.Length > 0 ? _found : _fields)?.FocusAsync() ?? Task.CompletedTask;
+
+    private async Task OpenAsync(FilterMenuOption field)
+    {
+        _isOnValues = true;
+        await OnOpen.InvokeAsync(field);
+        await OnCross.InvokeAsync(FilterCrossing.Opened);
+    }
+
+    private Task CrossAsync()
+    {
+        _isOnValues = true;
+        return OnCross.InvokeAsync(FilterCrossing.Entered);
+    }
+
+    private Task PickFirstAsync() => Found is [{ } first, ..] ? TakeAsync(first, isByEnter: true) : Task.CompletedTask;
+
+    private Task PickFoundAsync(FilterMenuOption option) => TakeAsync(option, isByEnter: false);
+
+    /// <summary>Picks a line found, emptying the box after Enter and for a line without a checkbox or radio button.</summary>
+    private async Task TakeAsync(FilterMenuOption option, bool isByEnter)
+    {
+        string words = Words;
+        bool isLeaving = isByEnter || option.Mark == FilterOptionMark.None;
+        if (isLeaving)
+            _typed = string.Empty;
+
+        await OnFound.InvokeAsync(new FilterTaken(option, words, isByEnter));
+        if (!isLeaving)
+            return;
+
+        _isOnValues = option.IsField;
+        StateHasChanged();
+        if (option.IsField)
+            await OnCross.InvokeAsync(FilterCrossing.Entered);
+        else
+            _isFocusDue = !isByEnter;
+    }
+}

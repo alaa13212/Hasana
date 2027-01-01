@@ -96,7 +96,7 @@
         Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,
         Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList(),
-        Template.Forms), IsInProject: true);
+        Template.Forms, null), IsInProject: true);
 
     protected override Refusal SavedMeanwhile => Refusal.ProjectTemplateSavedMeanwhile;
 

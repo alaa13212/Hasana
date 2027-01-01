@@ -159,7 +159,7 @@ else
                     }
                     <FilterBar @key="@($"bar-{ProjectId}")" ProjectId="ProjectId" QuickFilters="QuickFilter.OfSharedTasks" Text="@Where" HasChips="false" TextChanged="WriteFilter"/>
                     <div class="view-tools has-words">
-                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter"/>
+                        <FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" Count="@(!IsTimeline && !IsCalendar && _changes.IsReadFor(KeptAs) ? ShownCount.Of(_changes, IsFiltered).Shown : null)"/>
                         @DisplayOf(detail)
                     </div>
                 </div>

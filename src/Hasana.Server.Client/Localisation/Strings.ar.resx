@@ -15798,14 +15798,131 @@
   <data name="FilterFindField" xml:space="preserve">
     <value>تصفية حسب…</value>
   </data>
+  <data name="ShortcutOpenFilter" xml:space="preserve">
+    <value>فتح قائمة التصفية حين لا تكون أي مهمة مفتوحة أو مميّزة أو محددة</value>
+  </data>
+  <data name="FilterFoundTaken" xml:space="preserve">
+    <value>{0}. اضغط Enter لأخذ {1}.</value>
+  </data>
+  <data name="FilterFound" xml:space="preserve">
+    <value>ما تعثر عليه الكلمات</value>
+  </data>
+  <data name="FilterFields" xml:space="preserve">
+    <value>الحقول</value>
+  </data>
+  <data name="FilterNoDate" xml:space="preserve">
+    <value>بلا تاريخ</value>
+  </data>
+  <data name="FilterClearField" xml:space="preserve">
+    <value>مسح</value>
+  </data>
+  <data name="FilterClearNamedField" xml:space="preserve">
+    <value>مسح {0}</value>
+  </data>
+  <data name="FilterOthersTyped" xml:space="preserve">
+    <value>اكتب اسمًا للعثور على أي شخص آخر.</value>
+  </data>
+  <data name="FilterDaysOf" xml:space="preserve">
+    <value>{0}: عدد الأيام</value>
+  </data>
+  <data name="FilterTasksShow" xml:space="preserve">
+    <value>عرض المهام</value>
+  </data>
+  <data name="FilterProjectsShow" xml:space="preserve">
+    <value>عرض المشاريع</value>
+  </data>
+  <data name="FilterTasksPickedZero" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="FilterTasksPickedOne" xml:space="preserve">
+    <value>مهمة واحدة</value>
+  </data>
+  <data name="FilterTasksPickedTwo" xml:space="preserve">
+    <value>مهمتان</value>
+  </data>
+  <data name="FilterTasksPickedFew" xml:space="preserve">
+    <value>{0} مهام</value>
+  </data>
+  <data name="FilterTasksPickedMany" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="FilterTasksPickedOther" xml:space="preserve">
+    <value>{0} مهمة</value>
+  </data>
+  <data name="FilterTasksMatchingZero" xml:space="preserve">
+    <value>لا مهام مطابقة</value>
+  </data>
+  <data name="FilterTasksMatchingOne" xml:space="preserve">
+    <value>مهمة واحدة مطابقة</value>
+  </data>
+  <data name="FilterTasksMatchingTwo" xml:space="preserve">
+    <value>مهمتان مطابقتان</value>
+  </data>
+  <data name="FilterTasksMatchingFew" xml:space="preserve">
+    <value>{0} مهام مطابقة</value>
+  </data>
+  <data name="FilterTasksMatchingMany" xml:space="preserve">
+    <value>{0} مهمة مطابقة</value>
+  </data>
+  <data name="FilterTasksMatchingOther" xml:space="preserve">
+    <value>{0} مهمة مطابقة</value>
+  </data>
+  <data name="FilterProjectsMatchingZero" xml:space="preserve">
+    <value>لا مشاريع مطابقة</value>
+  </data>
+  <data name="FilterProjectsMatchingOne" xml:space="preserve">
+    <value>مشروع واحد مطابق</value>
+  </data>
+  <data name="FilterProjectsMatchingTwo" xml:space="preserve">
+    <value>مشروعان مطابقان</value>
+  </data>
+  <data name="FilterProjectsMatchingFew" xml:space="preserve">
+    <value>{0} مشاريع مطابقة</value>
+  </data>
+  <data name="FilterProjectsMatchingMany" xml:space="preserve">
+    <value>{0} مشروعًا مطابقًا</value>
+  </data>
+  <data name="FilterProjectsMatchingOther" xml:space="preserve">
+    <value>{0} مشروع مطابق</value>
+  </data>
+  <data name="FilterTasksShowZero" xml:space="preserve">
+    <value>عرض {0} مهمة</value>
+  </data>
+  <data name="FilterTasksShowOne" xml:space="preserve">
+    <value>عرض مهمة واحدة</value>
+  </data>
+  <data name="FilterTasksShowTwo" xml:space="preserve">
+    <value>عرض مهمتين</value>
+  </data>
+  <data name="FilterTasksShowFew" xml:space="preserve">
+    <value>عرض {0} مهام</value>
+  </data>
+  <data name="FilterTasksShowMany" xml:space="preserve">
+    <value>عرض {0} مهمة</value>
+  </data>
+  <data name="FilterTasksShowOther" xml:space="preserve">
+    <value>عرض {0} مهمة</value>
+  </data>
+  <data name="FilterProjectsShowZero" xml:space="preserve">
+    <value>عرض {0} مشروع</value>
+  </data>
+  <data name="FilterProjectsShowOne" xml:space="preserve">
+    <value>عرض مشروع واحد</value>
+  </data>
+  <data name="FilterProjectsShowTwo" xml:space="preserve">
+    <value>عرض مشروعين</value>
+  </data>
+  <data name="FilterProjectsShowFew" xml:space="preserve">
+    <value>عرض {0} مشاريع</value>
+  </data>
+  <data name="FilterProjectsShowMany" xml:space="preserve">
+    <value>عرض {0} مشروعًا</value>
+  </data>
+  <data name="FilterProjectsShowOther" xml:space="preserve">
+    <value>عرض {0} مشروع</value>
+  </data>
   <data name="FilterFindValue" xml:space="preserve">
     <value>ابحث عن قيمة</value>
-  </data>
-  <data name="FilterFindDay" xml:space="preserve">
-    <value>اختر وقتًا أو اكتب عدد أيام</value>
-  </data>
-  <data name="FilterOnDate" xml:space="preserve">
-    <value>في تاريخ</value>
   </data>
   <data name="FilterTypeNumber" xml:space="preserve">
     <value>اكتب رقمًا</value>
@@ -15853,7 +15970,7 @@
     <value>التواريخ</value>
   </data>
   <data name="FilterFieldGroupReviews" xml:space="preserve">
-    <value>المراجعات والموافقات</value>
+    <value>المراجعات</value>
   </data>
   <data name="FilterFieldGroupDetails" xml:space="preserve">
     <value>التفاصيل</value>

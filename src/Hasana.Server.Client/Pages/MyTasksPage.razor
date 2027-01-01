@@ -485,7 +485,7 @@
             <ShowTasksMenu Summary="@CompletionFilters.SummaryOf(CompletionFilter, IsCompletedAsked, Localizer)" Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" IsCompletedAsked="IsCompletedAsked" ValueChanged="PickCompletionFilterAsync"/>
         }
 
-        <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
+        <FilterBuilder Text="@Where" TextChanged="WriteFilter" Count="@(!IsCalendar && _changes.IsReadFor(KeptAs) ? AllRows().Count() : null)"/>
     };
 
     private RenderFragment Narrowed => @<FilterBar QuickFilters="QuickFilter.OfMyTasks" Text="@Where" TextChanged="WriteFilter"/>;

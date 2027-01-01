@@ -109,8 +109,7 @@
 
     private Task SetCountAsync(string text)
     {
-        int count = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? Math.Min(parsed, FilterDate.MAX_COUNT) : 0;
-        Condition.Date = new FilterDate { Kind = Condition.Date!.Kind, Count = count };
+        Condition.Date = FilterDate.Counted(Condition.Date!.Kind, text);
         return OnChanged.InvokeAsync();
     }
 

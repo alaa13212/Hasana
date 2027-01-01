@@ -1,3 +1,5 @@
+using Hasana.Domain.Localisation;
+
 namespace Hasana.Server.Client.Components;
 
 /// <summary>The names the browser gives the keys screens react to.</summary>
@@ -26,4 +28,10 @@ public static class KeyNames
     public const string SHIFT = "Shift";
 
     public const string TAB = "Tab";
+
+    /// <summary>The arrow key that reads on in the language of the interface.</summary>
+    public static string Onward => Language.Current.Direction == TextDirection.Ltr ? ARROW_RIGHT : ARROW_LEFT;
+
+    /// <summary>The arrow key that reads back in the language of the interface.</summary>
+    public static string Backward => Language.Current.Direction == TextDirection.Ltr ? ARROW_LEFT : ARROW_RIGHT;
 }

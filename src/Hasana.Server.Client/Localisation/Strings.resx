@@ -15798,14 +15798,131 @@
   <data name="FilterFindField" xml:space="preserve">
     <value>Filter by…</value>
   </data>
+  <data name="ShortcutOpenFilter" xml:space="preserve">
+    <value>Open the Filter menu, when no task is open, highlighted or selected</value>
+  </data>
+  <data name="FilterFoundTaken" xml:space="preserve">
+    <value>{0}. Press Enter for {1}.</value>
+  </data>
+  <data name="FilterFound" xml:space="preserve">
+    <value>What the words find</value>
+  </data>
+  <data name="FilterFields" xml:space="preserve">
+    <value>Fields</value>
+  </data>
+  <data name="FilterNoDate" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="FilterClearField" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="FilterClearNamedField" xml:space="preserve">
+    <value>Clear {0}</value>
+  </data>
+  <data name="FilterOthersTyped" xml:space="preserve">
+    <value>Type a name to find anyone else.</value>
+  </data>
+  <data name="FilterDaysOf" xml:space="preserve">
+    <value>{0}: number of days</value>
+  </data>
+  <data name="FilterTasksShow" xml:space="preserve">
+    <value>Show tasks</value>
+  </data>
+  <data name="FilterProjectsShow" xml:space="preserve">
+    <value>Show projects</value>
+  </data>
+  <data name="FilterTasksPickedZero" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedOne" xml:space="preserve">
+    <value>{0} task</value>
+  </data>
+  <data name="FilterTasksPickedTwo" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedFew" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedMany" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksPickedOther" xml:space="preserve">
+    <value>{0} tasks</value>
+  </data>
+  <data name="FilterTasksMatchingZero" xml:space="preserve">
+    <value>No tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingOne" xml:space="preserve">
+    <value>{0} task matches</value>
+  </data>
+  <data name="FilterTasksMatchingTwo" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingFew" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingMany" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterTasksMatchingOther" xml:space="preserve">
+    <value>{0} tasks match</value>
+  </data>
+  <data name="FilterProjectsMatchingZero" xml:space="preserve">
+    <value>No projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingOne" xml:space="preserve">
+    <value>{0} project matches</value>
+  </data>
+  <data name="FilterProjectsMatchingTwo" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingFew" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingMany" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterProjectsMatchingOther" xml:space="preserve">
+    <value>{0} projects match</value>
+  </data>
+  <data name="FilterTasksShowZero" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowOne" xml:space="preserve">
+    <value>Show {0} task</value>
+  </data>
+  <data name="FilterTasksShowTwo" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowFew" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowMany" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterTasksShowOther" xml:space="preserve">
+    <value>Show {0} tasks</value>
+  </data>
+  <data name="FilterProjectsShowZero" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowOne" xml:space="preserve">
+    <value>Show {0} project</value>
+  </data>
+  <data name="FilterProjectsShowTwo" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowFew" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowMany" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
+  <data name="FilterProjectsShowOther" xml:space="preserve">
+    <value>Show {0} projects</value>
+  </data>
   <data name="FilterFindValue" xml:space="preserve">
     <value>Find a value</value>
-  </data>
-  <data name="FilterFindDay" xml:space="preserve">
-    <value>Pick a time, or type a number of days</value>
-  </data>
-  <data name="FilterOnDate" xml:space="preserve">
-    <value>On a date</value>
   </data>
   <data name="FilterTypeNumber" xml:space="preserve">
     <value>Type a number</value>
@@ -15853,7 +15970,7 @@
     <value>Dates</value>
   </data>
   <data name="FilterFieldGroupReviews" xml:space="preserve">
-    <value>Reviews and approvals</value>
+    <value>Reviews</value>
   </data>
   <data name="FilterFieldGroupDetails" xml:space="preserve">
     <value>Details</value>

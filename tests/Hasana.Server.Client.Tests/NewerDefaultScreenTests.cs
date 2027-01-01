@@ -31,7 +31,7 @@ public sealed class NewerDefaultScreenTests : LocalisedContextBase
         Services.AddSingleton<Browser.IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<Browser.IBrowserDragging>(new StubBrowserDragging());
         Services.AddScoped<IRemoteServiceInvoker>(_ => new RecentAnswers(new TextSending(Server), TimeProvider.System));
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], [], null));
     }
 
     [Fact]

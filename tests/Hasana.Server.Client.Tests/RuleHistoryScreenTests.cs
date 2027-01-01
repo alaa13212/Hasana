@@ -190,7 +190,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(2));
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], [], null));
         IRenderedComponent<RulePage> page = ShowRule(82);
         Assert.Contains(always, page.Find("#rule-conditions").TextContent);
         page.Find("#rule-conditions").Click();
@@ -227,7 +227,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public void A_refused_save_marks_each_unfinished_condition_until_it_is_finished(string code, string told, string unfinished, string empty)
     {
         UseLanguage(code);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], [], [], null));
         IRenderedComponent<RulePage> page = ShowRule(82);
         page.Find("#rule-conditions").Click();
         page.Find("#rule-filter-add").Click();
