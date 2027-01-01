@@ -42,6 +42,9 @@ internal sealed class FormCast(ArtTeamCast cast)
     public static FilterGroup Where(FilterOperator filterOperator, params long[] forms) =>
         new() { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = filterOperator, Values = forms.Select(form => $"{form}").ToList() }] };
 
+    /// <summary>The filter of tasks no Form made or was filled in on, or of the others for <see cref="FilterOperator.IsNot" />.</summary>
+    public static FilterGroup WhereNone(FilterOperator filterOperator) => new() { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = filterOperator, HasNone = true }] };
+
     /// <summary>A required question to add to a Form.</summary>
     public static FormQuestionForm RequiredQuestion(FormQuestionKind kind, string label)
     {

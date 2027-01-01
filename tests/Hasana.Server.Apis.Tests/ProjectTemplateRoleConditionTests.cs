@@ -92,10 +92,9 @@ public sealed class ProjectTemplateRoleConditionTests(PostgresContainer postgres
     }
 
     [Fact]
-    public async Task A_skipped_role_left_behind_by_a_comparison_that_takes_no_values_stops_nothing()
+    public async Task A_condition_on_nobody_names_no_role_and_works_in_the_project_made()
     {
-        FilterCondition nobody = Names(FilterField.Assignee, FilterValues.OfRole(DesignerId));
-        await AddRuleAsync(nobody.With(FilterOperator.IsEmpty));
+        await AddRuleAsync(new FilterCondition { Field = FilterField.Assignee, Operator = FilterOperator.Is, HasNone = true });
 
         ProjectFromTemplate made = await UseAsync();
 
@@ -109,15 +108,16 @@ public sealed class ProjectTemplateRoleConditionTests(PostgresContainer postgres
     }
 
     [Theory]
-    [InlineData(FilterOperator.IsEmpty)]
-    [InlineData(FilterOperator.IsNotEmpty)]
-    public async Task A_rule_stopped_by_a_skipped_role_is_mended_by_a_comparison_that_takes_no_values(FilterOperator filterOperator)
+    [InlineData(FilterOperator.Is)]
+    [InlineData(FilterOperator.IsNot)]
+    public async Task A_rule_stopped_by_a_skipped_role_is_mended_by_asking_for_nobody_instead(FilterOperator filterOperator)
     {
         await AddRuleAsync(Names(FilterField.Assignee, FilterValues.OfRole(DesignerId)));
         ProjectFromTemplate made = await UseAsync();
         RuleForm mended = RuleForm.From(await StoppedForAsync(made, (DesignerId, RuleFaultReason.NotFilled, "Designer")), RuleHolder.OfProject(made.ProjectId));
 
-        mended.Conditions!.Conditions[0].Operator = filterOperator;
+        FilterCondition condition = mended.Conditions!.Conditions[0];
+        (condition.Operator, condition.Values, condition.HasNone) = (filterOperator, [], true);
         await Rules.Of(Cast.Mona).SaveRuleAsync(mended, Ct);
 
         RuleView rule = Assert.Single(await RulesOfAsync(made.ProjectId));

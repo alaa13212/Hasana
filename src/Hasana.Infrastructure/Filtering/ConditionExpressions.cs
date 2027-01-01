@@ -48,8 +48,9 @@ internal static class ConditionExpressions
         if (condition.Date?.RangeIn(calendar) is not { } range)
             return null;
 
-        DateOnly after = range.To < DateOnly.MaxValue ? range.To.AddDays(1) : range.To;
-        return Within(column.Value, new AskedPeriod<T>(condition.Operator, column.StartOf(range.From), column.StartOf(after)));
+        T? start = range.From > DateOnly.MinValue ? column.StartOf(range.From) : null;
+        T? end = range.To < DateOnly.MaxValue ? column.StartOf(range.To.AddDays(1)) : null;
+        return Within(column.Value, new AskedPeriod<T>(condition.Operator, start, end));
     }
 
     /// <summary>A date column of days, which start where they are.</summary>
@@ -64,10 +65,14 @@ internal static class ConditionExpressions
         if (condition.Operator is FilterOperator.DoesNotContain or FilterOperator.IsNot or FilterOperator.IsEmpty)
             return (await ConditionAsync(condition.With(Opposite(condition.Operator)), positive))?.Not();
 
-        if (!FilterFields.IsUnary(condition.Operator) && FilterFields.KindOf(condition) is not (FilterFieldKind.Date or FilterFieldKind.Flag) && condition.Values.Count == 0)
+        if (condition.IsUnanswered)
             return null;
 
-        return await positive(condition);
+        if (!condition.HasNone)
+            return await positive(condition);
+
+        Expression<Func<TRow, bool>>? none = (await positive(condition.With(FilterOperator.IsNotEmpty)))?.Not();
+        return none is null || condition.Values.Count == 0 || await positive(condition) is not { } named ? none : named.Or(none);
     }
 
     private static FilterOperator Opposite(FilterOperator negated) => negated switch
@@ -84,23 +89,26 @@ internal static class ConditionExpressions
     private static Expression<Func<TRow, bool>> Within<TRow, T>(Expression<Func<TRow, T?>> field, AskedPeriod<T> asked)
         where T : struct
     {
-        Expression start = Expression.Constant(asked.Start, typeof(T?));
-        Expression end = Expression.Constant(asked.End, typeof(T?));
-        Expression notBeforeStart = Expression.GreaterThanOrEqual(field.Body, start);
-        Expression beforeEnd = Expression.LessThan(field.Body, end);
+        Expression always = Expression.Constant(true);
+        Expression never = Expression.Constant(false);
+        Expression notBeforeStart = asked.Start is { } first ? Expression.GreaterThanOrEqual(field.Body, Bound(first)) : always;
+        Expression beforeEnd = asked.End is { } last ? Expression.LessThan(field.Body, Bound(last)) : always;
         Expression test = asked.Operator switch
         {
-            FilterOperator.Before => Expression.LessThan(field.Body, start),
-            FilterOperator.After => Expression.GreaterThanOrEqual(field.Body, end),
+            FilterOperator.Before => asked.Start is { } from ? Expression.LessThan(field.Body, Bound(from)) : never,
+            FilterOperator.After => asked.End is { } to ? Expression.GreaterThanOrEqual(field.Body, Bound(to)) : never,
             FilterOperator.OnOrBefore => beforeEnd,
             FilterOperator.OnOrAfter => notBeforeStart,
             _ => Expression.AndAlso(notBeforeStart, beforeEnd),
         };
         return Present(field).And(Expression.Lambda<Func<TRow, bool>>(test, field.Parameters));
+
+        static Expression Bound(T bound) => Expression.Constant(bound, typeof(T?));
     }
 
-    /// <summary>The time from a start up to, not including, an end, and how a field is to stand against it.</summary>
-    private readonly record struct AskedPeriod<T>(FilterOperator Operator, T Start, T End);
+    /// <summary>The time from a start up to, not including, an end, null for an open one, and how a field is to stand against it.</summary>
+    private readonly record struct AskedPeriod<T>(FilterOperator Operator, T? Start, T? End)
+        where T : struct;
 
     /// <summary>A date field of a row and what its values are at the start of a day.</summary>
     public readonly record struct DateColumn<TRow, T>(Expression<Func<TRow, T?>> Value, Func<DateOnly, T> StartOf)

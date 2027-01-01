@@ -7,6 +7,7 @@
         string name = NameOf(value);
         <SearchChip @key="value" RemoveLabel="@Localizer["FilterRemoveTask", name.Isolated()]" OnRemove="() => RemoveAsync(value)"><UserText Text="@name"/></SearchChip>
     }
+    <ActionButton Id="@($"{Id}-none")" Class="@($"btn-sm {(Condition.HasNone ? "btn-active" : "btn-ghost")}")" Text="@NoneItem.Text" aria-pressed="@(Condition.HasNone ? "true" : "false")" OnClick="ToggleNoneAsync"/>
     <div class="w-56">
         <TaskPicker Id="@($"{Id}-picker")" Label="@Label" Placeholder="@Localizer["FilterTaskPickerPlaceholder"]" Find="FindAsync" OnPick="task => AddAsync(task.Id, task.Name)"/>
     </div>

@@ -156,8 +156,8 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("project:")]
-    [InlineData("assignee:", "Me")]
+    [InlineData("project:", "None")]
+    [InlineData("assignee:", "Me", "Nobody")]
     [InlineData("assignee:mon")]
     public void A_suggestion_call_that_fails_leaves_only_the_values_that_need_none_and_no_error(string typed, params string[] left)
     {

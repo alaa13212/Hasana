@@ -201,12 +201,12 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         PickAssignee(page);
         Assert.Empty(page.FindAll("#rule-matches"));
         page.Find("#rule-filter-0-values-button").Click();
-        Assert.Equal("Sara Haddad", page.Find("#rule-filter-0-values-menu [role=option]").TextContent.Trim());
+        Assert.Equal([code == "ar" ? "لا أحد" : "Nobody", "Sara Haddad"], page.FindAll("#rule-filter-0-values-menu [role=option]").Select(option => option.TextContent.Trim()));
         page.Find("#rule-builder").Submit();
         Assert.Empty(Saved());
         Assert.Equal(missing, page.Find("#rule-conditions-refusal").TextContent.Trim());
 
-        page.Find("#rule-filter-0-values-menu [role=option]").Click();
+        page.Find($"#rule-filter-0-values-{SARA}").Click();
         page.Find("#rule-filter-g0-remove").Click();
         page.Find("#rule-subtasks").Change(true);
         page.Find("#rule-chained").Change(true);
@@ -245,7 +245,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
 
         page.Find("#rule-filter-0-values-button").Click();
-        page.Find("#rule-filter-0-values-menu [role=option]").Click();
+        page.Find($"#rule-filter-0-values-{SARA}").Click();
         Assert.Equal((null, null), Described("rule-filter-0-refusal"));
         page.Find("#rule-filter-add").Click();
         Assert.Equal(["rule-filter-1-refusal", "rule-filter-g0-0-refusal", "rule-filter-g1-refusal"], Marks().Select(mark => mark.Id));

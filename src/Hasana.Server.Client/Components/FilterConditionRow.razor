@@ -47,7 +47,7 @@
         Condition.FieldId = null;
         Condition.OptionIds = null;
         Condition.Operator = FilterFields.OperatorsOf(Condition)[0];
-        Condition.Values = [];
+        Condition.Pick([]);
         Condition.IsNo = false;
         Condition.Date = FilterFields.KindOf(Condition) == FilterFieldKind.Date ? new FilterDate() : null;
         return ChangedAsync();

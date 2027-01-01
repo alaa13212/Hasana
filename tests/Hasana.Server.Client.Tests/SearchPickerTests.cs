@@ -62,7 +62,7 @@ public sealed class SearchPickerTests : LocalisedContextBase
         UseLanguage(code);
         FilterCondition condition = RelatedTo();
         IRenderedComponent<FilterTaskList> list = RenderFilterList(condition, CAPE);
-        Assert.Single(list.FindAll("[role=option]"));
+        Assert.Equal(["tasks--none", "tasks-31"], list.FindAll("[role=option]").Select(option => option.Id));
 
         RefuseSuggestions();
         list.Find("#tasks-search").Input("mask");

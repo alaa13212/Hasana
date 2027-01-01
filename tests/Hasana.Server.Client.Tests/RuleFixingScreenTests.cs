@@ -121,7 +121,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
 
         page.Find("#rule-conditions").Click();
         page.Find("#rule-filter-0-values-button").Click();
-        page.Find("#rule-filter-0-values-menu [role=option]").Click();
+        page.FindAll("#rule-filter-0-values-menu [role=option]").Last().Click();
         page.Find("#rule-builder").Submit();
 
         RuleForm sent = Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default)));
@@ -129,11 +129,8 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", FilterOperator.IsEmpty)]
-    [InlineData("en", FilterOperator.IsNotEmpty)]
-    [InlineData("ar", FilterOperator.IsEmpty)]
-    [InlineData("ar", FilterOperator.IsNotEmpty)]
-    public void A_comparison_that_takes_no_values_lets_go_of_the_role_it_hides(string code, FilterOperator filterOperator)
+    [MemberData(nameof(LANGUAGES))]
+    public void Picking_nobody_lets_go_of_the_role_that_is_no_longer_offered(string code)
     {
         UseLanguage(code);
         Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
@@ -142,12 +139,13 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         IRenderedComponent<RulePage> page = Open(3);
 
         page.Find("#rule-conditions").Click();
-        page.Find("#rule-filter-0-operator").Change($"{FilterFields.OperatorsOf(rule.Conditions!.Conditions[0]).ToList().IndexOf(filterOperator)}");
-        Assert.Empty(page.FindAll("#rule-filter-0-values-button, #rule-filter-0-unavailable"));
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values--none").Click();
+        Assert.Empty(page.FindAll("#rule-filter-0-unavailable"));
         page.Find("#rule-builder").Submit();
 
         FilterCondition sent = Assert.Single(Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default))).Conditions!.Conditions);
-        Assert.Equal((filterOperator, 0), (sent.Operator, sent.Values.Count));
+        Assert.Equal((FilterOperator.Is, true, 0), (sent.Operator, sent.HasNone, sent.Values.Count));
     }
 
     [Theory]

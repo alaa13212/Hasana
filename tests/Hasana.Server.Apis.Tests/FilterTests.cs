@@ -188,11 +188,11 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
         {
             Assert.Equal(Sorted(found), await FindAsync(outsider, All(named)));
             Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNot))));
-            Assert.Equal(Sorted(found), await FindAsync(outsider, All(named.With(FilterOperator.IsNotEmpty))));
-            Assert.Equal(all.Except(found), await FindAsync(outsider, All(named.With(FilterOperator.IsEmpty))));
-            Assert.Equal(Sorted([.. found, hidden]), await FindAsync(outsider, Any(named.With(FilterOperator.IsNotEmpty), Says(FilterField.Name, "Hidden"))));
-            Assert.Equal(Sorted(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsNotEmpty))));
-            Assert.Equal(all.Except(foundByLead), await FindAsync(_lead, All(named.With(FilterOperator.IsEmpty))));
+            Assert.Equal(Sorted(found), await FindAsync(outsider, All(None(named, FilterOperator.IsNot))));
+            Assert.Equal(all.Except(found), await FindAsync(outsider, All(None(named, FilterOperator.Is))));
+            Assert.Equal(Sorted([.. found, hidden]), await FindAsync(outsider, Any(None(named, FilterOperator.IsNot), Says(FilterField.Name, "Hidden"))));
+            Assert.Equal(Sorted(foundByLead), await FindAsync(_lead, All(None(named, FilterOperator.IsNot))));
+            Assert.Equal(all.Except(foundByLead), await FindAsync(_lead, All(None(named, FilterOperator.Is))));
         }
     }
 
@@ -439,6 +439,14 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     private static FilterGroup Any(params FilterCondition[] conditions) => new() { IsAny = true, Conditions = [.. conditions] };
 
     private static FilterCondition Is(FilterField field, long id) => new() { Field = field, Operator = FilterOperator.Is, Values = [id.ToString()] };
+
+    /// <summary>Whether a task has none in the field of <paramref name="condition" />.</summary>
+    private static FilterCondition None(FilterCondition condition, FilterOperator filterOperator)
+    {
+        FilterCondition none = condition.Copy();
+        (none.Operator, none.Values, none.HasNone) = (filterOperator, [], true);
+        return none;
+    }
 
     private static FilterCondition Says(FilterField field, string words) => new() { Field = field, Operator = FilterOperator.Contains, Values = [words] };
 

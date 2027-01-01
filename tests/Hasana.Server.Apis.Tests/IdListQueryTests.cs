@@ -28,7 +28,8 @@ public sealed partial class IdListQueryTests(PostgresContainer postgres) : Query
     public async Task A_filter_on_what_has_none_asks_each_task_alone(FilterField field)
     {
         TestWorkspace.Member mona = await FillAsync();
-        FilterCondition none = new() { Field = field, Operator = FilterOperator.IsEmpty, CustomName = field == FilterField.CustomField ? "Size" : null, CustomKind = field == FilterField.CustomField ? CustomFieldKind.Text : null };
+        bool isCustom = field == FilterField.CustomField;
+        FilterCondition none = new() { Field = field, Operator = isCustom ? FilterOperator.IsEmpty : FilterOperator.Is, HasNone = !isCustom, CustomName = isCustom ? "Size" : null, CustomKind = isCustom ? CustomFieldKind.Text : null };
 
         await AssertAskingAloneAsync(() => Workspace.Server.Api<ISearchService>(mona.Browser).SearchAsync(new SearchForm { Where = new FilterGroup { Conditions = [none] } }, Ct));
 

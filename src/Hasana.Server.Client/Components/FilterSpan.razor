@@ -1,0 +1,54 @@
+@using Hasana.Application.Filtering
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="filter-span" role="group" aria-label="@Localizer.Name(RelativeDay.Between)" aria-describedby="@(Typed.IsBackwards ? RefusalId : null)">
+    <div class="filter-span-end">
+        <DatePicker Id="@($"{Id}-from")" Label="@Localizer["FilterSpanFrom"]" Value="_from" ValueChanged="from => SetAsync(from, _to)" IsClearable="true" ClearLabel="@Localizer["FilterSpanClearFrom"]"/>
+    </div>
+    <div class="filter-span-end">
+        <DatePicker Id="@($"{Id}-to")" Label="@Localizer["FilterSpanTo"]" Value="_to" ValueChanged="to => SetAsync(_from, to)" IsClearable="true" ClearLabel="@Localizer["FilterSpanClearTo"]"/>
+    </div>
+    @if (Typed.IsBackwards)
+    {
+        <p id="@RefusalId" class="text-error basis-full text-sm" role="alert">@Localizer["FilterSpanBackwards"]</p>
+    }
+</div>
+
+@code {
+    private DateOnly? _from;
+    private DateOnly? _to;
+
+    /// <summary>The ends picked last, while the second is before the first.</summary>
+    private (DateOnly? From, DateOnly? To)? _refused;
+
+    /// <summary>What the element ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The date of the condition; one that is no span leaves both ends empty.</summary>
+    [Parameter]
+    public FilterDate? Date { get; set; }
+
+    /// <summary>Runs with the span picked, one without dates while it ends before it starts.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<FilterDate> DateChanged { get; set; }
+
+    private string RefusalId => $"{Id}-refusal";
+
+    private FilterDate Typed => new() { Kind = RelativeDay.Between, From = _from, To = _to };
+
+    protected override void OnParametersSet() => (_from, _to) = Date switch
+    {
+        { Kind: RelativeDay.Between, IsUnwritten: true } when _refused is { } refused => refused,
+        { Kind: RelativeDay.Between } span => (span.From, span.To),
+        _ => (null, null),
+    };
+
+    private Task SetAsync(DateOnly? from, DateOnly? to)
+    {
+        (_from, _to) = (from, to);
+        _refused = Typed.IsBackwards ? (from, to) : null;
+        return DateChanged.InvokeAsync(_refused is null ? Typed : new FilterDate { Kind = RelativeDay.Between });
+    }
+}

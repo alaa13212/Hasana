@@ -85,6 +85,7 @@
             return WriteAsync((Filter ?? new FilterGroup { Of = Of }).Joined(condition));
 
         sameField.Values = [.. sameField.Values.Union(condition.Values)];
+        sameField.HasNone |= condition.HasNone;
         sameField.IsNo = false;
         return WriteAsync(Filter);
     }
