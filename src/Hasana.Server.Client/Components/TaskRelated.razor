@@ -18,15 +18,17 @@
 else if (Related.Items.Count > 0 || Refusal is not null)
 {
     <PageSection Id="related-tasks-section" Heading="@Localizer["RelatedTasks"]" HeadingLevel="3">
-        <Actions>
+        <Facts>
             @if (Related.ReadableCount > 0)
             {
                 <span id="related-progress" class="text-muted text-sm">@Localizer["RelatedTasksCompleted", Related.CompletedCount, Related.ReadableCount]</span>
             }
+        </Facts>
+        <Actions>
             @if (Detail.CanEdit)
             {
-                <TaskPicker Id="related-picker" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["FindTask"]" ButtonClass="btn btn-ghost btn-sm btn-square" Find="FindAsync" OnPick="Relate">
-                    <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
+                <TaskPicker Id="related-picker" Label="@Localizer["AddRelatedTask"]" Placeholder="@Localizer["FindTask"]" ButtonClass="btn btn-ghost btn-sm" Find="FindAsync" OnPick="Relate">
+                    <Face><Icon Name="IconName.Plus" Class="size-4"/>@Localizer["Add"]</Face>
                 </TaskPicker>
             }
         </Actions>

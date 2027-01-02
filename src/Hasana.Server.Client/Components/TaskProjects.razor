@@ -15,9 +15,9 @@
     <Actions>
         @if (CanAdd)
         {
-            <PropertyPicker TValue="ProjectSummary" Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Label="@Localizer["AddTaskToProject"]" ButtonClass="btn btn-ghost btn-sm btn-square" Items="Addable"
+            <PropertyPicker TValue="ProjectSummary" Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Label="@Localizer["AddTaskToProject"]" ButtonClass="btn btn-ghost btn-sm" Items="Addable"
                             ItemText="project => project.Name" SearchLabel="@Localizer["FindProjectToPick"]" IsSamePickTold="true" ValueChanged="Add">
-                <Face><Icon Name="IconName.Plus" Class="size-4"/></Face>
+                <Face><Icon Name="IconName.Plus" Class="size-4"/>@Localizer["Add"]</Face>
                 <Leading Context="project"><NameTile ItemId="project.Id" Name="@project.Name" IsSmall="true"/></Leading>
             </PropertyPicker>
         }

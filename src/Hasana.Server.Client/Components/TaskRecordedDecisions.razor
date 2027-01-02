@@ -18,12 +18,20 @@ else
     @if (Linked.Count > 0)
     {
         <PageSection Id="task-recorded-decisions" Heading="@Localizer["RecordedDecisions"]" HeadingLevel="3">
-            <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="Linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
-                      ItemKey="@(decision => decision.Id)">
-                <ItemTemplate Context="decision">
-                    <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
-                </ItemTemplate>
-            </ItemList>
+            <Actions>
+                @if (RecordIn.Count > 0)
+                {
+                    <ActionButton Id="record-another-decision" Class="btn-ghost btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["Add"]" AriaLabel="@Localizer["RecordADecision"]" OnClick="OpenAsync"/>
+                }
+            </Actions>
+            <ChildContent>
+                <ItemList TItem="RecordedDecisionSummary" Id="task-recorded-decision-list" Items="Linked" Label="@Localizer["RecordedDecisions"]" IsPlain="true" EmptyText="@string.Empty"
+                          ItemKey="@(decision => decision.Id)">
+                    <ItemTemplate Context="decision">
+                        <RecordedDecisionRow Id="@($"task-recorded-decision-{decision.Id}")" Decision="decision" DetailsId="@DETAILS_ID" OnOpen="decisionId => _openDecisionId = decisionId"/>
+                    </ItemTemplate>
+                </ItemList>
+            </ChildContent>
         </PageSection>
     }
     @if (RecordIn.Count > 0)

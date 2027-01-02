@@ -7,6 +7,7 @@ import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from "mdast-
 import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
+import { directionOfName } from "./directions.js";
 import { openedAddresses } from "./links.js";
 import { evenRows } from "./tables.js";
 
@@ -81,8 +82,8 @@ export const mentionView = ({ mentionWords, onMention }) => $view(mention.node, 
     dom.className = "mention";
     dom.contentEditable = "false";
     dom.dataset.kind = MENTION_KIND.exec(attrs.address)?.[1].toLowerCase() ?? "";
-    const name = document.createElement("bdi");
-    name.textContent = (dom.dataset.kind === "person" ? attrs.name.replace(/^@/, "") : attrs.name) || attrs.address;
+    const name = (dom.dataset.kind === "person" ? attrs.name.replace(/^@/, "") : attrs.name) || attrs.address;
+    dom.dir = directionOfName(name);
     const kind = document.createElement("span");
     kind.className = "kind";
     kind.textContent = `${mentionWords[dom.dataset.kind] ?? ""} `;

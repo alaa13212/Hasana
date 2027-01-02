@@ -69,6 +69,11 @@ function directionsOf(doc) {
     }
 }
 
+/** The direction a name takes from its first letter, as the page gives one it shows outside the editor. */
+export function directionOfName(name) {
+    return RIGHT_TO_LEFT.test(FIRST_LETTER.exec(name)?.[0] ?? "") ? "rtl" : "ltr";
+}
+
 /** The direction the words of a node give it, its code, web addresses and mentions aside; null when it has none. */
 function directionOf(node) {
     let words = 0;

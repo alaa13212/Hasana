@@ -387,7 +387,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         string source = AttachmentRoutes.ContentPathOf(picture);
         string html = (await DetailAsync()).DescriptionHtml;
         Assert.Contains($"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{picture}\"><img src=\"{source}\" loading=\"lazy\" alt=\"hero.png\" data-size=\"medium\"></a>", html);
-        Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
+        Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" data-kind=\"attachment\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
         Assert.Contains($"rel=\"noopener\" data-viewer=\"{picture}\">hero.png</a>", html);
 
         long note = await _omar.QuickAddAsync(await _omar.CreateProjectAsync("Platform", _engineering), "Note");
@@ -430,8 +430,8 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         string source = AttachmentRoutes.ContentPathOf(audio);
         string link = $"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{audio}\">call.mp3</a>";
         Assert.Contains($"<span class=\"audio-file\">{link}<audio src=\"{source}\" controls preload=\"none\" aria-label=\"call.mp3\"></audio></span>", html);
-        Assert.Contains($" {link}</p>", html);
-        Assert.Contains($"href=\"{AttachmentRoutes.ContentPathOf(video)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{video}\">demo.mp4</a>", html);
+        Assert.Contains($" {link.Replace("class=\"mention\"", "class=\"mention\" data-kind=\"attachment\"", StringComparison.Ordinal)}</p>", html);
+        Assert.Contains($"href=\"{AttachmentRoutes.ContentPathOf(video)}\" class=\"mention\" data-kind=\"attachment\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{video}\">demo.mp4</a>", html);
         Assert.DoesNotContain("autoplay", html);
         Assert.DoesNotContain("<video", html);
     }
