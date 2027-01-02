@@ -35,6 +35,7 @@
     --color-error-content: oklch(98% 0.01 25);
     --radius-selector: 0.375rem;
     --radius-field: 0.375rem;
+    --control-hover: color-mix(in oklab, var(--color-base-content) 6%, transparent);
     --radius-box: 0.5rem;
     --size-selector: 0.25rem;
     --size-field: 0.22rem;
@@ -70,6 +71,7 @@
     --color-error-content: oklch(20% 0.05 25);
     --radius-selector: 0.375rem;
     --radius-field: 0.375rem;
+    --control-hover: color-mix(in oklab, var(--color-base-content) 6%, transparent);
     --radius-box: 0.5rem;
     --size-selector: 0.25rem;
     --size-field: 0.22rem;
@@ -337,7 +339,6 @@
         color: color-mix(in oklab, var(--color-primary) 72%, var(--color-base-content));
         font-weight: 500;
         text-decoration: none;
-        box-decoration-break: clone;
     }
 
     .rich-text .mention[data-kind]:hover {
@@ -350,7 +351,9 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
+    /* A mention breaks over lines as it does where it is read. */
     .editor-text .mention {
+        white-space: normal;
         cursor: pointer;
     }
 
@@ -14489,19 +14492,8 @@
         outline: none;
     }
 
-    /* The box around the field and what follows it shows the focus. */
-    .board-column > .inline-add .input:focus {
-        background: transparent;
-    }
-
     .board-column > .inline-add:has(> .typed-parts) .quick-add-template {
         display: none;
-    }
-
-    .board-column > .inline-add:focus-within {
-        border-radius: var(--radius-field);
-        background: var(--color-base-100);
-        box-shadow: inset 0 0 0 1px var(--color-primary);
     }
 
     .board-column > .quick-add-hidden {
@@ -14702,14 +14694,6 @@
         box-shadow: none;
     }
 
-    .task-pane .inline-add .input {
-        padding-inline-start: 0;
-    }
-
-    .task-pane .inline-add .input:focus {
-        padding-inline-start: 0.75rem;
-    }
-
     .inline-add .input:hover {
         border-color: var(--color-base-300);
     }
@@ -14840,13 +14824,21 @@
         border-radius: var(--radius-field);
     }
 
-    .name-add:hover {
-        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    /* Every row that adds something lights up the same way: a tint when pointed at, a ring while written in. */
+    :is(.name-add, .task-table .inline-add, .board-column > .inline-add, .board-add-section .inline-add, #subtask-drag .inline-add):hover {
+        background: var(--control-hover);
     }
 
-    .name-add:focus-within {
+    :is(.name-add, .task-table .inline-add, .board-column > .inline-add, .board-add-section .inline-add, #subtask-drag .inline-add):focus-within {
+        border-radius: var(--radius-field);
         background: var(--color-base-100);
         box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    :is(.task-table, .board-column, .board-add-section, #subtask-drag) .inline-add .input:is(:hover, :focus, :focus-within) {
+        border-color: transparent;
+        outline: 0;
+        background: transparent;
     }
 
     .name-add > input {
@@ -14975,10 +14967,6 @@
         padding-inline: 0;
         border: 0;
         background: transparent;
-    }
-
-    .task-table .inline-add:focus-within {
-        border-block-end-color: var(--color-primary);
     }
 
     .task-table-foot .inline-add {
@@ -17908,7 +17896,7 @@
 
     /* The task pane */
     .task-pane {
-        --pane-rail: clamp(20rem, 36cqi, 23.5rem);
+        --pane-rail: clamp(21rem, 34cqi, 26rem);
         container: task-pane / inline-size;
         outline: none;
     }
@@ -18351,23 +18339,11 @@
             position: sticky;
             inset-block-start: 0;
             grid-area: 1 / 2 / -1;
-            grid-template-columns: minmax(0, 1fr);
-        }
-
-        .has-cards > .task-properties > .task-property:not(.is-wide) {
-            display: grid;
-            gap: 0.25rem 0.75rem;
         }
 
         /* The verdicts stay together where their line is much longer than they are. */
         .has-cards .verdict-form .verdict-aside {
             margin-inline: 0;
-        }
-
-        .has-cards > .task-properties > .task-property:not(.is-wide) > .section-title {
-            font-size: 0.875rem;
-            font-weight: 400;
-            line-height: var(--property-row);
         }
 
         .has-cards > .task-split {
@@ -18376,7 +18352,7 @@
     }
 
     /* What the task waits for: a card with a band for its name, in colour while it waits for the person themselves. */
-    :is(.has-cards, .task-split) > :is(.pane-attention, .pane-waiting, .review-card) {
+    :is(.has-cards, .task-split) > :is(.pane-attention, .pane-waiting) {
         --band: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
         gap: 0.75rem;
         padding: 0 1rem 1rem;
@@ -18392,7 +18368,7 @@
         --tone: var(--color-secondary);
     }
 
-    :is(.pane-attention, .pane-waiting, .review-card) > :is(h3, .section-head):first-child {
+    :is(.pane-attention, .pane-waiting) > :is(h3, .section-head):first-child {
         min-block-size: 2.375rem;
         margin-inline: -1rem;
         padding: 0.4rem 1rem;
@@ -18402,7 +18378,7 @@
         background: var(--band);
     }
 
-    :is(.pane-attention, .pane-waiting, .review-card) > h3:first-child {
+    :is(.pane-attention, .pane-waiting) > h3:first-child {
         display: flex;
         align-items: center;
     }
@@ -19069,7 +19045,7 @@
     }
 
     .editor-host .editor-text {
-        white-space: break-spaces;
+        white-space: pre-wrap;
         caret-color: currentColor;
     }
 
@@ -19223,9 +19199,14 @@
     }
 
     .editor-text .ProseMirror-selectednode > :is(img, .editor-file-name),
-    .editor-text :is(.mention, hr).ProseMirror-selectednode {
+    .editor-text hr.ProseMirror-selectednode {
         border-radius: var(--radius-field);
         outline: 2px solid var(--color-primary);
+    }
+
+    /* One ring around a mention, also where its name runs in both directions. */
+    .editor-text .mention.ProseMirror-selectednode {
+        box-shadow: 0 0 0 2px var(--color-primary);
     }
 
     .editor-code {
@@ -19311,7 +19292,7 @@
     }
 
     .description-text[data-edit-by] > .task-description:hover {
-        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+        background: var(--control-hover);
     }
 
     /* The button that opens the editor shows by the text it opens. */
@@ -19385,8 +19366,8 @@
     }
 
     .composer .editor-text {
-        min-block-size: 4rem;
-        max-block-size: 16rem;
+        min-block-size: 2.5rem;
+        max-block-size: min(16rem, 40dvh);
         padding: 0.5rem 0.75rem;
         outline: 0;
         background: transparent;
@@ -19405,7 +19386,6 @@
     }
 
     .composer .editor-bar {
-        visibility: visible;
         order: 1;
         padding: 0 0.25rem 0.25rem;
         margin-inline-end: calc(var(--composer-tools) * 2.15rem + 6rem);
@@ -19471,65 +19451,18 @@
         font-size: 0.875rem;
     }
 
-    /* There is nothing to send yet. */
-    .composer-box:not(:has(#comment-files)):has(textarea:placeholder-shown) .composer > button.form-submit {
-        visibility: hidden;
-    }
-
-    /* Away from the box it is one line, the first of what was written, with its icons at the end; a press on its button, which in Safari takes the focus out of the box, leaves it as it is. */
-    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, .editor-coming, [role=alert])) {
-        flex-direction: row;
-        align-items: center;
-
-        > .composer {
-            flex: 1;
-            min-inline-size: 0;
-        }
-
-        > .composer .editor-bar,
-        > .composer > button.form-submit {
-            display: none;
-        }
-
-        > .composer .editor-text {
-            min-block-size: 2.5rem;
-            block-size: 2.5rem;
-            padding-block: 0.5rem;
-            overflow: hidden;
-        }
-
-        > :is(.composer-files, .draft-place) {
-            position: static;
-            flex-wrap: nowrap;
-            padding: 0 0.25rem;
-        }
-
-        > .draft-place:not(:has(*)) {
-            display: none;
-        }
-    }
-
-    /* A task's details: the first ones as many to a line as have room, each name over its answer, then the longer ones on lines of their own. */
+    /* A task's details: one to a line, each name beside its answer. */
     .task-properties {
         --property-name: 6.75rem;
         --property-row: 2.125rem;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
-        gap: 0.5rem 1rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
     }
 
-    .task-properties > :is(.is-wide, :not(.task-property)) {
-        grid-column: 1 / -1;
-    }
-
-    .task-properties > :is(.is-wide, .task-projects) {
+    /* The projects are a part of their own, set apart by room alone. */
+    .task-properties > .task-projects {
         padding-block-start: 0.5rem;
-        border-block-start: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
-    }
-
-    .task-properties > .is-wide:first-child {
-        padding-block-start: 0;
-        border-block-start: 0;
     }
 
     .task-property {
@@ -19555,20 +19488,6 @@
     .task-property > :is(h3, .property-name) {
         grid-area: 1 / 1;
         line-height: var(--property-row);
-    }
-
-    .task-properties > .task-property:not(.is-wide) {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0;
-        min-inline-size: 0;
-    }
-
-    .task-properties > .task-property:not(.is-wide) > .section-title {
-        font-size: 0.75rem;
-        font-weight: 500;
-        line-height: 1.125rem;
     }
 
     /* A value that is only read stands as one that opens a picker does: its mark, then its words. */
@@ -19758,11 +19677,6 @@
         font-size: 0.875rem;
     }
 
-    .task-property .date-picker .input:hover,
-    .task-property .date-picker .input:focus-visible {
-        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-    }
-
     .property-button {
         margin-inline-start: -0.5rem;
         padding-inline: 0.5rem;
@@ -19798,28 +19712,13 @@
         margin-inline: 0.15rem 0.4rem;
     }
 
-    /* Emptying a date stands at the end of its line, past everything said of it. */
+    /* Emptying a date stands right after the last thing said of it. */
     .due-date-line .date-picker {
         display: contents;
     }
 
     .due-date-line .date-picker > .btn {
         order: 1;
-        margin-inline-start: auto;
-    }
-
-    /* While it is out of sight it takes no room from what the line says. */
-    @media (hover: hover) {
-        .due-date-line:has(> .date-picker > .btn) {
-            position: relative;
-        }
-
-        .due-date-line .date-picker > .btn {
-            position: absolute;
-            inset-block-start: calc(var(--property-row) / 2);
-            inset-inline-end: 0;
-            translate: 0 -50%;
-        }
     }
 
     /* A picker that looks like the value it holds until hovered, its options in a floating list. */
@@ -19830,7 +19729,7 @@
     .property-button {
         max-inline-size: calc(100% + 0.5rem);
         gap: 0.5rem;
-        font-weight: 500;
+        font-weight: 400;
     }
 
     .property-words {
@@ -20104,7 +20003,6 @@
         align-items: center;
         gap: 0.3rem;
         min-block-size: var(--property-row);
-        padding-block: 0.3rem;
     }
 
     .task-tags > .tag-chip {
@@ -20365,7 +20263,6 @@
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        margin-block-start: 0.75rem;
     }
 
     .task-homes {
@@ -20439,10 +20336,11 @@
         }
     }
 
+    /* The names take the room the longest of them needs, up to the larger part of the table. */
     .task-home .task-fields {
-        display: flex;
-        flex-direction: column;
-        gap: 0;
+        display: grid;
+        grid-template-columns: fit-content(60%) minmax(0, 1fr);
+        gap: 0 0.75rem;
         margin-block-end: 0.5rem;
         border-block-start: 1px solid var(--color-base-300);
     }
@@ -20451,8 +20349,15 @@
         border-block-end: 1px solid var(--color-base-300);
     }
 
-    .task-home .task-fields > .inline-add {
-        align-items: stretch;
+    .task-home .task-fields > [role=alert] {
+        grid-column: 1 / -1;
+    }
+
+    /* In a narrow pane the values keep half of the table. */
+    @container task-pane (width < 28rem) {
+        .task-home .task-fields {
+            grid-template-columns: fit-content(50%) minmax(0, 1fr);
+        }
     }
 
     /* The last table ends on the line under the details. */
@@ -20473,11 +20378,11 @@
         align-self: stretch;
         display: flex;
         align-items: center;
-        inline-size: 100%;
-        padding-inline: calc(var(--fold) - 0.25rem) 0;
+        padding-block: 0.5rem;
+        padding-inline: calc(var(--fold) - 0.25rem) 0.75rem;
         line-height: 1.25;
         border-inline-end: 1px solid var(--color-base-300);
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
     /* A name of the other direction still starts where the other names do. */
@@ -20486,8 +20391,7 @@
         text-align: match-parent;
     }
 
-    .task-home .task-fields > .field-row,
-    .task-home .task-fields > .inline-add .fieldset {
+    .task-home .task-fields > :is(.field-row, .inline-add) {
         grid-template-rows: minmax(2.25rem, auto);
     }
 
@@ -20505,8 +20409,7 @@
     }
 
     .task-fields > :is(.field-row, .inline-add) .label {
-        inline-size: var(--property-name);
-        flex: none;
+        min-inline-size: var(--property-name);
         margin: 0;
         padding: 0;
         border: 0;
@@ -20514,13 +20417,17 @@
     }
 
     /* Every custom field sits on the same grid as the other properties: name, then a value that looks like text until hovered. */
-    .task-fields > .field-row,
-    .task-fields > .inline-add .fieldset {
+    .task-fields > :is(.field-row, .inline-add) {
         display: grid;
-        grid-template-columns: var(--property-name) minmax(0, 1fr);
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
         align-items: center;
         gap: 0 0.75rem;
         min-block-size: 2rem;
+    }
+
+    .task-fields > .inline-add .fieldset {
+        display: contents;
     }
 
     /* A field's button is as wide as its column, whatever it holds. A long value, also of the assignee and their team, goes onto more lines: its words are never cut. */
@@ -20568,22 +20475,34 @@
         background: transparent;
         box-shadow: none;
         font-size: 0.875rem;
-        font-weight: 500;
-    }
-
-    .task-fields > .inline-add .input::placeholder {
         font-weight: 400;
     }
 
-    .task-fields > .inline-add .input:hover,
-    .task-fields > .field-row .date-picker .input:hover {
-        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    .task-fields > .inline-add .input::placeholder {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        opacity: 1;
     }
 
-    .task-fields > .inline-add .input:focus,
-    .task-fields > .field-row .date-picker .input:focus-visible {
-        border-color: var(--color-primary);
+    /* Whatever holds a value of the task lights up the same way: bare at rest, a tint when pointed at, a ring while it is open or written in. */
+    .task-pane :is(.task-title-input:is(textarea), .property-button, .task-property .date-picker .input, .task-fields .input):hover,
+    .task-pane .description-text[data-edit-by] > .task-description:hover {
+        border-color: transparent;
+        background: var(--control-hover);
+    }
+
+    .task-pane :is(.task-title-input:is(textarea):focus, .property-button:is(:focus-visible, [aria-expanded=true]), :is(.task-property .date-picker, .task-fields) .input:is(:focus, :focus-within, [aria-expanded=true])),
+    .task-pane .description-text .editor-box:focus-within {
+        border-color: transparent;
+        border-radius: var(--radius-field);
+        outline: 1px solid var(--color-primary);
+        outline-offset: -1px;
         background: var(--color-base-100);
+    }
+
+    /* A quiet button of the pane takes the same tint. */
+    .task-pane .btn-ghost:not(.property-button, .btn-primary, dialog *):is(:hover, [aria-expanded=true]) {
+        border-color: transparent;
+        background: var(--control-hover);
     }
 
     .task-fields > .inline-add .fieldset > :nth-child(n + 3) {
@@ -20683,10 +20602,6 @@
         min-block-size: 2.4rem;
         padding-inline: var(--row-edge);
         border-block-end: 1px solid transparent;
-    }
-
-    #subtask-drag .inline-add:focus-within {
-        border-block-end-color: var(--color-primary);
     }
 
     #subtask-drag .inline-add-icon {
@@ -21037,31 +20952,49 @@
         min-block-size: 2rem;
     }
 
+    .task-pane-body .section-name > :is(.section-count, .text-muted) {
+        margin: 0;
+        font-size: 0.8125rem;
+    }
+
+    /* The line of a card's name is taller than its words, so the card gives back the difference. */
+    :is(.has-cards, .task-split, .task-brief) > section:not(.pane-attention, .pane-waiting) {
+        padding-block-start: 0.625rem;
+    }
+
     /* What the Activity shows goes under its name where both do not fit on one line. */
     .task-pane-body .section-head:has(> .choice-chips) {
         flex-wrap: wrap;
     }
 
     .task-pane-body .section-head .btn-ghost {
+        gap: 0.25rem;
+        block-size: 2rem;
+        padding-inline: 0.5rem;
         color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
-        font-weight: 400;
+        font-weight: 500;
     }
 
     .task-pane-body .section-head .btn-ghost:hover {
         color: var(--color-base-content);
     }
 
-    .task-pane-body .section-head > .btn-ghost:not(.btn-square) {
-        margin-inline-end: -0.75rem;
-    }
-
-    .task-pane-body .section-head > .btn-square,
+    .task-pane-body .section-head > :is(.btn-ghost, .property-picker),
     .task-pane-body .section-head .attach-buttons {
         margin-inline-end: -0.5rem;
     }
 
     :is(.task-pane-body, .task-split, .task-brief) > section:not(.review-card, .pane-attention, .pane-waiting) {
         gap: 0.25rem;
+    }
+
+    /* A card that ends in a row or a text with room of its own ends as far under its words as the others do. */
+    :is(.has-cards, .task-split, .task-brief) > :is(#task-expected, #subtasks-section, #related-tasks-section, #task-recorded-decisions, .description-text) {
+        padding-block-end: 0.5rem;
+    }
+
+    .task-pane-body .attachment-name {
+        font-size: 0.875rem;
     }
 
     /* A section with nothing in it is its one line. */
@@ -21090,6 +21023,15 @@
         .task-home-facts .property-button,
         .task-fields > .field-row > .property-picker > .property-button {
             min-block-size: 2.95rem;
+        }
+
+        .task-home .task-fields > :is(.field-row, .inline-add) {
+            grid-template-rows: minmax(2.95rem, auto);
+        }
+
+        .task-fields > .inline-add .input,
+        .task-fields > .field-row .date-picker .input {
+            block-size: 2.75rem;
         }
 
         .task-pane :is(.task-pane-bar, .section-head, .composer-files, .review-asides, .dependency-row, .task-home-head) .btn-square:not(dialog *),
@@ -21131,7 +21073,6 @@
 
         .composer > button[type=submit] {
             block-size: 2.95rem;
-            padding-inline: 0.65rem;
         }
 
         .composer-box > :is(.composer-files, .draft-place) {
@@ -21284,15 +21225,6 @@
         #task-pane .task-pane-actions .btn > svg {
             display: none;
         }
-    }
-
-    .task-title-input:hover {
-        border-color: var(--color-base-300);
-    }
-
-    .task-title-input:focus {
-        border-color: var(--color-primary);
-        outline: none;
     }
 
     .editor-toolbar .btn {

@@ -272,7 +272,7 @@
                 }
 
                 <div class="task-properties">
-                    <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="@(task.IsToReassign ? "task-property is-wide" : "task-property")">
+                    <PageSection Heading="@Localizer["Assignee"]" HeadingLevel="3" Class="task-property">
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
@@ -343,7 +343,7 @@
                     <TaskDependencyLinks Detail="task" Changes="_changes" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
                     {
-                        <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property is-wide">
+                        <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
                             <div id="task-decision" class="decision-fields">
                                 @foreach (DecisionRequestView decision in decided)
                                 {
@@ -365,7 +365,7 @@
                     <TaskFollowers Detail="task" Changes="_changes" OnChanged="ReloadPaneAsync"/>
                     @if (HasAddable(task))
                     {
-                        <div id="task-addable" class="task-property is-wide" role="group" aria-labelledby="task-addable-label">
+                        <div id="task-addable" class="task-property" role="group" aria-labelledby="task-addable-label">
                             <span id="task-addable-label" class="property-name">@Localizer["AddProperty"]</span>
                             <OverflowRow Id="task-add" Class="property-chips">
                                 <TaskTags @ref="_firstTag" Detail="task" Changes="_changes" OpenedFromProjectId="ProjectId" IsAdding="true" OnChanged="ReloadPaneAsync"/>
@@ -411,7 +411,7 @@
                                 <Actions>
                                     @if (task.CanEdit)
                                     {
-                                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" IsCompact="true" SendFiles="source => _uploads!.TakePickedAsync(source)" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
+                                        <AttachmentAdder Id="task-attach" Place="@(new AttachmentPlace { TaskId = TaskId })" SendFiles="source => _uploads!.TakePickedAsync(source)" MakeAtOnce="AttachAsync" OnChanged="ReloadPaneAsync"/>
                                     }
                                 </Actions>
                                 <ChildContent>

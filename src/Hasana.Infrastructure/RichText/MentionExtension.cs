@@ -74,7 +74,11 @@ internal sealed class MentionExtension : IMarkdownExtension
             if (file.Display == AttachmentDisplay.Audio)
                 renderer.Write("<span class=\"audio-file\">");
 
-            renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\"");
+            renderer.Write("<a href=\"").WriteEscapeUrl(file.Address).Write("\" class=\"mention\"");
+            if (file.Display is not (AttachmentDisplay.Image or AttachmentDisplay.Audio))
+                renderer.Write(" data-kind=\"attachment\"");
+
+            renderer.Write(" dir=\"auto\" target=\"_blank\" rel=\"noopener\"");
             if (file.ViewedId is { } viewedId)
                 renderer.Write($" {ViewerLinkMarkup.ATTRIBUTE}=\"{viewedId.ToInvariantString()}\"");
 

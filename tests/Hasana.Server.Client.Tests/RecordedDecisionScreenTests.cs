@@ -304,6 +304,24 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Add", "Record a decision")]
+    [InlineData("ar", "إضافة", "تسجيل قرار")]
+    public void The_head_of_the_Recorded_decisions_of_a_task_records_another(string code, string add, string record)
+    {
+        UseLanguage(code);
+        Server.Answer<IRecordedDecisionService, IReadOnlyList<RecordedDecisionSummary>>(service => service.GetForTaskAsync(0, default), [SHIP]);
+        AnswerTask(Task([new TaskHomeView(DefaultServerAnswers.LAUNCH, "Launch", null, null, true)]));
+        IRenderedComponent<TaskPane> pane = ShowPane(DefaultServerAnswers.LAUNCH);
+
+        IElement button = pane.Find("#task-recorded-decisions .section-head button");
+        Assert.Equal(add, button.TextContent.Trim());
+        Assert.Equal(record, button.GetAttribute("aria-label"));
+        button.Click();
+
+        Assert.NotNull(pane.Find("#task-record-decision form"));
+    }
+
+    [Theory]
     [InlineData("en", "Recorded decisions", "Recorded decision", "Project")]
     [InlineData("ar", "القرارات المسجَّلة", "قرار مسجَّل", "المشروع")]
     public void The_Task_pane_lists_its_Recorded_decisions_and_records_one_linking_it_on_the_viewed_project_first(string code, string heading, string record, string project)
